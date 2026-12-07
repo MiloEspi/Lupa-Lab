@@ -11,6 +11,7 @@ from auditoria.servicios import registrar
 from cuentas.models import Rol
 from cuentas.permisos import Accion, LaboratorioScopedMixin, exigir
 from directorio.models import Profesional
+from pizarron.views import NotaDelDiaSerializer
 
 from . import perfil, plazos, tablero
 from .views import FORMATO_HORA
@@ -64,10 +65,24 @@ class EnCaminoSerializer(CompromisoMixin):
     bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
 
 
+class TerminadaSerializer(serializers.Serializer):
+    caso = serializers.UUIDField()
+    trabajo = serializers.UUIDField()
+    codigo = serializers.CharField()
+    item = serializers.CharField()
+    pieza = serializers.CharField(allow_blank=True)
+    etapa = serializers.CharField()
+    fin = serializers.DateTimeField()
+
+
 class MisCajasSerializer(serializers.Serializer):
     cajas = CajaSerializer(many=True)
     #: Lo que está en la etapa anterior a una de las mías: lo que me va a llegar.
     en_camino = EnCaminoSerializer(many=True)
+    #: Lo que cerré hoy (S14d): para terminar el día sabiendo qué se hizo.
+    terminadas_hoy = TerminadaSerializer(many=True)
+    #: Lo que me dejaron anotado en el pizarrón de hoy, a mí o a mi rol.
+    notas = NotaDelDiaSerializer(many=True)
 
 
 class MisCajasView(LaboratorioScopedMixin, APIView):
@@ -75,7 +90,15 @@ class MisCajasView(LaboratorioScopedMixin, APIView):
     def get(self, request):
         membresia = self.get_membresia(request)
         return Response(
-            MisCajasSerializer({'cajas': tablero.mis_cajas(membresia), 'en_camino': tablero.en_camino(membresia)}).data
+            MisCajasSerializer(
+                {
+                    'cajas': tablero.mis_cajas(membresia),
+                    'en_camino': tablero.en_camino(membresia),
+                    'terminadas_hoy': tablero.terminadas_hoy(membresia),
+                    'notas': tablero.notas_para_mi(membresia),
+                },
+                context={'membresia': membresia},
+            ).data
         )
 
 
@@ -266,6 +289,31 @@ class DespachoDelDiaView(LaboratorioScopedMixin, APIView):
         texto = request.query_params.get('fecha')
         fecha = serializers.DateField().run_validation(texto) if texto else timezone.localdate()
         return Response(DespachoDelDiaSerializer(tablero.despacho(membresia.laboratorio, fecha)).data)
+
+
+class HoySerializer(serializers.Serializer):
+    fecha = serializers.DateField()
+    despachos = HorarioDeDespachoSerializer(many=True)
+    notas = NotaDelDiaSerializer(many=True)
+    demoradas = DemoradasSerializer()
+
+
+class HoyView(LaboratorioScopedMixin, APIView):
+    """La pantalla "Hoy": despachos, pizarrón y piezas demoradas. La mira todo el equipo y la tele del
+    taller (la cuenta de rol "pantalla", que no puede abrir ninguna otra vista)."""
+
+    permite_pantalla = True
+
+    @extend_schema(
+        parameters=[OpenApiParameter('fecha', str, required=False, description='AAAA-MM-DD; sin fecha, hoy')],
+        responses=HoySerializer,
+    )
+    def get(self, request):
+        membresia = self.get_membresia(request)
+        exigir(membresia, Accion.VER_HOY, 'Esta pantalla es del equipo.')
+        texto = request.query_params.get('fecha')
+        fecha = serializers.DateField().run_validation(texto) if texto else timezone.localdate()
+        return Response(HoySerializer(tablero.hoy(membresia.laboratorio, fecha), context={'membresia': membresia}).data)
 
 
 class HorariosSerializer(serializers.Serializer):

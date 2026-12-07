@@ -7,6 +7,7 @@ import { CatalogoPantalla } from './pantallas/catalogo'
 import { Directorio } from './pantallas/directorio'
 import { Equipo } from './pantallas/equipo'
 import { Actividad, Perfil } from './pantallas/inicio'
+import { HoyPantalla } from './pantallas/hoy'
 import { MisCajasPantalla } from './pantallas/mis-cajas'
 import { NuevoCaso } from './pantallas/nuevo-caso'
 import { Cargando, ConSesion } from './ui/con-sesion'
@@ -21,12 +22,21 @@ const Tablero = lazy(() => import('./pantallas/tablero').then((m) => ({ default:
 const Revision = lazy(() => import('./pantallas/revision').then((m) => ({ default: m.Revision })))
 const Despacho = lazy(() => import('./pantallas/despacho').then((m) => ({ default: m.DespachoPantalla })))
 const PerfilProfesional = lazy(() => import('./pantallas/perfil-profesional').then((m) => ({ default: m.PerfilProfesional })))
+const HoyTele = lazy(() => import('./pantallas/hoy-tele').then((m) => ({ default: m.HoyTele })))
 const ColaRevision = lazy(() => import('./pantallas/revision').then((m) => ({ default: m.ColaRevision })))
 
 /** Una ruta que pide un permiso: sin él, vuelve al inicio (el backend igual lo rechaza). */
 function ConPermiso({ accion }: { accion: string }) {
   const { data: yo } = useYo()
   return puede(yo, accion) ? <Outlet /> : <Navigate to="/" replace />
+}
+
+/** La cuenta de la tele (solo rol "pantalla") entra directo a su pantalla; el resto, a Casos. */
+function Inicio() {
+  const { data: yo } = useYo()
+  const roles = yo?.membresia_activa?.roles ?? []
+  const soloPantalla = roles.length > 0 && roles.every((r) => r === 'pantalla')
+  return <Navigate to={soloPantalla ? '/hoy/tele' : '/casos'} replace />
 }
 
 function DespachoConPermisos() {
@@ -49,6 +59,9 @@ export function App() {
           </ConSesion>
         }
       />
+      <Route element={<ConSesion><ConPermiso accion="ver_hoy" /></ConSesion>}>
+        <Route path="hoy/tele" element={<Suspense fallback={<Cargando />}><HoyTele /></Suspense>} />
+      </Route>
       <Route
         element={
           <ConSesion>
@@ -58,7 +71,10 @@ export function App() {
           </ConSesion>
         }
       >
-        <Route index element={<Navigate to="/casos" replace />} />
+        <Route index element={<Inicio />} />
+        <Route element={<ConPermiso accion="ver_hoy" />}>
+          <Route path="hoy" element={<HoyPantalla />} />
+        </Route>
         <Route path="casos" element={<Casos />} />
         <Route path="casos/:id" element={<Suspense fallback={<Cargando />}><CasoDetalle /></Suspense>} />
         <Route path="casos/:id/etiqueta" element={<Suspense fallback={<Cargando />}><Etiqueta /></Suspense>} />

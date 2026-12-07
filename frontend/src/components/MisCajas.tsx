@@ -8,7 +8,7 @@
  * Diseño y a qué hora.
  */
 import { useQuery } from '@tanstack/react-query'
-import { Clock } from 'lucide-react'
+import { CheckCheck, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
@@ -17,10 +17,12 @@ import { useYo } from '../lib/sesion'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 import { ElegirHora } from './ElegirHora'
+import { ListaDeNotas } from './Pizarron'
 import { Card } from './ui/card'
 
 type Caja = Esquemas['Caja']
 type EnCamino = Esquemas['EnCamino']
+type Terminada = Esquemas['Terminada']
 
 /** Una marca por caja: lo que frena va antes que lo atrasado, y eso antes que la fecha. */
 function marca(c: Caja): { texto: string; clase: string } | null {
@@ -47,6 +49,8 @@ export function MisCajas() {
   const miNombre = useYo().data?.usuario.nombre_visible
   const lista = cajas.data?.cajas ?? []
   const enCamino = cajas.data?.en_camino ?? []
+  const notas = cajas.data?.notas ?? []
+  const terminadas = cajas.data?.terminadas_hoy ?? []
 
   return (
     <Card className="grid gap-3 p-4" aria-labelledby="mis-cajas-titulo">
@@ -57,6 +61,14 @@ export function MisCajas() {
         {cajas.data && <span className="text-[14px] text-ink3">{lista.length}</span>}
       </div>
       {cajas.error && <Aviso>{cajas.error.message}</Aviso>}
+      {notas.length > 0 && (
+        <section aria-labelledby="notas-titulo" className="grid gap-2">
+          <h3 id="notas-titulo" className="m-0 text-[15px] font-semibold">
+            Me dejaron anotado <span className="font-normal text-ink3">· {notas.length}</span>
+          </h3>
+          <ListaDeNotas notas={notas} vacio="" />
+        </section>
+      )}
       {cajas.data && lista.length === 0 && <p className="m-0 text-ink3">No tenés cajas en tu etapa ahora.</p>}
       <ul className="m-0 grid list-none gap-2 p-0">
         {lista.map((c) => {
@@ -120,6 +132,7 @@ export function MisCajas() {
         })}
       </ul>
       {enCamino.length > 0 && <VieneEnCamino filas={enCamino} />}
+      {terminadas.length > 0 && <HoyTermine filas={terminadas} />}
     </Card>
   )
 }
@@ -167,6 +180,29 @@ function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
             </li>
           )
         })}
+      </ul>
+    </section>
+  )
+}
+
+/** Lo que cerré hoy, lo último primero: para terminar el día sabiendo qué se hizo. No es un ranking. */
+function HoyTermine({ filas }: { filas: Terminada[] }) {
+  return (
+    <section aria-labelledby="termine-titulo" className="grid gap-2 border-t border-ln pt-3">
+      <h3 id="termine-titulo" className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+        <CheckCheck aria-hidden className="size-4 text-ok" /> Hoy terminé <span className="font-normal text-ink3">· {filas.length}</span>
+      </h3>
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {filas.map((f) => (
+          <li key={`${f.trabajo}-${f.etapa}-${f.fin}`}>
+            <Link to={`/casos/${f.caso}`} className="grid min-h-11 grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] px-2 py-1 text-ink no-underline hover:bg-sf2">
+              <span className="truncate">
+                <strong className="font-semibold">{f.codigo}</strong> <span className="text-ink2">{f.etapa}</span>
+              </span>
+              <span className="text-[13px] text-ink3 tabular-nums">{momento(f.fin).replace(/^hoy /, '')}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   )

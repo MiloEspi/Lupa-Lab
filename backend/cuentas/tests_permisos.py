@@ -43,6 +43,9 @@ ESPERADO = {
         R.SUPERVISION,
         R.ADMINISTRACION,
     },
+    # El pizarrón lo carga todo el equipo; "Hoy" lo mira el equipo y la pantalla de la tele (S14d).
+    Accion.USAR_PIZARRON: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
+    Accion.VER_HOY: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION, R.PANTALLA},
 }
 
 

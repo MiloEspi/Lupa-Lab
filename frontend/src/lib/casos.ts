@@ -189,7 +189,7 @@ export const coloresDeFamilia = (hex?: string) =>
 /** Tono aproximado de cada color de la guía VITA, para la muestra al lado del nombre. */
 export const TONOS_VITA: Record<string, string> = { A1: '#F4EBD6', A2: '#EEE0C2', A3: '#E6D2AC', 'A3.5': '#E0C89E', A4: '#D6B988', B1: '#F3ECD9', B2: '#EBDDBE', B3: '#E2CFA6', B4: '#D9C192', C1: '#E5DCC8', C2: '#DCCFB4', C3: '#D2C3A3', C4: '#C6B48F', D2: '#E8DFCF', D3: '#DDD1BC', D4: '#D3C5AC' }
 
-export const NOMBRE_ROL: Record<string, string> = { recepcion: 'Recepción', revision: 'Revisión técnica', cad: 'CAD', produccion: 'Producción', control: 'Control', supervision: 'Supervisión', administracion: 'Administración' }
+export const NOMBRE_ROL: Record<string, string> = { recepcion: 'Recepción', revision: 'Revisión técnica', cad: 'CAD', produccion: 'Producción', control: 'Control', supervision: 'Supervisión', administracion: 'Administración', pantalla: 'Pantalla del taller' }
 
 const DIENTES = ['incisivo central', 'incisivo lateral', 'canino', 'primer premolar', 'segundo premolar', 'primer molar', 'segundo molar', 'tercer molar']
 const CUADRANTES: Record<string, string> = { '1': 'superior derecho', '2': 'superior izquierdo', '3': 'inferior izquierdo', '4': 'inferior derecho' }

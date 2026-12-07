@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, BarChart3, Building2, CheckCheck, Contact, LayoutGrid, LogOut, PackageCheck, Plus, Rows3, ScanLine, Truck, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, Building2, CalendarDays, CheckCheck, Contact, LayoutGrid, LogOut, PackageCheck, Plus, Rows3, ScanLine, Truck, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { api, pedir } from '../api/cliente'
@@ -67,6 +67,7 @@ const ROLES_DE_ETAPA = ['recepcion', 'revision', 'cad', 'produccion', 'control']
 const PRINCIPAL: Enlace[] = [
   { a: '/nuevo', texto: 'Nuevo caso', icono: Plus, permiso: 'crear_caso' },
   { a: '/revision', texto: 'Revisión técnica', icono: CheckCheck, permiso: 'revisar', cuenta: 'revision' },
+  { a: '/hoy', texto: 'Hoy', icono: CalendarDays, permiso: 'ver_hoy' },
   { a: '/mis-cajas', texto: 'Mis cajas', icono: PackageCheck, algunRol: ROLES_DE_ETAPA },
   { a: '/p', texto: 'Producción', icono: ScanLine, permiso: 'avanzar_produccion' },
   { a: '/casos', texto: 'Casos', icono: Rows3 },

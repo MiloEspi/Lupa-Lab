@@ -39,10 +39,12 @@ class Accion(StrEnum):
     CAMBIAR_FECHA = 'cambiar_fecha'
     CONFIGURAR_LABORATORIO = 'configurar_laboratorio'
     VER_PERFILES = 'ver_perfiles'
+    USAR_PIZARRON = 'usar_pizarron'
+    VER_HOY = 'ver_hoy'
 
 
 _REC, _REV, _CAD, _PROD = Rol.RECEPCION, Rol.REVISION, Rol.CAD, Rol.PRODUCCION
-_CTRL, _SUP, _ADM = Rol.CONTROL, Rol.SUPERVISION, Rol.ADMINISTRACION
+_CTRL, _SUP, _ADM, _TELE = Rol.CONTROL, Rol.SUPERVISION, Rol.ADMINISTRACION, Rol.PANTALLA
 _TODO_EL_EQUIPO = frozenset({_REC, _REV, _CAD, _PROD, _CTRL, _SUP})
 
 #: Acción → roles que la pueden hacer. Supervisión cubre a cualquiera que falte (por
@@ -68,6 +70,9 @@ _PERMISOS: dict[Accion, frozenset[str]] = {
     Accion.CAMBIAR_FECHA: frozenset({_SUP}),
     Accion.CONFIGURAR_LABORATORIO: frozenset({_ADM}),
     Accion.VER_PERFILES: _TODO_EL_EQUIPO | {_ADM},
+    # El pizarrón lo carga todo el equipo; "Hoy" lo mira el equipo y la pantalla de la tele.
+    Accion.USAR_PIZARRON: _TODO_EL_EQUIPO,
+    Accion.VER_HOY: _TODO_EL_EQUIPO | {_TELE},
 }
 
 
@@ -99,6 +104,11 @@ def puede_confirmar_cambio(membresia, roles_que_confirman) -> bool:
     return any(rol in membresia.roles for rol in roles_que_confirman)
 
 
+def es_solo_pantalla(membresia) -> bool:
+    """La cuenta de la tele: tiene el rol "pantalla" y ningún otro. Quien suma un rol de verdad trabaja."""
+    return bool(membresia.roles) and all(rol == _TELE for rol in membresia.roles)
+
+
 def permisos_de(membresia) -> list[str]:
     """Para que el front esconda lo que no aplica. La decisión real la toma `puede`."""
     return sorted(accion.value for accion in Accion if puede(membresia, accion))
@@ -121,11 +131,17 @@ class LaboratorioScopedMixin:
     #: heredan de ModeloDeLaboratorio).
     laboratorio_lookup = 'laboratorio'
 
+    #: La cuenta de la tele (solo rol "pantalla") únicamente entra a las vistas que lo declaran.
+    #: Es la barrera central: una vista nueva nace cerrada para ella.
+    permite_pantalla = False
+
     def get_membresia(self, request):
         membresia = getattr(request, 'membresia', None)
         if membresia is None:
             # Sin laboratorio no hay con qué filtrar: se corta, nunca "ver todo".
             raise PermissionDenied('Elegí un laboratorio para seguir.')
+        if not self.permite_pantalla and es_solo_pantalla(membresia):
+            raise PermissionDenied('Esta cuenta es la pantalla del taller: solo muestra el día.')
         return membresia
 
     def get_laboratorio(self, request):

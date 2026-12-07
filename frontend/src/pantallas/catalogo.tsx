@@ -40,6 +40,7 @@ export function CatalogoPantalla() {
       <div className="grid gap-x-5 lg:grid-cols-2">
         <HorariosDespacho editable={puede(yo, 'configurar_laboratorio')} />
         <Feriados editable={puede(yo, 'configurar_laboratorio')} />
+        <TiposDeNota editable={puede(yo, 'configurar_laboratorio')} />
       </div>
       <div className="mt-5 grid gap-6 lg:grid-cols-[280px_1fr]">
         <nav aria-label="Familias" className="grid content-start gap-2">
@@ -199,6 +200,84 @@ function HorariosDespacho({ editable }: { editable: boolean }) {
           </Button>
           <Button onClick={() => guardar.mutate(lista)} disabled={guardar.isPending}>
             Guardar horarios
+          </Button>
+          <Button variant="ghost" onClick={() => setEditando(null)}>
+            Cancelar
+          </Button>
+        </div>
+      )}
+      {guardar.error && <Aviso>{guardar.error.message}</Aviso>}
+    </Card>
+  )
+}
+
+/** Los tipos de nota del pizarrón del día (visita, consulta, retiro...). Son del laboratorio: cada uno
+ * anota lo que anotaba en su pizarrón. Sacar un tipo no borra las notas que ya lo tenían. */
+function TiposDeNota({ editable }: { editable: boolean }) {
+  const cliente = useQueryClient()
+  const datos = useQuery({ queryKey: ['pizarron', 'config'], queryFn: () => pedir(api.GET('/api/laboratorio/pizarron')) })
+  const [editando, setEditando] = useState<string[] | null>(null)
+  const [nuevo, setNuevo] = useState('')
+  const guardar = useMutation({
+    mutationFn: (tipos: string[]) => pedir(api.PUT('/api/laboratorio/pizarron', { body: { tipos } })),
+    onSuccess: (r) => {
+      cliente.setQueryData(['pizarron', 'config'], r)
+      setEditando(null)
+    },
+  })
+  const tipos = datos.data?.tipos ?? []
+  const lista = editando ?? tipos
+  const sumar = () => {
+    const t = nuevo.trim()
+    if (t && !lista.some((x) => x.toLowerCase() === t.toLowerCase())) setEditando([...lista, t])
+    setNuevo('')
+  }
+
+  return (
+    <Card className="mt-5 grid gap-3 p-5 lg:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-[19px]">Tipos de nota del pizarrón</h2>
+        {editable && editando === null && (
+          <Button variant="ghost" onClick={() => setEditando(tipos)}>
+            <Pencil aria-hidden className="size-4" /> Editar tipos
+          </Button>
+        )}
+      </div>
+      <p className="m-0 text-[13px] text-ink3">Lo que se anota en el pizarrón del día: una visita, una consulta, un retiro de cajas. Cada nota elige uno de estos tipos.</p>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {lista.map((t) => (
+          <li key={t} className="flex items-center gap-1 rounded-xl border border-ln bg-sf2 px-3 py-2 font-semibold">
+            {t}
+            {editando && (
+              <Button type="button" variant="ghost" size="icon" aria-label={`Quitar ${t}`} onClick={() => setEditando(lista.filter((x) => x !== t))}>
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {editando && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="grid gap-1.5 text-[14px] font-semibold">
+            Sumar tipo
+            <input
+              className="campo min-h-11 px-3 font-normal"
+              value={nuevo}
+              maxLength={40}
+              onChange={(e) => setNuevo(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  sumar()
+                }
+              }}
+            />
+          </label>
+          <Button type="button" variant="secondary" disabled={!nuevo.trim()} onClick={sumar}>
+            <Plus aria-hidden className="size-4" /> Sumar
+          </Button>
+          <Button onClick={() => guardar.mutate(lista)} disabled={guardar.isPending || lista.length === 0}>
+            Guardar tipos
           </Button>
           <Button variant="ghost" onClick={() => setEditando(null)}>
             Cancelar

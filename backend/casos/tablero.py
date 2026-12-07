@@ -13,6 +13,8 @@ from django.utils import timezone
 from auditoria.models import Evento
 from cuentas.models import Membresia, Rol
 
+from pizarron import servicios as pizarron
+
 from . import servicios
 from .models import Caso, EtapaTrabajo, Trabajo
 from .plazos import compromiso_vencido, es_habil, esta_demorada, no_llega
@@ -185,6 +187,39 @@ def en_camino(membresia):
     return filas
 
 
+def terminadas_hoy(membresia):
+    """Lo que esta persona cerró hoy: lo último primero. Es para cerrar el día sabiendo qué se hizo."""
+    desde = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    etapas = (
+        EtapaTrabajo.objects.filter(
+            trabajo__caso__laboratorio=membresia.laboratorio,
+            estado=EtapaTrabajo.Estado.HECHA,
+            hecha_por=membresia,
+            fin__gte=desde,
+        )
+        .select_related('trabajo__caso', 'trabajo__item__familia')
+        .prefetch_related('trabajo__caso__trabajos__item__familia')
+        .order_by('-fin')
+    )
+    return [
+        {
+            'caso': e.trabajo.caso_id,
+            'trabajo': e.trabajo_id,
+            'codigo': e.trabajo.caso.codigo,
+            'item': e.trabajo.item.nombre,
+            'pieza': _piezas(e.trabajo),
+            'etapa': e.nombre,
+            'fin': e.fin,
+        }
+        for e in etapas
+    ]
+
+
+def notas_para_mi(membresia):
+    """Las notas de hoy que me dejaron a mí o a mi rol y todavía no se hicieron."""
+    return pizarron.notas_para(membresia, timezone.localdate())
+
+
 # --- Despacho del día --------------------------------------------------------------------------
 
 
@@ -281,6 +316,18 @@ def despacho(laboratorio, fecha):
             }
         )
     return {'fecha': fecha, 'horarios': horarios}
+
+
+def hoy(laboratorio, fecha):
+    """Todo lo del día en una pantalla (S14d): los despachos por horario, el pizarrón y las piezas
+    demoradas. Para todo el equipo y para la tele del taller; no cambia nada."""
+    demoradas = _demoradas(laboratorio, timezone.now())
+    return {
+        'fecha': fecha,
+        'despachos': despacho(laboratorio, fecha)['horarios'],
+        'notas': pizarron.notas_del_dia(laboratorio, fecha),
+        'demoradas': demoradas,
+    }
 
 
 # --- Tablero -----------------------------------------------------------------------------------

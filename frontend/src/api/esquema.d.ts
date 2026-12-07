@@ -1244,6 +1244,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/laboratorio/pizarron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Los tipos de nota del laboratorio y a quién se le puede dejar una nota. Los lee quien usa el
+         *     pizarrón (y Administración, que los cambia).
+         */
+        get: operations["laboratorio_pizarron_retrieve"];
+        /**
+         * @description Los tipos de nota del laboratorio y a quién se le puede dejar una nota. Los lee quien usa el
+         *     pizarrón (y Administración, que los cambia).
+         */
+        put: operations["laboratorio_pizarron_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pizarron/notas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        get: operations["pizarron_notas_list"];
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["pizarron_notas_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pizarron/notas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        delete: operations["pizarron_notas_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        patch: operations["pizarron_notas_partial_update"];
+        trace?: never;
+    };
+    "/api/pizarron/notas/{id}/hecha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["pizarron_notas_hecha_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profesionales": {
         parameters: {
             query?: never;
@@ -1352,6 +1454,26 @@ export interface paths {
          *     no existe: no se distingue "existe pero no es tuyo".
          */
         get: operations["vistas_despacho_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vistas/hoy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description La pantalla "Hoy": despachos, pizarrón y piezas demoradas. La mira todo el equipo y la tele del
+         *     taller (la cuenta de rol "pantalla", que no puede abrir ninguna otra vista).
+         */
+        get: operations["vistas_hoy_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1692,6 +1814,13 @@ export interface components {
              */
             hora: string | null;
         };
+        ConfigDelPizarron: {
+            tipos: string[];
+            readonly personas: components["schemas"]["Persona"][];
+        };
+        ConfigDelPizarronRequest: {
+            tipos: string[];
+        };
         ConfirmarRequest: {
             /** @default false */
             rehacer: boolean;
@@ -1924,6 +2053,9 @@ export interface components {
          * @enum {string}
          */
         FilaDeDespachoEstadoEnum: "listo" | "falta" | "despachado";
+        HechaRequest: {
+            hecha: boolean;
+        };
         HorarioDeDespacho: {
             hora: string | null;
             casos: components["schemas"]["FilaDeDespacho"][];
@@ -1942,6 +2074,13 @@ export interface components {
             /** Format: time */
             fin_de_jornada?: string;
             feriados?: string[];
+        };
+        Hoy: {
+            /** Format: date */
+            fecha: string;
+            despachos: components["schemas"]["HorarioDeDespacho"][];
+            notas: components["schemas"]["NotaDelDia"][];
+            demoradas: components["schemas"]["Demoradas"];
         };
         IngresarRequest: {
             /** Format: email */
@@ -2100,6 +2239,8 @@ export interface components {
         MisCajas: {
             cajas: components["schemas"]["Caja"][];
             en_camino: components["schemas"]["EnCamino"][];
+            terminadas_hoy: components["schemas"]["Terminada"][];
+            notas: components["schemas"]["NotaDelDia"][];
         };
         Nota: {
             /** Format: uuid */
@@ -2119,6 +2260,52 @@ export interface components {
             readonly es_mia: boolean;
             /** Format: date-time */
             readonly creado: string;
+        };
+        NotaDelDia: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly fecha: string;
+            /** Format: time */
+            readonly hora: string | null;
+            readonly tipo: string;
+            readonly texto: string;
+            /** Format: uuid */
+            readonly profesional: string | null;
+            readonly profesional_nombre: string;
+            /** Format: uuid */
+            readonly cliente: string | null;
+            readonly cliente_nombre: string;
+            /** Format: uuid */
+            readonly caso: string | null;
+            readonly caso_codigo: string;
+            /** Format: uuid */
+            readonly para_membresia: string | null;
+            readonly para_nombre: string;
+            readonly para_rol: string | null;
+            readonly creada_por_nombre: string;
+            readonly hecha: boolean;
+            readonly hecha_por_nombre: string;
+            /** Format: date-time */
+            readonly hecha_en: string | null;
+            readonly puede_editar: boolean;
+        };
+        NotaEntradaRequest: {
+            /** Format: date */
+            fecha?: string;
+            /** Format: time */
+            hora?: string | null;
+            tipo: string;
+            texto: string;
+            /** Format: uuid */
+            profesional?: string | null;
+            /** Format: uuid */
+            cliente?: string | null;
+            /** Format: uuid */
+            caso?: string | null;
+            /** Format: uuid */
+            para_membresia?: string | null;
+            para_rol?: (components["schemas"]["Rol"] | components["schemas"]["NullEnum"]) | null;
         };
         NotaRequest: {
             /** Format: decimal */
@@ -2217,6 +2404,23 @@ export interface components {
             roles?: components["schemas"]["Rol"][];
             activa?: boolean;
         };
+        PatchedNotaEntradaRequest: {
+            /** Format: date */
+            fecha?: string;
+            /** Format: time */
+            hora?: string | null;
+            tipo?: string;
+            texto?: string;
+            /** Format: uuid */
+            profesional?: string | null;
+            /** Format: uuid */
+            cliente?: string | null;
+            /** Format: uuid */
+            caso?: string | null;
+            /** Format: uuid */
+            para_membresia?: string | null;
+            para_rol?: (components["schemas"]["Rol"] | components["schemas"]["NullEnum"]) | null;
+        };
         PatchedNotaRequest: {
             /** Format: decimal */
             x?: string;
@@ -2288,10 +2492,22 @@ export interface components {
          * @enum {string}
          */
         PeriodoEnum: "hoy" | "semana" | "mes";
+        Persona: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            roles: string[];
+        };
         PersonaDelTablero: {
             nombre: string;
             roles: string[];
             en_mano: number;
+        };
+        PersonaRequest: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            roles: string[];
         };
         PersonaResumen: {
             /** Format: uuid */
@@ -2420,9 +2636,10 @@ export interface components {
          *     * `control` - Control
          *     * `supervision` - Supervisión
          *     * `administracion` - Administración
+         *     * `pantalla` - Pantalla del taller
          * @enum {string}
          */
-        Rol: "recepcion" | "revision" | "cad" | "produccion" | "control" | "supervision" | "administracion";
+        Rol: "recepcion" | "revision" | "cad" | "produccion" | "control" | "supervision" | "administracion" | "pantalla";
         RolDelTablero: {
             rol: string;
             nombre: string;
@@ -2479,6 +2696,18 @@ export interface components {
             gente: components["schemas"]["PersonaDelTablero"][];
             para_atender: components["schemas"]["ParaAtender"][];
             piloto: components["schemas"]["Piloto"];
+        };
+        Terminada: {
+            /** Format: uuid */
+            caso: string;
+            /** Format: uuid */
+            trabajo: string;
+            codigo: string;
+            item: string;
+            pieza: string;
+            etapa: string;
+            /** Format: date-time */
+            fin: string;
         };
         /**
          * @description * `escaneo` - Escaneo 3D
@@ -4357,6 +4586,171 @@ export interface operations {
             };
         };
     };
+    laboratorio_pizarron_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigDelPizarron"];
+                };
+            };
+        };
+    };
+    laboratorio_pizarron_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigDelPizarronRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConfigDelPizarronRequest"];
+                "multipart/form-data": components["schemas"]["ConfigDelPizarronRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigDelPizarron"];
+                };
+            };
+        };
+    };
+    pizarron_notas_list: {
+        parameters: {
+            query?: {
+                /** @description AAAA-MM-DD; sin fecha, hoy */
+                fecha?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDelDia"][];
+                };
+            };
+        };
+    };
+    pizarron_notas_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotaEntradaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NotaEntradaRequest"];
+                "multipart/form-data": components["schemas"]["NotaEntradaRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDelDia"];
+                };
+            };
+        };
+    };
+    pizarron_notas_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pizarron_notas_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedNotaEntradaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedNotaEntradaRequest"];
+                "multipart/form-data": components["schemas"]["PatchedNotaEntradaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDelDia"];
+                };
+            };
+        };
+    };
+    pizarron_notas_hecha_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HechaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["HechaRequest"];
+                "multipart/form-data": components["schemas"]["HechaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDelDia"];
+                };
+            };
+        };
+    };
     profesionales_list: {
         parameters: {
             query?: {
@@ -4513,6 +4907,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DespachoDelDia"];
+                };
+            };
+        };
+    };
+    vistas_hoy_retrieve: {
+        parameters: {
+            query?: {
+                /** @description AAAA-MM-DD; sin fecha, hoy */
+                fecha?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hoy"];
                 };
             };
         };

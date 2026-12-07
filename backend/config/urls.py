@@ -11,6 +11,7 @@ from cuentas import views as c
 from cuentas import views_equipo as e
 from directorio import views as d
 from hilo.views import MencionablesView, MensajesView
+from pizarron import views as pz
 
 api = [
     path('salud', c.SaludView.as_view()),
@@ -36,6 +37,10 @@ api = [
     path('profesionales/<uuid:pk>', d.ProfesionalView.as_view()),
     path('profesionales/<uuid:pk>/perfil', vt.PerfilView.as_view()),
     path('laboratorio/despacho', vt.HorariosView.as_view()),
+    path('laboratorio/pizarron', pz.ConfigDelPizarronView.as_view()),
+    path('pizarron/notas', pz.NotasView.as_view()),
+    path('pizarron/notas/<uuid:pk>', pz.NotaView.as_view()),
+    path('pizarron/notas/<uuid:pk>/hecha', pz.NotaHechaView.as_view()),
     path('catalogo', ct.CatalogoView.as_view()),
     path('catalogo/familias', ct.FamiliasView.as_view()),
     path('catalogo/familias/<uuid:pk>', ct.FamiliaView.as_view()),
@@ -48,6 +53,7 @@ api = [
     path('vistas/mis-cajas', vt.MisCajasView.as_view()),
     path('vistas/tablero', vt.TableroView.as_view()),
     path('vistas/despacho', vt.DespachoDelDiaView.as_view()),
+    path('vistas/hoy', vt.HoyView.as_view()),
     path('casos', cs.CasosView.as_view()),
     path('casos/carga', cs.CargaView.as_view()),
     path('casos/<uuid:pk>', cs.CasoView.as_view()),

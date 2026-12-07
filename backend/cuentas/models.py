@@ -25,6 +25,11 @@ def horarios_por_defecto():
     return [time(9, 0), time(10, 0), time(11, 0)]
 
 
+def tipos_de_nota_por_defecto():
+    # Lo que hoy se anota en el pizarrón del taller. Cada laboratorio lo cambia (S14d).
+    return ['visita', 'consulta', 'retiro', 'llamada', 'otro']
+
+
 class Rol(models.TextChoices):
     RECEPCION = 'recepcion', 'Recepción'
     REVISION = 'revision', 'Revisión técnica'
@@ -33,6 +38,8 @@ class Rol(models.TextChoices):
     CONTROL = 'control', 'Control'
     SUPERVISION = 'supervision', 'Supervisión'
     ADMINISTRACION = 'administracion', 'Administración'
+    #: La cuenta de la tele del taller: lo único que puede hacer es mirar "Hoy" (S14d).
+    PANTALLA = 'pantalla', 'Pantalla del taller'
 
 
 class UsuarioManager(BaseUserManager):
@@ -106,6 +113,8 @@ class Laboratorio(ModeloBase):
     #: Días que el laboratorio no trabaja, además de sábados y domingos. Los carga él: los
     #: feriados cambian por año y cada laboratorio decide qué hace con los puentes.
     feriados = ArrayField(models.DateField(), default=list, blank=True)
+    #: Los tipos de nota del pizarrón del día (visita, consulta...). Son del laboratorio, no del código.
+    tipos_de_nota = ArrayField(models.CharField(max_length=40), default=tipos_de_nota_por_defecto, blank=True)
     activo = models.BooleanField(default=True)
 
     def __str__(self):

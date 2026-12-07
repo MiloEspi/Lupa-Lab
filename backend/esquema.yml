@@ -2178,6 +2178,204 @@ paths:
               schema:
                 $ref: '#/components/schemas/Horarios'
           description: ''
+  /api/laboratorio/pizarron:
+    get:
+      operationId: laboratorio_pizarron_retrieve
+      description: |-
+        Los tipos de nota del laboratorio y a quién se le puede dejar una nota. Los lee quien usa el
+        pizarrón (y Administración, que los cambia).
+      tags:
+      - laboratorio
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigDelPizarron'
+          description: ''
+    put:
+      operationId: laboratorio_pizarron_update
+      description: |-
+        Los tipos de nota del laboratorio y a quién se le puede dejar una nota. Los lee quien usa el
+        pizarrón (y Administración, que los cambia).
+      tags:
+      - laboratorio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigDelPizarronRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfigDelPizarronRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfigDelPizarronRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigDelPizarron'
+          description: ''
+  /api/pizarron/notas:
+    get:
+      operationId: pizarron_notas_list
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: query
+        name: fecha
+        schema:
+          type: string
+        description: AAAA-MM-DD; sin fecha, hoy
+      tags:
+      - pizarron
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotaDelDia'
+          description: ''
+    post:
+      operationId: pizarron_notas_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      tags:
+      - pizarron
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaEntradaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotaEntradaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotaEntradaRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDelDia'
+          description: ''
+  /api/pizarron/notas/{id}:
+    patch:
+      operationId: pizarron_notas_partial_update
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pizarron
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedNotaEntradaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedNotaEntradaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedNotaEntradaRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDelDia'
+          description: ''
+    delete:
+      operationId: pizarron_notas_destroy
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pizarron
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/pizarron/notas/{id}/hecha:
+    post:
+      operationId: pizarron_notas_hecha_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pizarron
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HechaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HechaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HechaRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotaDelDia'
+          description: ''
   /api/profesionales:
     get:
       operationId: profesionales_list
@@ -2370,6 +2568,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DespachoDelDia'
+          description: ''
+  /api/vistas/hoy:
+    get:
+      operationId: vistas_hoy_retrieve
+      description: |-
+        La pantalla "Hoy": despachos, pizarrón y piezas demoradas. La mira todo el equipo y la tele del
+        taller (la cuenta de rol "pantalla", que no puede abrir ninguna otra vista).
+      parameters:
+      - in: query
+        name: fecha
+        schema:
+          type: string
+        description: AAAA-MM-DD; sin fecha, hoy
+      tags:
+      - vistas
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hoy'
           description: ''
   /api/vistas/mis-cajas:
     get:
@@ -3181,6 +3402,34 @@ components:
           description: 'A qué hora la termina. Vacío: se borra.'
       required:
       - hora
+    ConfigDelPizarron:
+      type: object
+      properties:
+        tipos:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 20
+        personas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+          readOnly: true
+      required:
+      - personas
+      - tipos
+    ConfigDelPizarronRequest:
+      type: object
+      properties:
+        tipos:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 20
+      required:
+      - tipos
     ConfirmarRequest:
       type: object
       properties:
@@ -3805,6 +4054,13 @@ components:
         * `listo` - listo
         * `falta` - falta
         * `despachado` - despachado
+    HechaRequest:
+      type: object
+      properties:
+        hecha:
+          type: boolean
+      required:
+      - hecha
     HorarioDeDespacho:
       type: object
       properties:
@@ -3867,6 +4123,27 @@ components:
           maxItems: 60
       required:
       - horarios
+    Hoy:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        despachos:
+          type: array
+          items:
+            $ref: '#/components/schemas/HorarioDeDespacho'
+        notas:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotaDelDia'
+        demoradas:
+          $ref: '#/components/schemas/Demoradas'
+      required:
+      - demoradas
+      - despachos
+      - fecha
+      - notas
     IngresarRequest:
       type: object
       properties:
@@ -4305,9 +4582,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EnCamino'
+        terminadas_hoy:
+          type: array
+          items:
+            $ref: '#/components/schemas/Terminada'
+        notas:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotaDelDia'
       required:
       - cajas
       - en_camino
+      - notas
+      - terminadas_hoy
     Nota:
       type: object
       properties:
@@ -4359,6 +4646,143 @@ components:
       - x
       - y
       - z
+    NotaDelDia:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        fecha:
+          type: string
+          format: date
+          readOnly: true
+        hora:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        tipo:
+          type: string
+          readOnly: true
+        texto:
+          type: string
+          readOnly: true
+        profesional:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        profesional_nombre:
+          type: string
+          readOnly: true
+        cliente:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        cliente_nombre:
+          type: string
+          readOnly: true
+        caso:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        caso_codigo:
+          type: string
+          readOnly: true
+        para_membresia:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        para_nombre:
+          type: string
+          readOnly: true
+        para_rol:
+          type: string
+          readOnly: true
+          nullable: true
+        creada_por_nombre:
+          type: string
+          readOnly: true
+        hecha:
+          type: boolean
+          readOnly: true
+        hecha_por_nombre:
+          type: string
+          readOnly: true
+        hecha_en:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        puede_editar:
+          type: boolean
+          readOnly: true
+      required:
+      - caso
+      - caso_codigo
+      - cliente
+      - cliente_nombre
+      - creada_por_nombre
+      - fecha
+      - hecha
+      - hecha_en
+      - hecha_por_nombre
+      - hora
+      - id
+      - para_membresia
+      - para_nombre
+      - para_rol
+      - profesional
+      - profesional_nombre
+      - puede_editar
+      - texto
+      - tipo
+    NotaEntradaRequest:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        hora:
+          type: string
+          format: time
+          nullable: true
+        tipo:
+          type: string
+          minLength: 1
+          maxLength: 40
+        texto:
+          type: string
+          minLength: 1
+          maxLength: 300
+        profesional:
+          type: string
+          format: uuid
+          nullable: true
+        cliente:
+          type: string
+          format: uuid
+          nullable: true
+        caso:
+          type: string
+          format: uuid
+          nullable: true
+        para_membresia:
+          type: string
+          format: uuid
+          nullable: true
+        para_rol:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/Rol'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - texto
+      - tipo
     NotaRequest:
       type: object
       properties:
@@ -4586,6 +5010,45 @@ components:
             $ref: '#/components/schemas/Rol'
         activa:
           type: boolean
+    PatchedNotaEntradaRequest:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        hora:
+          type: string
+          format: time
+          nullable: true
+        tipo:
+          type: string
+          minLength: 1
+          maxLength: 40
+        texto:
+          type: string
+          minLength: 1
+          maxLength: 300
+        profesional:
+          type: string
+          format: uuid
+          nullable: true
+        cliente:
+          type: string
+          format: uuid
+          nullable: true
+        caso:
+          type: string
+          format: uuid
+          nullable: true
+        para_membresia:
+          type: string
+          format: uuid
+          nullable: true
+        para_rol:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/Rol'
+          - $ref: '#/components/schemas/NullEnum'
     PatchedNotaRequest:
       type: object
       properties:
@@ -4781,6 +5244,22 @@ components:
         * `hoy` - hoy
         * `semana` - semana
         * `mes` - mes
+    Persona:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+      required:
+      - id
+      - nombre
+      - roles
     PersonaDelTablero:
       type: object
       properties:
@@ -4794,6 +5273,24 @@ components:
           type: integer
       required:
       - en_mano
+      - nombre
+      - roles
+    PersonaRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+          minLength: 1
+        roles:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - id
       - nombre
       - roles
     PersonaResumen:
@@ -5176,6 +5673,7 @@ components:
       - control
       - supervision
       - administracion
+      - pantalla
       type: string
       description: |-
         * `recepcion` - Recepción
@@ -5185,6 +5683,7 @@ components:
         * `control` - Control
         * `supervision` - Supervisión
         * `administracion` - Administración
+        * `pantalla` - Pantalla del taller
     RolDelTablero:
       type: object
       properties:
@@ -5335,6 +5834,34 @@ components:
       - periodo
       - piloto
       - roles
+    Terminada:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        trabajo:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        item:
+          type: string
+        pieza:
+          type: string
+        etapa:
+          type: string
+        fin:
+          type: string
+          format: date-time
+      required:
+      - caso
+      - codigo
+      - etapa
+      - fin
+      - item
+      - pieza
+      - trabajo
     TipoArchivo:
       enum:
       - escaneo
