@@ -585,6 +585,31 @@ FAMILIAS = [
 ]
 
 
+#: Días hábiles que lleva cada paso, para el vencimiento de cada etapa. Provisorio hasta el
+#: relevamiento (S16): los pasos que no figuran se hacen el mismo día que el siguiente (0).
+#: Lo que se prueba en el consultorio lleva lo que tarda el odontólogo en ver al paciente.
+DIAS_POR_PASO = {
+    'Diseño exocad': 1,
+    'Fresado': 1,
+    'Sinterizado': 1,
+    'Estratificado cerámico': 1,
+    'Encerado': 1,
+    'Colado': 1,
+    'Encerado y colado': 1,
+    'Opaquer y bizcochado': 1,
+    'Modelos': 1,
+    'Enfilado': 1,
+    'Acrilizado': 1,
+}
+DIAS_EN_CONSULTORIO = 2
+
+
+def dias_del_paso(nombre, en_consultorio=False):
+    if en_consultorio:
+        return DIAS_EN_CONSULTORIO
+    return DIAS_POR_PASO.get(nombre, 0)
+
+
 @transaction.atomic
 def cargar_catalogo(laboratorio):
     """Idempotente: si el laboratorio ya tiene familias, no hace nada."""
@@ -600,6 +625,7 @@ def cargar_catalogo(laboratorio):
                 nombre=paso,
                 rol=rol,
                 en_consultorio=bool(consultorio),
+                dias=dias_del_paso(paso, bool(consultorio)),
             )
         rutas[nombre] = plantilla
     checklists = {

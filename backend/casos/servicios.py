@@ -3,6 +3,8 @@ Las reglas del caso, fuera de las vistas: así las prueban los tests directo y l
 igual la API, el QR de producción (S13) y lo que venga.
 """
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
@@ -22,6 +24,7 @@ from .models import (
     Trabajo,
     foto_de_trabajos,
 )
+from .plazos import calcular_vencimientos, no_llega
 
 
 class CambioSinConfirmar(APIException):
@@ -58,6 +61,7 @@ def _copiar_ruta(trabajo):
             nombre=paso.nombre,
             rol=paso.rol,
             en_consultorio=paso.en_consultorio,
+            dias=paso.dias,
             estado=EtapaTrabajo.Estado.EN_CURSO if i == 0 else EtapaTrabajo.Estado.PENDIENTE,
             inicio=ahora if i == 0 else None,
         )
@@ -78,6 +82,7 @@ def crear_caso(request, *, trabajos, pasar_a_revision=False, **datos):
     for orden, datos_trabajo in enumerate(trabajos, start=1):
         trabajo = Trabajo.objects.create(caso=caso, orden=orden, **datos_trabajo)
         _copiar_ruta(trabajo)
+    calcular_vencimientos(caso)
     RevisionFicha.objects.create(caso=caso, version=1, trabajos=foto_de_trabajos(caso), creada_por=request.user)
     registrar(request, 'caso_creado', caso, despues={'numero': caso.numero, 'trabajos': len(trabajos)})
     if pasar_a_revision:
@@ -165,6 +170,55 @@ def iniciar_etapa(request, trabajo):
     return trabajo
 
 
+#: Más allá de esto un compromiso ya no es "lo termino a tal hora": es un plazo, y eso lo fija
+#: Supervisión con el vencimiento.
+DIAS_MAXIMOS_DE_COMPROMISO = 14
+
+
+@transaction.atomic
+def comprometer(request, trabajo, hora):
+    """Quien tiene la etapa dice a qué hora la termina ("el exocad lo termino a las 14"). La hora
+    es libre. Si pasa el vencimiento se guarda igual (lo dice una persona) y queda marcado que no
+    llega. Sin hora, se borra. Mismas reglas que iniciar: su rol o Supervisión, y la caja tiene que
+    poder trabajarse (sin cambio sin leer, espera ni pausa)."""
+    caso = Caso.objects.select_for_update().get(pk=trabajo.caso_id)
+    _exigir_abierto(caso)
+    if caso.cambio_pendiente_id:
+        raise CambioSinConfirmar()
+    if caso.en_espera:
+        raise EnEspera()
+    if caso.pausado:
+        raise CasoPausado()
+    actual = next((e for e in trabajo.etapas.select_for_update() if e.estado == EtapaTrabajo.Estado.EN_CURSO), None)
+    if actual is None:
+        raise ValidationError({'detail': 'Este trabajo ya pasó por todas sus etapas.'})
+    if not puede_avanzar_etapa(request.membresia, actual):
+        raise PermissionDenied(f'"{actual.nombre}" la hace {actual.get_rol_display()}.')
+    ahora = timezone.now()
+    if hora is not None and hora <= ahora:
+        raise ValidationError({'hora': ['Esa hora ya pasó.']})
+    if hora is not None and hora > ahora + timedelta(days=DIAS_MAXIMOS_DE_COMPROMISO):
+        raise ValidationError({'hora': [f'Elegí una hora dentro de los próximos {DIAS_MAXIMOS_DE_COMPROMISO} días.']})
+    antes = actual.compromiso
+    actual.compromiso = hora
+    actual.compromiso_por = request.membresia if hora else None
+    actual.compromiso_en = ahora if hora else None
+    actual.save(update_fields=['compromiso', 'compromiso_por', 'compromiso_en'])
+    registrar(
+        request,
+        'compromiso_fijado',
+        caso,
+        antes={'etapa': actual.nombre, 'compromiso': antes.isoformat() if antes else None},
+        despues={
+            'trabajo': str(trabajo.pk),
+            'etapa': actual.nombre,
+            'compromiso': hora.isoformat() if hora else None,
+            'no_llega': no_llega(actual),
+        },
+    )
+    return trabajo
+
+
 @transaction.atomic
 def reportar_problema(request, trabajo, texto):
     """Producción avisa que algo salió mal (fresa rota, pieza astillada, falta material).
@@ -208,6 +262,91 @@ def entregar(request, caso):
     caso.estado = Caso.Estado.ENTREGADO
     caso.save(update_fields=['estado', 'actualizado'])
     registrar(request, 'caso_entregado', caso)
+    return caso
+
+
+def listo_para_despachar(trabajo) -> bool:
+    """Terminó todas sus etapas, o solo le falta la última y es de Recepción ("Listo para
+    retirar"): la caja está armada esperando el despacho. Si la última es de otro rol (un
+    control final), todavía no está lista."""
+    actual = trabajo.etapa_actual
+    if actual is None:
+        return trabajo.terminado
+    ultima = list(trabajo.etapas.all())[-1]
+    return actual.orden == ultima.orden and actual.rol == Rol.RECEPCION
+
+
+@transaction.atomic
+def despachar(request, caso):
+    """La caja sale en el despacho: cierra "Listo para retirar" si hace falta y entrega el
+    caso. Solo lo que está listo: si a un trabajo le falta una etapa de producción, no sale."""
+    exigir(request.membresia, Accion.ENTREGAR, 'Tu rol no puede despachar casos.')
+    caso = Caso.objects.select_for_update().get(pk=caso.pk)
+    _exigir_abierto(caso)
+    trabajos = list(caso.trabajos.prefetch_related('etapas'))
+    if not all(listo_para_despachar(t) for t in trabajos):
+        raise ValidationError({'detail': 'Todavía no está listo: hay trabajos en producción.'})
+    for trabajo in trabajos:
+        if trabajo.etapa_actual is not None:
+            avanzar(request, trabajo)
+    return entregar(request, caso)
+
+
+@transaction.atomic
+def cambiar_despacho(request, caso, fecha, hora):
+    """Supervisión mueve el día o el horario del despacho; los vencimientos se recalculan
+    (menos los que alguien fijó a mano)."""
+    exigir(request.membresia, Accion.CAMBIAR_FECHA, 'La fecha prometida la cambia Supervisión.')
+    caso = Caso.objects.select_for_update().get(pk=caso.pk)
+    _exigir_abierto(caso)
+    antes = {'fecha_prometida': str(caso.fecha_prometida or ''), 'hora_despacho': _hora(caso.hora_despacho)}
+    caso.fecha_prometida, caso.hora_despacho = fecha, hora if fecha else None
+    caso.save(update_fields=['fecha_prometida', 'hora_despacho', 'actualizado'])
+    calcular_vencimientos(caso, caso.trabajos.prefetch_related('etapas'))
+    despues = {'fecha_prometida': str(caso.fecha_prometida or ''), 'hora_despacho': _hora(caso.hora_despacho)}
+    registrar(request, 'despacho_cambiado', caso, antes=antes, despues=despues)
+    from hilo.servicios import mensaje_de_sistema
+
+    cuando = caso.fecha_prometida.strftime('%d/%m') if caso.fecha_prometida else 'sin fecha'
+    if caso.hora_despacho:
+        cuando += f' a las {_hora(caso.hora_despacho)}'
+    mensaje_de_sistema(caso, f'{request.membresia.usuario.nombre_visible} pasó el despacho para el {cuando}.')
+    return caso
+
+
+def _hora(hora):
+    return hora.strftime('%H:%M') if hora else ''
+
+
+@transaction.atomic
+def fijar_vencimiento(request, caso, trabajo, orden, vence):
+    """Supervisión fija para cuándo tiene que estar una etapa ("el fresado, antes del jueves a
+    las 14"). Sin fecha, la etapa vuelve al cálculo desde el despacho."""
+    exigir(request.membresia, Accion.CAMBIAR_FECHA, 'Los vencimientos los fija Supervisión.')
+    caso = Caso.objects.select_for_update().get(pk=caso.pk)
+    _exigir_abierto(caso)
+    etapa = trabajo.etapas.filter(orden=orden).first()
+    if etapa is None:
+        raise ValidationError({'detail': 'Ese trabajo no tiene esa etapa.'})
+    if etapa.estado == EtapaTrabajo.Estado.HECHA:
+        raise ValidationError({'detail': f'"{etapa.nombre}" ya está hecha.'})
+    antes = etapa.vence
+    etapa.vence, etapa.vence_a_mano = vence, vence is not None
+    etapa.save(update_fields=['vence', 'vence_a_mano'])
+    if vence is None:
+        calcular_vencimientos(caso, [trabajo])
+        etapa.refresh_from_db(fields=['vence'])
+    registrar(
+        request,
+        'vencimiento_fijado',
+        caso,
+        antes={'etapa': etapa.nombre, 'vence': antes.isoformat() if antes else None},
+        despues={
+            'etapa': etapa.nombre,
+            'vence': etapa.vence.isoformat() if etapa.vence else None,
+            'a_mano': vence is not None,
+        },
+    )
     return caso
 
 
@@ -377,7 +516,21 @@ def _volver(caso, trabajo_id, orden):
         if etapa.orden >= destino.orden:
             etapa.estado, etapa.inicio, etapa.fin, etapa.hecha_por = EtapaTrabajo.Estado.PENDIENTE, None, None, None
             etapa.iniciada_en, etapa.iniciada_por = None, None
-            etapa.save(update_fields=['estado', 'inicio', 'fin', 'hecha_por', 'iniciada_en', 'iniciada_por'])
+            # La hora que alguien prometió era para la vuelta anterior: ya no vale.
+            etapa.compromiso, etapa.compromiso_por, etapa.compromiso_en = None, None, None
+            etapa.save(
+                update_fields=[
+                    'estado',
+                    'inicio',
+                    'fin',
+                    'hecha_por',
+                    'iniciada_en',
+                    'iniciada_por',
+                    'compromiso',
+                    'compromiso_por',
+                    'compromiso_en',
+                ]
+            )
     destino.estado, destino.inicio = EtapaTrabajo.Estado.EN_CURSO, timezone.now()
     destino.save(update_fields=['estado', 'inicio'])
     return destino

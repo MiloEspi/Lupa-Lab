@@ -60,7 +60,7 @@ class ItemSerializer(SerializerDeLaboratorio):
 class PasoSerializer(serializers.ModelSerializer):
     class Meta:
         model = PasoPlantilla
-        fields = ['nombre', 'rol', 'en_consultorio']
+        fields = ['nombre', 'rol', 'en_consultorio', 'dias']
 
 
 class PlantillaEtapasSerializer(SerializerDeLaboratorio):

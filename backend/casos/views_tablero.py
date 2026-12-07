@@ -1,19 +1,33 @@
-"""Vistas por rol (S14): solo lectura. Las reglas viven en `tablero.py`."""
+"""Vistas por rol (S14), despacho del día y perfil del odontólogo: solo lectura (más los
+horarios de despacho, que son configuración). Las reglas viven en `tablero.py` y `perfil.py`."""
 
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from auditoria.servicios import registrar
 from cuentas.models import Rol
 from cuentas.permisos import Accion, LaboratorioScopedMixin, exigir
+from directorio.models import Profesional
 
-from . import tablero
+from . import perfil, plazos, tablero
+from .views import FORMATO_HORA
 
 PERIODOS = ['hoy', 'semana', 'mes']
 
 
-class CajaSerializer(serializers.Serializer):
+class CompromisoMixin(serializers.Serializer):
+    """La hora que dijo quien tiene la etapa (S14c): "lo termino a las 14"."""
+
+    compromiso = serializers.DateTimeField(allow_null=True)
+    compromiso_por = serializers.CharField(allow_null=True)
+    #: Con esa hora no llega al vencimiento de la etapa.
+    no_llega = serializers.BooleanField()
+
+
+class CajaSerializer(CompromisoMixin):
     caso = serializers.UUIDField()
     trabajo = serializers.UUIDField()
     codigo = serializers.CharField()
@@ -25,19 +39,44 @@ class CajaSerializer(serializers.Serializer):
     iniciada = serializers.BooleanField()
     fecha_prometida = serializers.DateField(allow_null=True)
     atrasado = serializers.BooleanField()
+    #: Para cuándo tiene que estar esta etapa; vacío si el caso no tiene fecha.
+    vence = serializers.DateTimeField(allow_null=True)
+    #: La etapa pasó su vencimiento.
+    demorada = serializers.BooleanField()
     #: Lo que frena la caja: un cambio sin leer, una pausa o la espera del odontólogo.
+    bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+    #: Pasó la hora que dijo y la etapa sigue abierta: que la actualice.
+    compromiso_vencido = serializers.BooleanField()
+
+
+class EnCaminoSerializer(CompromisoMixin):
+    caso = serializers.UUIDField()
+    trabajo = serializers.UUIDField()
+    codigo = serializers.CharField()
+    item = serializers.CharField()
+    pieza = serializers.CharField(allow_blank=True)
+    #: Dónde está ahora y qué etapa (mía) le sigue.
+    etapa = serializers.CharField()
+    sigue = serializers.CharField()
+    quien = serializers.CharField(allow_null=True)
+    vence = serializers.DateTimeField(allow_null=True)
+    demorada = serializers.BooleanField()
     bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
 
 
 class MisCajasSerializer(serializers.Serializer):
     cajas = CajaSerializer(many=True)
+    #: Lo que está en la etapa anterior a una de las mías: lo que me va a llegar.
+    en_camino = EnCaminoSerializer(many=True)
 
 
 class MisCajasView(LaboratorioScopedMixin, APIView):
     @extend_schema(responses=MisCajasSerializer)
     def get(self, request):
-        cajas = tablero.mis_cajas(self.get_membresia(request))
-        return Response({'cajas': CajaSerializer(cajas, many=True).data})
+        membresia = self.get_membresia(request)
+        return Response(
+            MisCajasSerializer({'cajas': tablero.mis_cajas(membresia), 'en_camino': tablero.en_camino(membresia)}).data
+        )
 
 
 class FilaDeCasoSerializer(serializers.Serializer):
@@ -70,6 +109,27 @@ class CambioSinLeerSerializer(FilaDeCasoSerializer):
 class CambiosSinLeerSerializer(serializers.Serializer):
     total = serializers.IntegerField()
     casos = CambioSinLeerSerializer(many=True)
+
+
+class DemoradaSerializer(FilaDeCasoSerializer):
+    rol = serializers.ChoiceField(choices=Rol.choices)
+    quien = serializers.CharField(allow_null=True)
+    vence = serializers.DateTimeField()
+    #: Horas desde que venció.
+    horas = serializers.IntegerField()
+    fecha_prometida = serializers.DateField(allow_null=True)
+    hora_despacho = serializers.CharField(allow_null=True)
+    bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+    #: Si quien la tiene dijo para cuándo la termina (S14c).
+    compromiso = serializers.DateTimeField(allow_null=True)
+    compromiso_por = serializers.CharField(allow_null=True)
+
+
+class DemoradasSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    #: Etapas en curso que vencen hoy y todavía están a tiempo.
+    vencen_hoy = serializers.IntegerField()
+    casos = DemoradaSerializer(many=True)
 
 
 class EntregasSerializer(serializers.Serializer):
@@ -110,7 +170,7 @@ class PersonaDelTableroSerializer(serializers.Serializer):
 
 
 class ParaAtenderSerializer(serializers.Serializer):
-    tipo = serializers.ChoiceField(choices=['atrasado', 'sin_leer', 'espera', 'problema'])
+    tipo = serializers.ChoiceField(choices=['atrasado', 'demorada', 'no_llega', 'sin_leer', 'espera', 'problema'])
     motivos = serializers.ListField(child=serializers.CharField())
     caso = serializers.UUIDField()
     codigo = serializers.CharField()
@@ -139,6 +199,7 @@ class TableroSerializer(serializers.Serializer):
     entregas = EntregasSerializer()
     atrasados = AtrasadosSerializer()
     cambios_sin_leer = CambiosSinLeerSerializer()
+    demoradas = DemoradasSerializer()
     dias = DiaSerializer(many=True)
     etapas = EtapaDelTableroSerializer(many=True)
     roles = RolDelTableroSerializer(many=True)
@@ -157,3 +218,186 @@ class TableroView(LaboratorioScopedMixin, APIView):
         exigir(membresia, Accion.VER_TABLERO, 'El tablero es de Supervisión.')
         periodo = serializers.ChoiceField(choices=PERIODOS).run_validation(request.query_params.get('periodo', 'hoy'))
         return Response(TableroSerializer(tablero.tablero(membresia.laboratorio, periodo)).data)
+
+
+# --- Despacho del día ----------------------------------------------------------------------------
+
+
+class FilaDeDespachoSerializer(CompromisoMixin):
+    caso = serializers.UUIDField()
+    codigo = serializers.CharField()
+    profesional = serializers.CharField()
+    cliente = serializers.CharField()
+    item = serializers.CharField(allow_blank=True)
+    pieza = serializers.CharField(allow_blank=True)
+    trabajos = serializers.IntegerField()
+    estado = serializers.ChoiceField(choices=['listo', 'falta', 'despachado'])
+    #: De lo que falta: dónde está, de qué rol, quién la tomó y para cuándo vence.
+    etapa = serializers.CharField(allow_null=True)
+    rol = serializers.CharField(allow_null=True)
+    quien = serializers.CharField(allow_null=True)
+    vence = serializers.DateTimeField(allow_null=True)
+    demorada = serializers.BooleanField()
+    bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+
+
+class HorarioDeDespachoSerializer(serializers.Serializer):
+    #: "09:00"; vacío es "sin horario".
+    hora = serializers.CharField(allow_null=True)
+    casos = FilaDeDespachoSerializer(many=True)
+    listos = serializers.IntegerField()
+    faltan = serializers.IntegerField()
+    despachados = serializers.IntegerField()
+
+
+class DespachoDelDiaSerializer(serializers.Serializer):
+    fecha = serializers.DateField()
+    horarios = HorarioDeDespachoSerializer(many=True)
+
+
+class DespachoDelDiaView(LaboratorioScopedMixin, APIView):
+    @extend_schema(
+        parameters=[OpenApiParameter('fecha', str, required=False, description='AAAA-MM-DD; sin fecha, hoy')],
+        responses=DespachoDelDiaSerializer,
+    )
+    def get(self, request):
+        membresia = self.get_membresia(request)
+        exigir(membresia, Accion.VER_DESPACHO, 'El despacho lo arma Recepción.')
+        texto = request.query_params.get('fecha')
+        fecha = serializers.DateField().run_validation(texto) if texto else timezone.localdate()
+        return Response(DespachoDelDiaSerializer(tablero.despacho(membresia.laboratorio, fecha)).data)
+
+
+class HorariosSerializer(serializers.Serializer):
+    horarios = serializers.ListField(child=serializers.TimeField(format=FORMATO_HORA), max_length=12)
+    fin_de_jornada = serializers.TimeField(format=FORMATO_HORA, required=False)
+    #: Días que no se trabaja además de sábados y domingos (S14c).
+    feriados = serializers.ListField(child=serializers.DateField(), max_length=60, required=False)
+
+    def validate_horarios(self, horarios):
+        # Ordenados y sin repetir: así se muestran en el alta y en el despacho.
+        return sorted(set(horarios))
+
+    def validate_feriados(self, feriados):
+        return sorted(set(feriados))
+
+
+class HorariosView(LaboratorioScopedMixin, APIView):
+    """Los horarios de despacho y los feriados del laboratorio. Los lee todo el equipo (el alta
+    los ofrece); los cambia Administración. Cambiar los horarios no toca los casos ya prometidos;
+    cambiar los feriados recalcula los vencimientos de los casos abiertos."""
+
+    def _datos(self, laboratorio):
+        return HorariosSerializer(
+            {
+                'horarios': laboratorio.horarios_despacho,
+                'fin_de_jornada': laboratorio.fin_de_jornada,
+                'feriados': laboratorio.feriados,
+            }
+        ).data
+
+    @extend_schema(responses=HorariosSerializer)
+    def get(self, request):
+        return Response(self._datos(self.get_laboratorio(request)))
+
+    @extend_schema(request=HorariosSerializer, responses=HorariosSerializer)
+    def put(self, request):
+        membresia = self.get_membresia(request)
+        exigir(membresia, Accion.CONFIGURAR_LABORATORIO, 'Los horarios los cambia Administración.')
+        datos = HorariosSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        laboratorio = membresia.laboratorio
+        antes = self._datos(laboratorio)
+        laboratorio.horarios_despacho = datos.validated_data['horarios']
+        if 'fin_de_jornada' in datos.validated_data:
+            laboratorio.fin_de_jornada = datos.validated_data['fin_de_jornada']
+        feriados_cambiaron = 'feriados' in datos.validated_data and datos.validated_data['feriados'] != sorted(
+            laboratorio.feriados
+        )
+        if feriados_cambiaron:
+            laboratorio.feriados = datos.validated_data['feriados']
+        laboratorio.save(update_fields=['horarios_despacho', 'fin_de_jornada', 'feriados'])
+        if feriados_cambiaron:
+            plazos.recalcular_laboratorio(laboratorio)
+        despues = self._datos(laboratorio)
+        registrar(request, 'horarios_cambiados', laboratorio, antes=antes, despues=despues)
+        return Response(despues)
+
+
+# --- Perfil del odontólogo -----------------------------------------------------------------------
+
+
+class ProfesionalDelPerfilSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    nombre = serializers.CharField()
+    matricula = serializers.CharField(allow_blank=True)
+
+
+class CuentasDelPerfilSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    abiertos = serializers.IntegerField()
+    entregados = serializers.IntegerField()
+    cancelados = serializers.IntegerField()
+
+
+class CambiosDelPerfilSerializer(serializers.Serializer):
+    #: Casos con al menos un cambio de ficha, y cuántos cambios en total.
+    casos = serializers.IntegerField()
+    total = serializers.IntegerField()
+
+
+class TipoDelPerfilSerializer(serializers.Serializer):
+    item = serializers.CharField()
+    familia = serializers.CharField()
+    color = serializers.CharField()
+    trabajos = serializers.IntegerField()
+
+
+class MesDelPerfilSerializer(serializers.Serializer):
+    mes = serializers.CharField(help_text='AAAA-MM')
+    casos = serializers.IntegerField()
+
+
+class CanceladoDelPerfilSerializer(serializers.Serializer):
+    caso = serializers.UUIDField()
+    codigo = serializers.CharField()
+    fecha_ingreso = serializers.DateField()
+    motivo = serializers.CharField(allow_blank=True)
+
+
+class RecienteDelPerfilSerializer(serializers.Serializer):
+    caso = serializers.UUIDField()
+    codigo = serializers.CharField()
+    fecha_ingreso = serializers.DateField()
+    item = serializers.CharField(allow_blank=True)
+    estado = serializers.CharField()
+    etapa = serializers.CharField(allow_null=True)
+
+
+class PerfilSerializer(serializers.Serializer):
+    profesional = ProfesionalDelPerfilSerializer()
+    casos = CuentasDelPerfilSerializer()
+    primer_pedido = serializers.DateField(allow_null=True)
+    ultimo_pedido = serializers.DateField(allow_null=True)
+    entregas_a_tiempo = EntregasATiempoSerializer()
+    cambios = CambiosDelPerfilSerializer()
+    #: Cambios confirmados con "rehacer desde una etapa anterior".
+    rehechos = serializers.IntegerField()
+    #: Veces que Revisión técnica le tuvo que pedir algo.
+    pedidos_de_revision = serializers.IntegerField()
+    por_tipo = TipoDelPerfilSerializer(many=True)
+    por_mes = MesDelPerfilSerializer(many=True)
+    cancelados = CanceladoDelPerfilSerializer(many=True)
+    recientes = RecienteDelPerfilSerializer(many=True)
+    #: Todavía sin datos (vienen del ERP o de un registro que no existe): siempre vacío, nunca cero.
+    facturado = serializers.FloatField(allow_null=True)
+    impagos = serializers.IntegerField(allow_null=True)
+    reclamos = serializers.IntegerField(allow_null=True)
+
+
+class PerfilView(LaboratorioScopedMixin, APIView):
+    @extend_schema(responses=PerfilSerializer)
+    def get(self, request, pk):
+        exigir(self.get_membresia(request), Accion.VER_PERFILES)
+        profesional = self.get_scoped_object(request, Profesional, pk=pk)
+        return Response(PerfilSerializer(perfil.perfil(profesional)).data)

@@ -50,6 +50,10 @@ class PasoPlantilla(models.Model):
     rol = models.CharField(max_length=20, choices=Rol.choices)
     #: Prueba en el consultorio: el trabajo sale del laboratorio y vuelve.
     en_consultorio = models.BooleanField(default=False)
+    #: Días hábiles que lleva este paso. Con esto cada etapa del caso tiene un vencimiento,
+    #: contado hacia atrás desde el despacho ("el fresado tiene que estar antes del 28").
+    #: Cero: se hace el mismo día que el paso siguiente.
+    dias = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ['orden']

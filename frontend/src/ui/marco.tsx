@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, BarChart3, Building2, CheckCheck, Contact, LayoutGrid, LogOut, PackageCheck, Plus, Rows3, ScanLine, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, Building2, CheckCheck, Contact, LayoutGrid, LogOut, PackageCheck, Plus, Rows3, ScanLine, Truck, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { api, pedir } from '../api/cliente'
@@ -70,6 +70,7 @@ const PRINCIPAL: Enlace[] = [
   { a: '/mis-cajas', texto: 'Mis cajas', icono: PackageCheck, algunRol: ROLES_DE_ETAPA },
   { a: '/p', texto: 'Producción', icono: ScanLine, permiso: 'avanzar_produccion' },
   { a: '/casos', texto: 'Casos', icono: Rows3 },
+  { a: '/despacho', texto: 'Despacho', icono: Truck, permiso: 'ver_despacho' },
   { a: '/tablero', texto: 'Tablero', icono: BarChart3, permiso: 'ver_tablero' },
   { a: '/clientes', texto: 'Clientes', icono: Contact },
   { a: '/catalogo', texto: 'Catálogo', icono: LayoutGrid },

@@ -7,18 +7,20 @@
  * confirmar, en espera). La pantalla solo esconde lo que no aplica y muestra el motivo.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Check, Play, ScanLine, Search } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, Clock, Play, ScanLine, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { api, pedir } from '../api/cliente'
+import { api, pedir, type Esquemas } from '../api/cliente'
+import { ElegirHora } from '../components/ElegirHora'
 import { MisCajas } from '../components/MisCajas'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { estadoCaso, fechaCorta, NOMBRE_ROL, piezasDe, TONOS_VITA, tituloTrabajo } from '../lib/casos'
+import { estadoCaso, fechaCorta, momento, NOMBRE_ROL, piezasDe, TONOS_VITA, tituloTrabajo } from '../lib/casos'
 import { cuando } from '../lib/escaneo'
 import { casoDeQR } from '../lib/qr'
 import { useYo } from '../lib/sesion'
+import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 
 // --- Entrada: escanear o buscar por número ------------------------------------------------
@@ -174,6 +176,36 @@ function Dato({ rotulo, children }: { rotulo: string; children: React.ReactNode 
   )
 }
 
+type Etapa = Esquemas['Etapa']
+
+/** La hora a la que dice que la termina quien la tiene, o el botón para decirla. */
+function Compromiso({ caso, trabajo, etapa, abierto, onAbrir }: { caso: string; trabajo: string; etapa: Etapa; abierto: boolean; onAbrir: (a: boolean) => void }) {
+  const [ahora] = useState(() => Date.now())
+  if (abierto) return <ElegirHora grande caso={caso} trabajo={trabajo} etapa={etapa.nombre} actual={etapa.compromiso} vence={etapa.vence} onCerrar={() => onAbrir(false)} />
+  if (!etapa.compromiso)
+    return (
+      <Button variant="secondary" size="lg" onClick={() => onAbrir(true)}>
+        <Clock aria-hidden className="size-5" /> ¿Para cuándo la terminás?
+      </Button>
+    )
+  return (
+    <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-[14px] border px-3.5 py-2.5', etapa.no_llega ? 'border-wa bg-waS' : 'border-ln bg-sf2')}>
+      <span className="text-[16px]">
+        <Clock aria-hidden className="mr-1.5 inline size-4.5 align-[-3px]" />
+        {etapa.compromiso_por} la termina <strong>{momento(etapa.compromiso)}</strong>
+        {etapa.no_llega && (
+          <span className="block text-[14px] font-medium text-wa">
+            {etapa.vence && new Date(etapa.vence).getTime() < ahora ? `Ya venció (${momento(etapa.vence)}).` : `Vence ${momento(etapa.vence)}: con esa hora no llega.`}
+          </span>
+        )}
+      </span>
+      <Button variant="ghost" className="min-h-12" onClick={() => onAbrir(true)}>
+        Cambiar
+      </Button>
+    </div>
+  )
+}
+
 export function CajaProduccion() {
   const { id = '' } = useParams()
   const { data: yo } = useYo()
@@ -182,6 +214,8 @@ export function CajaProduccion() {
   const [aviso, setAviso] = useState('')
   const [reportando, setReportando] = useState(false)
   const [problema, setProblema] = useState('')
+  // Al iniciar se pregunta para cuándo la termina: es el momento natural para decirlo (S14c).
+  const [eligiendoHora, setEligiendoHora] = useState(false)
 
   const refrescar = () => {
     cliente.invalidateQueries({ queryKey: ['caso', id] })
@@ -193,11 +227,16 @@ export function CajaProduccion() {
 
   const iniciar = useMutation({
     mutationFn: () => pedir(api.POST('/api/casos/{id}/trabajos/{trabajo}/iniciar', ruta)),
-    onSuccess: (c) => (setAviso(`Iniciaste ${c.trabajos[0]?.etapa_actual?.nombre ?? 'la etapa'}.`), refrescar()),
+    onSuccess: (c) => {
+      setAviso(`Iniciaste ${c.trabajos[0]?.etapa_actual?.nombre ?? 'la etapa'}.`)
+      setEligiendoHora(true)
+      refrescar()
+    },
   })
   const terminar = useMutation({
     mutationFn: () => pedir(api.POST('/api/casos/{id}/trabajos/{trabajo}/avanzar', ruta)),
     onSuccess: (c) => {
+      setEligiendoHora(false)
       const sigue = c.trabajos[0]?.etapa_actual
       setAviso(sigue ? `Listo. La caja pasa a ${sigue.nombre} (${NOMBRE_ROL[sigue.rol] ?? sigue.rol}).` : 'Listo. El trabajo terminó todas sus etapas.')
       refrescar()
@@ -353,6 +392,15 @@ export function CajaProduccion() {
                 <Check aria-hidden className="size-5" /> Terminar {actual.nombre}
               </Button>
               {frenado && <p className="m-0 text-[14px] text-wa">Primero resolvé lo que frena el caso (arriba).</p>}
+              {!frenado && etapa && t && (
+                <Compromiso
+                  caso={c.id}
+                  trabajo={t.id}
+                  etapa={etapa}
+                  abierto={eligiendoHora}
+                  onAbrir={setEligiendoHora}
+                />
+              )}
             </div>
           )}
         </Card>

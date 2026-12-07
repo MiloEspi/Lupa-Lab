@@ -5,16 +5,18 @@
  * terminar una etapa) se hace acá con dos acciones chicas.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Camera, Check, MessageCircle, Pause, PenLine, Phone, Play, Printer, X } from 'lucide-react'
+import { ArrowRight, CalendarClock, Camera, Check, MessageCircle, Pause, PenLine, Phone, Play, Printer, X } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { api, ErrorApi, pedir, type Esquemas } from '../api/cliente'
+import { api, pedir, type Esquemas } from '../api/cliente'
 import { CabeceraCaso, type DatosCabecera } from '../components/CabeceraCaso'
 import { CajaMensaje, TextoConMenciones } from '../components/CajaMensaje'
 import { BotonPedido, FichaPedido } from '../components/FichaPedido'
 import { NavegadorCasos } from '../components/NavegadorCasos'
 import { PanelEscaneo } from '../components/PanelEscaneo'
+import { PlazosCaso } from '../components/PlazosCaso'
 import { ProcesoCaso, type EtapaProceso } from '../components/ProcesoCaso'
+import { RegistrarCambio } from '../components/RegistrarCambio'
 import { DetalleEtapa, RecorridoCaso, type ComentarioEtapa, type EtapaRecorrido } from '../components/RecorridoCaso'
 import { Avatar, Foto, type FotoData } from '../components/ui/avatar-foto'
 import { Badge } from '../components/ui/badge'
@@ -22,7 +24,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Lightbox } from '../components/ui/lightbox'
 import { Segmented } from '../components/ui/segmented'
-import { coloresDeFamilia, estadoCaso, fechaCorta, habilesHasta, indiceEtapa, NOMBRE_ROL, piezasDe, TONOS_VITA, type Caso as CasoApi } from '../lib/casos'
+import { coloresDeFamilia, despachoTexto, estadoCaso, habilesHasta, indiceEtapa, momento, NOMBRE_ROL, piezasDe, TONOS_VITA, type Caso as CasoApi } from '../lib/casos'
 import { cuando, urlContenido, useEscaneo } from '../lib/escaneo'
 import { esImagen } from '../lib/fotos'
 import { idsMencionados, useMencionables, type Mencionable } from '../lib/menciones'
@@ -61,6 +63,8 @@ function datosCabecera(c: CasoApi): DatosCabecera {
   const est = estadoCaso(c)
   const [, numero] = c.codigo.split('-')
   const faltan = c.fecha_prometida ? habilesHasta(c.fecha_prometida) : null
+  const enCurso = t?.etapas.find((e) => e.estado === 'en_curso')
+  const demorada = !!enCurso?.vence && new Date(enCurso.vence) < new Date()
   return {
     codigo: `${c.codigo.split('-')[0]}-${numero}`,
     tipo: { nombre: t?.familia ?? 'Caso', colores: coloresDeFamilia(t?.color_familia) },
@@ -74,8 +78,8 @@ function datosCabecera(c: CasoApi): DatosCabecera {
     etapas: t?.etapas.map((e) => e.nombre) ?? [],
     etapa,
     responsable: t?.etapa_actual ? NOMBRE_ROL[t.etapa_actual.rol] ?? t.etapa_actual.rol : 'Recepción',
-    entrega: fechaCorta(c.fecha_prometida),
-    alerta: est.tono === 'alerta' ? est.texto : faltan !== null && faltan < 0 ? 'Atrasado' : undefined,
+    entrega: despachoTexto(c.fecha_prometida, c.hora_despacho),
+    alerta: est.tono === 'alerta' ? est.texto : faltan !== null && faltan < 0 ? 'Atrasado' : demorada ? `${enCurso!.nombre} demorada` : undefined,
     falta: faltan === null ? 'Sin fecha' : faltan === 1 ? 'Falta 1 día hábil' : `Faltan ${faltan} días hábiles`,
     frenado: c.pausado ? `Pausado: ${c.pausa_motivo}` : c.cambio_pendiente ? 'Cambio sin confirmar' : c.en_espera ? 'En espera del odontólogo' : undefined,
   }
@@ -177,6 +181,7 @@ export function CasoDetalle() {
   const [confirmado, setConfirmado] = useState<string | null>(null)
   const [cambiando, setCambiando] = useState(false)
   const [pausando, setPausando] = useState(false)
+  const [viendoPlazos, setViendoPlazos] = useState(false)
   const cerrarFoto = useCallback(() => setGrande(null), [])
   const [pedidoAbierto, setPedidoAbierto] = useState(false)
   const cerrarPedido = useCallback(() => setPedidoAbierto(false), [])
@@ -267,7 +272,15 @@ export function CasoDetalle() {
       quien: e.hecha_por ?? (e.en_consultorio ? 'En el consultorio' : NOMBRE_ROL[e.rol] ?? e.rol),
       cuando: hecha && e.fin ? cuando(e.fin) : enCurso ? (frenado ? 'frenado' : 'en curso') : 'pendiente',
       texto: hecha ? 'Hecha.' : enCurso ? (frenado ? (c.pausado ? `Pausado: ${c.pausa_motivo}.` : c.en_espera ? 'En espera: Revisión técnica le pidió algo al odontólogo.' : 'Frenado: hay un cambio de ficha sin confirmar.') : 'En curso.') : 'Pendiente.',
-      meta: hecha ? duracion(e.inicio, e.fin) : enCurso && e.inicio ? `desde ${cuando(e.inicio)}` : '',
+      meta: [
+        hecha ? duracion(e.inicio, e.fin) : enCurso && e.inicio ? `desde ${cuando(e.inicio)}` : '',
+        // Para cuándo tiene que estar (casos/plazos.py). Pasado, en curso, es una pieza demorada.
+        !hecha && e.vence ? `${enCurso && new Date(e.vence) < new Date() ? 'venció' : 'antes de'} ${momento(e.vence)}` : '',
+        // La hora que dijo quien la tiene (S14c); hecha, queda como historia.
+        enCurso && e.compromiso ? `${e.compromiso_por ?? 'quien la tiene'} la termina ${momento(e.compromiso)}${e.no_llega ? ' (no llega)' : ''}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
       fotos: [...deMensajes, ...sueltas].map(fotoDe),
     }
   })
@@ -354,7 +367,11 @@ export function CasoDetalle() {
           <MessageCircle className="size-[18px]" />
         </span>
         <span className="grid min-w-0 flex-1 leading-tight">
-          <strong className="truncate text-[15px] font-semibold">{c.profesional.nombre}</strong>
+          <strong className="truncate text-[15px] font-semibold">
+            <Link to={`/profesionales/${c.profesional.id}`} className="text-ink hover:text-acT">
+              {c.profesional.nombre}
+            </Link>
+          </strong>
           <span className="truncate text-[13px] text-ink2">{telefono ? `WhatsApp ${contacto.data?.whatsapp}` : 'Sin WhatsApp cargado en Clientes'}</span>
         </span>
         {telefono && (
@@ -564,6 +581,9 @@ export function CasoDetalle() {
           <Pause aria-hidden className="size-4" /> Pausar
         </Button>
       )}
+      <Button variant="secondary" className="min-h-11 px-3.5 text-[14px]" aria-expanded={viendoPlazos} onClick={() => setViendoPlazos(!viendoPlazos)}>
+        <CalendarClock aria-hidden className="size-4" /> Plazos
+      </Button>
       <Button asChild variant="secondary" className="min-h-11 px-3.5 text-[14px]">
         <Link to={`/casos/${c.id}/etiqueta`}>
           <Printer aria-hidden className="size-4" /> Etiqueta
@@ -586,9 +606,10 @@ export function CasoDetalle() {
           </div>
         )}
       </div>
-      {avanzar.error && <Aviso>{avanzar.error.message}</Aviso>}
-      {pausando && !c.pausado && <PausarCaso casoId={c.id} onListo={() => (setPausando(false), refrescar())} onCerrar={() => setPausando(false)} />}
       {cambiando && t && <RegistrarCambio caso={c} trabajo={t} onListo={() => (setCambiando(false), setConfirmado(null), refrescar())} onCerrar={() => setCambiando(false)} />}
+      {avanzar.error && <Aviso>{avanzar.error.message}</Aviso>}
+      {viendoPlazos && <PlazosCaso caso={c} editable={!!yo?.permisos.includes('cambiar_fecha')} onListo={refrescar} onCerrar={() => setViendoPlazos(false)} />}
+      {pausando && !c.pausado && <PausarCaso casoId={c.id} onListo={() => (setPausando(false), refrescar())} onCerrar={() => setPausando(false)} />}
 
       {vista === 'franja' ? (
         <ProcesoCaso etapas={proceso} actual={actual} frenado={frenado} responsable={etapaActual ? NOMBRE_ROL[etapaActual.rol] ?? etapaActual.rol : 'Recepción'} seleccionada={sel} onElegir={(i) => setSel(sel === i ? null : i)} acciones={acciones}>
@@ -755,53 +776,6 @@ function PausarCaso({ casoId, onListo, onCerrar }: { casoId: string; onListo: ()
       {guardar.error && <Aviso>{guardar.error.message}</Aviso>}
       <Button className="justify-self-start" disabled={!motivo.trim() || guardar.isPending} onClick={() => guardar.mutate()}>
         <Pause aria-hidden className="size-4" /> Pausar el caso
-      </Button>
-    </Card>
-  )
-}
-
-const CAMPOS = [
-  { id: 'color', texto: 'Color' },
-  { id: 'material', texto: 'Material' },
-  { id: 'observaciones', texto: 'Indicaciones' },
-] as const
-
-/** Registrar un cambio de ficha (S7): queda como versión nueva y frena el caso hasta que lo lean. */
-function RegistrarCambio({ caso, trabajo, onListo, onCerrar }: { caso: CasoApi; trabajo: CasoApi['trabajos'][number]; onListo: () => void; onCerrar: () => void }) {
-  const [campo, setCampo] = useState<(typeof CAMPOS)[number]['id']>('color')
-  const [valor, setValor] = useState('')
-  const [motivo, setMotivo] = useState('')
-  const guardar = useMutation({
-    mutationFn: () => pedir(api.POST('/api/casos/{id}/cambios', { params: { path: { id: caso.id } }, body: { trabajo: trabajo.id, cambios: { [campo]: valor }, motivo } })),
-    onSuccess: onListo,
-  })
-  const errorCampo = guardar.error instanceof ErrorApi ? Object.values(guardar.error.campos)[0]?.[0] : undefined
-  const actual = String((trabajo as Record<string, unknown>)[campo] ?? '') || '—'
-  return (
-    <Card tono="calido" className="entra grid gap-3 p-5" role="region" aria-label="Registrar un cambio">
-      <div className="flex items-start justify-between gap-2">
-        <div className="grid gap-0.5">
-          <h2 className="m-0 text-[18px] font-semibold">Registrar un cambio de ficha</h2>
-          <span className="text-[14px] text-ink2">Queda como versión {caso.version_ficha + 1} y el caso no avanza hasta que lo confirme quien lo tiene. Un mensaje de WhatsApp no cambia la ficha: esto sí.</span>
-        </div>
-        <button type="button" aria-label="Cerrar" onClick={onCerrar} className="grid size-11 shrink-0 place-items-center rounded-[12px] text-ink2 hover:bg-sf">
-          <X aria-hidden className="size-5" />
-        </button>
-      </div>
-      <Segmented<(typeof CAMPOS)[number]['id']> label="Qué cambia" value={campo} onChange={(v) => (setCampo(v), setValor(''))} options={CAMPOS.map((c) => ({ id: c.id, label: c.texto }))} className="max-w-[460px]" />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-[14px] font-semibold">
-          Nuevo valor <span className="font-normal text-ink3">(hoy: {actual})</span>
-          <input value={valor} onChange={(e) => setValor(e.target.value)} placeholder={campo === 'color' ? 'A3' : ''} className="campo min-h-11 px-3.5 text-[15px] font-normal" />
-        </label>
-        <label className="grid gap-1.5 text-[14px] font-semibold">
-          Qué pidió y por dónde
-          <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="El Dr. Pérez pidió A3 por WhatsApp" className="campo min-h-11 px-3.5 text-[15px] font-normal" />
-        </label>
-      </div>
-      {guardar.error && <Aviso>{errorCampo ?? guardar.error.message}</Aviso>}
-      <Button className="justify-self-start" disabled={!valor.trim() || !motivo.trim() || guardar.isPending} onClick={() => guardar.mutate()}>
-        Registrar cambio
       </Button>
     </Card>
   )

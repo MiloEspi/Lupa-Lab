@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, pedir, type Esquemas } from '../api/cliente'
+import { fechaCorta, fechaLocal, isoLocal } from '../lib/casos'
 import { puede, useYo } from '../lib/sesion'
 import { cn } from '../lib/utils'
 import { Badge } from '../components/ui/badge'
@@ -36,6 +37,10 @@ export function CatalogoPantalla() {
         Los trabajos salen del tarifario de octubre de 2026. Las rutas de etapas, los checklists, los códigos y los plazos son un borrador
         con el flujo habitual de cada trabajo: se confirman con el laboratorio y se pueden cambiar acá.
       </Aviso>
+      <div className="grid gap-x-5 lg:grid-cols-2">
+        <HorariosDespacho editable={puede(yo, 'configurar_laboratorio')} />
+        <Feriados editable={puede(yo, 'configurar_laboratorio')} />
+      </div>
       <div className="mt-5 grid gap-6 lg:grid-cols-[280px_1fr]">
         <nav aria-label="Familias" className="grid content-start gap-2">
           {datos.familias.map((f) => {
@@ -70,6 +75,138 @@ export function CatalogoPantalla() {
         {familia && <DetalleFamilia key={familia.id} familia={familia} datos={datos} editable={editable} />}
       </div>
     </>
+  )
+}
+
+/** Los días que el laboratorio no trabaja, además de sábados y domingos (S14c). Los plazos los
+ * saltean, el alta no los ofrece y al cambiarlos se recalculan los casos abiertos. Cada laboratorio
+ * carga los suyos: los feriados cambian por año y cada uno decide qué hace con los puentes. */
+function Feriados({ editable }: { editable: boolean }) {
+  const cliente = useQueryClient()
+  const datos = useQuery({ queryKey: ['horarios-despacho'], queryFn: () => pedir(api.GET('/api/laboratorio/despacho')) })
+  const [nuevo, setNuevo] = useState('')
+  const [hoy] = useState(() => isoLocal(new Date()))
+  const guardar = useMutation({
+    mutationFn: (feriados: string[]) => pedir(api.PUT('/api/laboratorio/despacho', { body: { horarios: datos.data?.horarios ?? [], feriados } })),
+    onSuccess: (r) => {
+      cliente.setQueryData(['horarios-despacho'], r)
+      // Los vencimientos de los casos abiertos se recalcularon.
+      for (const clave of ['casos', 'caso', 'mis-cajas', 'despacho', 'tablero']) cliente.invalidateQueries({ queryKey: [clave] })
+      setNuevo('')
+    },
+  })
+  const todos = datos.data?.feriados ?? []
+  const proximos = todos.filter((f) => f >= hoy)
+  const pasados = todos.length - proximos.length
+
+  return (
+    <Card className="mt-5 grid content-start gap-3 p-5">
+      <h2 className="m-0 text-[19px]">Feriados</h2>
+      <p className="m-0 text-[13px] text-ink3">
+        Días que no se trabaja además de sábados y domingos. Los plazos de las etapas los saltean y no se promete un despacho para un feriado.
+      </p>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {proximos.map((f) => (
+          <li key={f} className="flex items-center gap-1 rounded-xl border border-ln bg-sf2 py-1 pr-1 pl-3 font-semibold">
+            {fechaCorta(f)}
+            {fechaLocal(f).getFullYear() !== fechaLocal(hoy).getFullYear() && <span className="font-normal text-ink3">/{fechaLocal(f).getFullYear()}</span>}
+            {editable && (
+              <Button type="button" variant="ghost" size="icon" aria-label={`Quitar el feriado del ${fechaCorta(f)}`} disabled={guardar.isPending} onClick={() => guardar.mutate(todos.filter((x) => x !== f))}>
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            )}
+          </li>
+        ))}
+        {proximos.length === 0 && <li className="text-ink3">Sin feriados cargados: los plazos solo saltean los fines de semana.</li>}
+      </ul>
+      {pasados > 0 && <p className="m-0 text-[13px] text-ink3">Y {pasados} que ya pasaron.</p>}
+      {editable && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="grid gap-1.5 text-[14px] font-semibold">
+            Sumar feriado
+            <input type="date" min={hoy} className="campo min-h-11 px-3" value={nuevo} onChange={(e) => setNuevo(e.target.value)} />
+          </label>
+          <Button type="button" variant="secondary" disabled={!nuevo || guardar.isPending} onClick={() => guardar.mutate([...todos, nuevo])}>
+            <Plus aria-hidden className="size-4" /> Sumar
+          </Button>
+        </div>
+      )}
+      {guardar.error && <Aviso>{guardar.error.message}</Aviso>}
+    </Card>
+  )
+}
+
+/** Los horarios en que sale el despacho del día. En el alta se elige uno; los vencimientos de las
+ * etapas se cuentan desde ahí. Los cambia Administración y no tocan los casos ya prometidos. */
+function HorariosDespacho({ editable }: { editable: boolean }) {
+  const cliente = useQueryClient()
+  const datos = useQuery({ queryKey: ['horarios-despacho'], queryFn: () => pedir(api.GET('/api/laboratorio/despacho')) })
+  const [editando, setEditando] = useState<string[] | null>(null)
+  const [nuevo, setNuevo] = useState('')
+  const guardar = useMutation({
+    mutationFn: (horarios: string[]) => pedir(api.PUT('/api/laboratorio/despacho', { body: { horarios } })),
+    onSuccess: (r) => {
+      cliente.setQueryData(['horarios-despacho'], r)
+      setEditando(null)
+    },
+  })
+  const horarios = datos.data?.horarios ?? []
+  const lista = editando ?? horarios
+
+  return (
+    <Card className="mt-5 grid gap-3 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-[19px]">Horarios de despacho</h2>
+        {editable && editando === null && (
+          <Button variant="ghost" onClick={() => setEditando(horarios)}>
+            <Pencil aria-hidden className="size-4" /> Editar horarios
+          </Button>
+        )}
+      </div>
+      <p className="m-0 text-[13px] text-ink3">
+        El despacho sale todos los días hábiles en estos horarios. Al cargar un caso se elige el día y uno de ellos.
+        {datos.data && ` Un caso sin horario vence a las ${datos.data.fin_de_jornada}.`}
+      </p>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {lista.map((h) => (
+          <li key={h} className="flex items-center gap-1 rounded-xl border border-ln bg-sf2 px-3 py-2 font-semibold">
+            {h}
+            {editando && (
+              <Button type="button" variant="ghost" size="icon" aria-label={`Quitar ${h}`} onClick={() => setEditando(lista.filter((x) => x !== h))}>
+                <Trash2 aria-hidden className="size-4" />
+              </Button>
+            )}
+          </li>
+        ))}
+        {lista.length === 0 && <li className="text-ink3">Sin horarios: los casos se prometen solo por día.</li>}
+      </ul>
+      {editando && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="grid gap-1.5 text-[14px] font-semibold">
+            Sumar horario
+            <input type="time" step={900} className="campo min-h-11 px-3" value={nuevo} onChange={(e) => setNuevo(e.target.value)} />
+          </label>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!nuevo}
+            onClick={() => {
+              setEditando([...new Set([...lista, nuevo])].sort())
+              setNuevo('')
+            }}
+          >
+            <Plus aria-hidden className="size-4" /> Sumar
+          </Button>
+          <Button onClick={() => guardar.mutate(lista)} disabled={guardar.isPending}>
+            Guardar horarios
+          </Button>
+          <Button variant="ghost" onClick={() => setEditando(null)}>
+            Cancelar
+          </Button>
+        </div>
+      )}
+      {guardar.error && <Aviso>{guardar.error.message}</Aviso>}
+    </Card>
   )
 }
 
@@ -158,20 +295,27 @@ function EditorRuta({ ruta, usadaPor, editable }: { ruta: Esquemas['PlantillaEta
         {usadaPor.length > 0 &&
           ` · la usan: ${usadaPor.slice(0, 6).join(', ')}${usadaPor.length > 6 ? ` y ${usadaPor.length - 6} más` : ''}`}
       </p>
+      <p className="mt-0 mb-4 text-[13px] text-ink3">
+        Plazo total: {ruta.pasos.reduce((n, p) => n + (p.dias ?? 0), 0)} días hábiles. Cada etapa vence tantos días antes del despacho como
+        llevan las que vienen después.
+      </p>
       {!editando ? (
         <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
           {ruta.pasos.map((p, i) => (
             <li key={i} className={cn('rounded-xl border px-3 py-2', p.en_consultorio ? 'border-wa/40 bg-waS' : 'border-ln bg-sf2')}>
               <span className="font-mono text-[12px] text-ink3">{String(i + 1).padStart(2, '0')}</span>{' '}
               <span className="font-semibold">{p.nombre}</span>
-              <span className="block text-[12px] text-ink3">{p.en_consultorio ? 'En el consultorio' : nombreRol(p.rol)}</span>
+              <span className="block text-[12px] text-ink3">
+                {p.en_consultorio ? 'En el consultorio' : nombreRol(p.rol)}
+                {p.dias ? ` · ${p.dias} ${p.dias === 1 ? 'día' : 'días'}` : ''}
+              </span>
             </li>
           ))}
         </ol>
       ) : (
         <div className="grid gap-2">
           {pasos.map((p, i) => (
-            <div key={i} className="grid items-end gap-2 rounded-xl bg-sf2 p-2 sm:grid-cols-[1fr_180px_auto]">
+            <div key={i} className="grid items-end gap-2 rounded-xl bg-sf2 p-2 sm:grid-cols-[1fr_180px_96px_auto]">
               <Field label={`Etapa ${i + 1}`} value={p.nombre} onChange={(e) => cambiar(i, { nombre: e.target.value })} />
               <label className="grid gap-1.5 text-[14px] font-semibold">
                 Quién la tiene
@@ -182,6 +326,18 @@ function EditorRuta({ ruta, usadaPor, editable }: { ruta: Esquemas['PlantillaEta
                     </option>
                   ))}
                 </select>
+              </label>
+              <label className="grid gap-1.5 text-[14px] font-semibold">
+                Días hábiles
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  inputMode="numeric"
+                  className="campo min-h-11 px-3"
+                  value={p.dias ?? 0}
+                  onChange={(e) => cambiar(i, { dias: Math.max(0, Math.min(30, Number(e.target.value) || 0)) })}
+                />
               </label>
               <div className="flex gap-1">
                 <Button type="button" variant="ghost" size="icon" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>
@@ -200,13 +356,13 @@ function EditorRuta({ ruta, usadaPor, editable }: { ruta: Esquemas['PlantillaEta
                   <Trash2 aria-hidden className="size-4" />
                 </Button>
               </div>
-              <label className="flex items-center gap-2 text-[13px] text-ink2 sm:col-span-3">
+              <label className="flex items-center gap-2 text-[13px] text-ink2 sm:col-span-4">
                 <input type="checkbox" checked={!!p.en_consultorio} onChange={(e) => cambiar(i, { en_consultorio: e.target.checked })} />
                 Prueba en el consultorio (el trabajo sale y vuelve)
               </label>
             </div>
           ))}
-          <Button type="button" variant="secondary" className="justify-self-start" onClick={() => setPasos((ps) => [...ps, { nombre: '', rol: 'produccion' }])}>
+          <Button type="button" variant="secondary" className="justify-self-start" onClick={() => setPasos((ps) => [...ps, { nombre: '', rol: 'produccion', dias: 0 }])}>
             <Plus aria-hidden className="size-4" /> Sumar etapa
           </Button>
           {usadaPor.length > 1 && (

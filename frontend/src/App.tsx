@@ -19,12 +19,19 @@ const Produccion = lazy(() => import('./pantallas/produccion').then((m) => ({ de
 const CajaProduccion = lazy(() => import('./pantallas/produccion').then((m) => ({ default: m.CajaProduccion })))
 const Tablero = lazy(() => import('./pantallas/tablero').then((m) => ({ default: m.TableroPantalla })))
 const Revision = lazy(() => import('./pantallas/revision').then((m) => ({ default: m.Revision })))
+const Despacho = lazy(() => import('./pantallas/despacho').then((m) => ({ default: m.DespachoPantalla })))
+const PerfilProfesional = lazy(() => import('./pantallas/perfil-profesional').then((m) => ({ default: m.PerfilProfesional })))
 const ColaRevision = lazy(() => import('./pantallas/revision').then((m) => ({ default: m.ColaRevision })))
 
 /** Una ruta que pide un permiso: sin él, vuelve al inicio (el backend igual lo rechaza). */
 function ConPermiso({ accion }: { accion: string }) {
   const { data: yo } = useYo()
   return puede(yo, accion) ? <Outlet /> : <Navigate to="/" replace />
+}
+
+function DespachoConPermisos() {
+  const { data: yo } = useYo()
+  return <Despacho puedeDespachar={puede(yo, 'entregar')} />
 }
 
 export function App() {
@@ -62,6 +69,10 @@ export function App() {
         <Route element={<ConPermiso accion="ver_tablero" />}>
           <Route path="tablero" element={<Suspense fallback={<Cargando />}><Tablero /></Suspense>} />
         </Route>
+        <Route element={<ConPermiso accion="ver_despacho" />}>
+          <Route path="despacho" element={<Suspense fallback={<Cargando />}><DespachoConPermisos /></Suspense>} />
+        </Route>
+        <Route path="profesionales/:id" element={<Suspense fallback={<Cargando />}><PerfilProfesional /></Suspense>} />
         <Route path="revision" element={<Suspense fallback={<Cargando />}><ColaRevision /></Suspense>} />
         <Route path="revision/:id" element={<Suspense fallback={<Cargando />}><Revision /></Suspense>} />
         <Route element={<ConPermiso accion="crear_caso" />}>

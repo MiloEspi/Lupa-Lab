@@ -28,6 +28,21 @@ ESPERADO = {
     Accion.GESTIONAR_CLIENTES: {R.ADMINISTRACION, R.RECEPCION},
     Accion.VER_AUDITORIA: {R.ADMINISTRACION, R.SUPERVISION},
     Accion.VER_TABLERO: {R.SUPERVISION},
+    # El despacho lo arma Recepción; Supervisión lo mira. Mover la fecha prometida o un
+    # vencimiento es de Supervisión (§4: "Reasignar, cambiar fecha prometida").
+    Accion.VER_DESPACHO: {R.RECEPCION, R.SUPERVISION},
+    Accion.CAMBIAR_FECHA: {R.SUPERVISION},
+    Accion.CONFIGURAR_LABORATORIO: {R.ADMINISTRACION},
+    # Todo el equipo mira para quién trabaja; Administración también (no toca casos).
+    Accion.VER_PERFILES: {
+        R.RECEPCION,
+        R.REVISION,
+        R.CAD,
+        R.PRODUCCION,
+        R.CONTROL,
+        R.SUPERVISION,
+        R.ADMINISTRACION,
+    },
 }
 
 

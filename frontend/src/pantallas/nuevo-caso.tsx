@@ -34,12 +34,12 @@ const NOMBRE_DIA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 const DIA_LARGO: Record<string, number> = { lunes: 1, martes: 2, miércoles: 3, jueves: 4, viernes: 5 }
 type Dia = { clave: string; texto: string; habiles: number; diaSemana: number }
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-function proximosHabiles(cantidad: number): Dia[] {
+function proximosHabiles(cantidad: number, feriados: readonly string[] = []): Dia[] {
   const out: Dia[] = []
   const d = new Date()
   while (out.length < cantidad) {
     d.setDate(d.getDate() + 1)
-    if (d.getDay() === 0 || d.getDay() === 6) continue
+    if (d.getDay() === 0 || d.getDay() === 6 || feriados.includes(iso(d))) continue
     out.push({ clave: iso(d), texto: `${NOMBRE_DIA[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`, habiles: out.length + 1, diaSemana: d.getDay() })
   }
   return out
@@ -102,6 +102,8 @@ const VACIO = {
   color: null as string | null,
   sinColor: false,
   fecha: null as string | null,
+  /** Horario del despacho de ese día ("09:00"), uno de los del laboratorio. */
+  hora: null as string | null,
   archivos: [] as ArchivoCargado[],
   llegaImpresion: false,
   orden: null as 'papel' | 'caja' | 'digital' | null,
@@ -205,7 +207,6 @@ export function NuevoCaso() {
   const [paso, setPaso] = useState('')
   const [segundos, setSegundos] = useState(0)
   const inicio = useRef(Date.now())
-  const habiles = useMemo(() => proximosHabiles(10), [])
   const fotoOrden = useMemo(() => (p.ordenFoto ? URL.createObjectURL(p.ordenFoto) : null), [p.ordenFoto])
 
   const profesionales = useQuery({ queryKey: ['profesionales', { activos: true }], queryFn: () => pedir(api.GET('/api/profesionales', { params: { query: { activos: true } } })) })
@@ -230,6 +231,11 @@ export function NuevoCaso() {
     enabled: !!clienteBusca,
   })
   const catalogo = useQuery({ queryKey: ['catalogo'], queryFn: () => pedir(api.GET('/api/catalogo')) })
+  const despacho = useQuery({ queryKey: ['horarios-despacho'], queryFn: () => pedir(api.GET('/api/laboratorio/despacho')) })
+  const horarios = despacho.data?.horarios ?? []
+  // Los feriados del laboratorio no se ofrecen: ese día no hay despacho (el backend lo rechaza).
+  const feriados = (despacho.data?.feriados ?? []).join(',')
+  const habiles = useMemo(() => proximosHabiles(10, feriados ? feriados.split(',') : []), [feriados])
   const carga = useQuery({
     queryKey: ['carga', habiles[0].clave],
     queryFn: () => pedir(api.GET('/api/casos/carga', { params: { query: { desde: habiles[0].clave, hasta: habiles[habiles.length - 1].clave } } })),
@@ -285,7 +291,7 @@ export function NuevoCaso() {
     { id: 'pieza', texto: 'Pieza', ok: p.piezas.length > 0 },
     { id: 'color', texto: 'Color', ok: !!p.color || p.sinColor },
     { id: 'archivos', texto: sinCategoria ? `Categoría de ${sinCategoria} ${sinCategoria === 1 ? 'archivo' : 'archivos'}` : 'Escaneo o impresión', ok: (escaneos.length > 0 || p.llegaImpresion) && sinCategoria === 0 },
-    { id: 'entrega', texto: 'Fecha de entrega', ok: !!p.fecha },
+    { id: 'entrega', texto: horarios.length ? 'Día y horario de despacho' : 'Fecha de entrega', ok: !!p.fecha && (horarios.length === 0 || !!p.hora) },
     { id: 'orden', texto: 'Orden firmada', ok: ordenOk },
   ]
   const listos = requisitos.filter((r) => r.ok).length
@@ -429,6 +435,7 @@ export function NuevoCaso() {
             profesional: p.profesional!,
             paciente: p.paciente.trim(),
             fecha_prometida: p.fecha,
+            hora_despacho: p.fecha ? p.hora : null,
             observaciones: p.notas.trim(),
             orden_origen: p.orden ?? '',
             orden_numero: p.numeroOrden.trim(),
@@ -893,7 +900,7 @@ export function NuevoCaso() {
           </Seccion>
 
           {/* 07 · Fecha de entrega */}
-          <Seccion id="entrega" n={6} actual={actualId === 'entrega'} titulo="Fecha de entrega" ayuda={item ? `${item.nombre}: ${minimo} días hábiles como mínimo. Cada día muestra cuánto trabajo tiene.` : 'Elegí el día. Se sugiere según el trabajo y la carga de cada día.'} listo={hecho('entrega')} delMensaje={delMensaje.has('fecha')} tono="tinte" orden={6}>
+          <Seccion id="entrega" n={6} actual={actualId === 'entrega'} titulo={horarios.length ? 'Día y horario de despacho' : 'Fecha de entrega'} ayuda={item ? `${item.nombre}: ${minimo} días hábiles como mínimo. Cada día muestra cuánto trabajo tiene; después elegí en qué despacho sale.` : 'Elegí el día y el horario del despacho. Se sugiere según el trabajo y la carga de cada día.'} listo={hecho('entrega')} delMensaje={delMensaje.has('fecha')} tono="tinte" orden={6}>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2.5" role="group" aria-label="Fecha de entrega">
               {habiles.map((d) => {
                 const on = p.fecha === d.clave
@@ -920,6 +927,28 @@ export function NuevoCaso() {
                 )
               })}
             </div>
+            {horarios.length > 0 && (
+              <div className="grid gap-2">
+                <span id="horario-titulo" className="text-[14px] font-semibold text-ink2">
+                  Sale en el despacho de las
+                </span>
+                <div className="flex flex-wrap gap-2.5" role="group" aria-labelledby="horario-titulo">
+                  {horarios.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      aria-pressed={p.hora === h}
+                      disabled={!p.fecha}
+                      onClick={() => set('hora', h, 'fecha')}
+                      className="chip min-h-12 min-w-[88px] rounded-[14px] px-4 text-[17px] font-semibold disabled:opacity-45"
+                    >
+                      {h}
+                    </button>
+                  ))}
+                </div>
+                {!p.fecha && <span className="text-[13px] text-ink3">Elegí primero el día.</span>}
+              </div>
+            )}
             {fechaSel && fechaSel.habiles < minimo && (
               <p role="status" className="m-0 flex items-start gap-2 rounded-[14px] bg-waS p-3 text-[14px]">
                 <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-wa" />

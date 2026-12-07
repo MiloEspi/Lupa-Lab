@@ -22,6 +22,52 @@ export const fechaCorta = (iso?: string | null) => {
   return `${NOMBRE_DIA[f.getDay()]} ${f.getDate()}/${f.getMonth() + 1}`
 }
 
+const dosCifras = (n: number) => String(n).padStart(2, '0')
+
+/** Un momento de la API ("2026-12-16T10:00:00-03:00") como se lee en el taller: "hoy 10:00",
+ * "mañana 10:00" o "mié 16/12 10:00". */
+export function momento(iso?: string | null, hoy = new Date()) {
+  if (!iso) return 'sin fecha'
+  const f = new Date(iso)
+  const hora = `${dosCifras(f.getHours())}:${dosCifras(f.getMinutes())}`
+  const dia = new Date(f.getFullYear(), f.getMonth(), f.getDate())
+  const base = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  const dias = Math.round((dia.getTime() - base.getTime()) / 86_400_000)
+  if (dias === 0) return `hoy ${hora}`
+  if (dias === 1) return `mañana ${hora}`
+  if (dias === -1) return `ayer ${hora}`
+  return `${NOMBRE_DIA[f.getDay()]} ${f.getDate()}/${f.getMonth() + 1} ${hora}`
+}
+
+/** Cuánto hace que venció, en palabras cortas: "hace 3 h", "hace 2 días". */
+export function haceCuanto(horas: number) {
+  if (horas < 1) return 'recién'
+  if (horas < 24) return `hace ${horas} h`
+  const dias = Math.floor(horas / 24)
+  return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`
+}
+
+/** "2026-12-16" y "10:00" -> "mié 16/12 a las 10:00". */
+export const despachoTexto = (fecha?: string | null, hora?: string | null) =>
+  fecha ? `${fechaCorta(fecha)}${hora ? ` a las ${hora}` : ''}` : 'sin fecha'
+
+/** "2026-12-16" de una fecha local (sin corrimiento por zona horaria). */
+export const isoLocal = (f: Date) => `${f.getFullYear()}-${dosCifras(f.getMonth() + 1)}-${dosCifras(f.getDate())}`
+
+/** "14:05" de una fecha local. */
+export const horaDe = (f: Date) => `${dosCifras(f.getHours())}:${dosCifras(f.getMinutes())}`
+
+/** Lunes a viernes y no feriado del laboratorio (los feriados vienen como "2026-12-08"). */
+export const esHabil = (f: Date, feriados: readonly string[] = []) => f.getDay() !== 0 && f.getDay() !== 6 && !feriados.includes(isoLocal(f))
+
+/** El día hábil siguiente (o anterior) a una fecha "2026-12-07", salteando fines de semana y feriados. */
+export function otroDiaHabil(iso: string, paso: 1 | -1, feriados: readonly string[] = []) {
+  const d = fechaLocal(iso)
+  do d.setDate(d.getDate() + paso)
+  while (!esHabil(d, feriados))
+  return isoLocal(d)
+}
+
 /** Días hábiles (lunes a viernes) entre hoy y la fecha. Negativo si ya pasó. */
 export function habilesHasta(iso: string, hoy = new Date()) {
   const desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())

@@ -13,7 +13,11 @@ from directorio.models import Cliente, Profesional
 
 from . import servicios
 from .models import CAMPOS_DE_FICHA, Caso, EtapaTrabajo, RevisionFicha, RevisionTecnica, Trabajo
+from .plazos import no_llega
 from .validadores import normalizar_color, validar_piezas
+
+#: Las horas viajan como "09:00": así se muestran y así se eligen.
+FORMATO_HORA = '%H:%M'
 
 # --- Lectura -----------------------------------------------------------------------------
 
@@ -23,6 +27,14 @@ class EtapaSerializer(serializers.ModelSerializer):
     #: Cuándo y quién tocó "Iniciar" (S13); vacío hasta que alguien lo hace.
     iniciada = serializers.DateTimeField(source='iniciada_en', read_only=True)
     iniciada_por = serializers.CharField(source='iniciada_por.usuario.nombre_visible', default=None, read_only=True)
+    #: A qué hora dijo que la termina quien la tiene (S14c), y quién.
+    compromiso_por = serializers.CharField(source='compromiso_por.usuario.nombre_visible', default=None, read_only=True)
+    #: El compromiso es posterior al vencimiento de la etapa.
+    no_llega = serializers.SerializerMethodField()
+
+    @extend_schema_field(bool)
+    def get_no_llega(self, etapa):
+        return no_llega(etapa)
 
     class Meta:
         model = EtapaTrabajo
@@ -37,6 +49,12 @@ class EtapaSerializer(serializers.ModelSerializer):
             'hecha_por',
             'iniciada',
             'iniciada_por',
+            'dias',
+            'vence',
+            'vence_a_mano',
+            'compromiso',
+            'compromiso_por',
+            'no_llega',
         ]
         read_only_fields = fields
 
@@ -126,6 +144,7 @@ class FichaSerializer(serializers.ModelSerializer):
 
 class CasoSerializer(serializers.ModelSerializer):
     codigo = serializers.CharField(read_only=True)
+    hora_despacho = serializers.TimeField(format=FORMATO_HORA, read_only=True, allow_null=True)
     cliente = serializers.SerializerMethodField()
     profesional = serializers.SerializerMethodField()
     trabajos = TrabajoSerializer(many=True, read_only=True)
@@ -156,6 +175,7 @@ class CasoSerializer(serializers.ModelSerializer):
             'paciente',
             'fecha_ingreso',
             'fecha_prometida',
+            'hora_despacho',
             'estado',
             'observaciones',
             'motivo_cancelacion',
@@ -230,6 +250,9 @@ class CasoNuevoSerializer(serializers.Serializer):
         max_length=12, required=False, allow_blank=True, default='', help_text='Solo iniciales: son datos de salud.'
     )
     fecha_prometida = serializers.DateField(required=False, allow_null=True, default=None)
+    hora_despacho = serializers.TimeField(
+        required=False, allow_null=True, default=None, help_text='Uno de los horarios de despacho del laboratorio.'
+    )
     observaciones = serializers.CharField(required=False, allow_blank=True, default='')
     trabajos = TrabajoNuevoSerializer(many=True, allow_empty=False)
     orden_origen = serializers.ChoiceField(choices=Caso.OrigenOrden.choices, required=False, default='')
@@ -254,7 +277,24 @@ class CasoNuevoSerializer(serializers.Serializer):
         fecha = datos.get('fecha_prometida')
         if fecha is not None and fecha < timezone.localdate():
             raise serializers.ValidationError({'fecha_prometida': ['La fecha prometida ya pasó.']})
+        validar_horario(self.context['laboratorio'], fecha, datos.get('hora_despacho'))
         return datos
+
+
+def validar_horario(laboratorio, fecha, hora):
+    """El día no es feriado del laboratorio; el horario es uno de los suyos, y solo tiene sentido
+    con un día."""
+    if fecha is not None and fecha in laboratorio.feriados:
+        raise serializers.ValidationError(
+            {'fecha_prometida': [f'El {fecha.strftime("%d/%m")} es feriado en el laboratorio: no hay despacho.']}
+        )
+    if hora is None:
+        return
+    if fecha is None:
+        raise serializers.ValidationError({'hora_despacho': ['Elegí primero el día del despacho.']})
+    if hora not in laboratorio.horarios_despacho:
+        horarios = ', '.join(h.strftime(FORMATO_HORA) for h in laboratorio.horarios_despacho)
+        raise serializers.ValidationError({'hora_despacho': [f'El despacho sale a las {horarios}.']})
 
 
 class CancelarSerializer(serializers.Serializer):
@@ -269,7 +309,12 @@ def _con_todo(queryset):
         Prefetch(
             'trabajos',
             queryset=Trabajo.objects.select_related('item__familia').prefetch_related(
-                Prefetch('etapas', queryset=EtapaTrabajo.objects.select_related('hecha_por__usuario')),
+                Prefetch(
+                    'etapas',
+                    queryset=EtapaTrabajo.objects.select_related(
+                        'hecha_por__usuario', 'iniciada_por__usuario', 'compromiso_por__usuario'
+                    ),
+                ),
             ),
         ),
     )
@@ -364,6 +409,22 @@ class IniciarView(LaboratorioScopedMixin, APIView):
         return Response(CasoSerializer(get_caso(self, request, pk)).data)
 
 
+class CompromisoSerializer(serializers.Serializer):
+    hora = serializers.DateTimeField(allow_null=True, help_text='A qué hora la termina. Vacío: se borra.')
+
+
+class CompromisoView(LaboratorioScopedMixin, APIView):
+    """Quien tiene la etapa en curso dice a qué hora la termina (S14c)."""
+
+    @extend_schema(request=CompromisoSerializer, responses=CasoSerializer)
+    def post(self, request, pk, trabajo):
+        caso = self.get_scoped_object(request, Caso, pk=pk)
+        datos = CompromisoSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        servicios.comprometer(request, get_object_or_404(caso.trabajos, pk=trabajo), datos.validated_data['hora'])
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
 class ProblemaSerializer(serializers.Serializer):
     texto = serializers.CharField(max_length=1000, allow_blank=True)
 
@@ -412,6 +473,58 @@ class CancelarView(LaboratorioScopedMixin, APIView):
         datos = CancelarSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         servicios.cancelar(request, self.get_scoped_object(request, Caso, pk=pk), datos.validated_data['motivo'])
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
+# --- Despacho y vencimientos ----------------------------------------------------------------
+
+
+class DespachoSerializer(serializers.Serializer):
+    fecha_prometida = serializers.DateField(allow_null=True)
+    hora_despacho = serializers.TimeField(required=False, allow_null=True, default=None)
+
+    def validate(self, datos):
+        validar_horario(self.context['laboratorio'], datos['fecha_prometida'], datos['hora_despacho'])
+        return datos
+
+
+class DespachoView(LaboratorioScopedMixin, APIView):
+    """Mover el día o el horario del despacho (Supervisión). Recalcula los vencimientos."""
+
+    @extend_schema(request=DespachoSerializer, responses=CasoSerializer)
+    def post(self, request, pk):
+        caso = self.get_scoped_object(request, Caso, pk=pk)
+        datos = DespachoSerializer(data=request.data, context={'laboratorio': self.get_laboratorio(request)})
+        datos.is_valid(raise_exception=True)
+        servicios.cambiar_despacho(
+            request, caso, datos.validated_data['fecha_prometida'], datos.validated_data['hora_despacho']
+        )
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
+class DespacharView(LaboratorioScopedMixin, APIView):
+    """La caja sale: cierra "Listo para retirar" y entrega el caso."""
+
+    @extend_schema(request=None, responses=CasoSerializer)
+    def post(self, request, pk):
+        servicios.despachar(request, self.get_scoped_object(request, Caso, pk=pk))
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
+class VenceSerializer(serializers.Serializer):
+    vence = serializers.DateTimeField(allow_null=True, help_text='Vacío: vuelve al cálculo desde el despacho.')
+
+
+class VenceView(LaboratorioScopedMixin, APIView):
+    """Supervisión fija a mano para cuándo tiene que estar una etapa."""
+
+    @extend_schema(request=VenceSerializer, responses=CasoSerializer)
+    def post(self, request, pk, trabajo, orden):
+        caso = self.get_scoped_object(request, Caso, pk=pk)
+        datos = VenceSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        obra = get_object_or_404(caso.trabajos, pk=trabajo)
+        servicios.fijar_vencimiento(request, caso, obra, orden, datos.validated_data['vence'])
         return Response(CasoSerializer(get_caso(self, request, pk)).data)
 
 

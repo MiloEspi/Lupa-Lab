@@ -8,6 +8,7 @@ import { AlarmClock, ArrowDown, ArrowRight, CalendarClock, Check, CheckCheck, Ci
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
+import { ResumenOdontologo } from '../components/ResumenOdontologo'
 import { ConversacionOdontologo } from '../components/ConversacionOdontologo'
 import { CabeceraRevision, type DatosRevision, type DecisionRevision, type Marca } from '../components/CabeceraRevision'
 import { PanelEscaneo } from '../components/PanelEscaneo'
@@ -454,6 +455,9 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
       </div>
 
       <TiraCola actual={c.id} cola={cola} />
+
+      {/* Para quién es, antes de mirar el escaneo: cuánto pide, si cancela o cambia seguido. */}
+      <ResumenOdontologo profesional={c.profesional.id} />
 
       {/* Cabecera con la lógica de la del caso (opción C): qué es, de quién, cómo va la revisión y la pieza. */}
       <div ref={cabecera}>

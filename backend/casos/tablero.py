@@ -15,6 +15,7 @@ from cuentas.models import Membresia, Rol
 
 from . import servicios
 from .models import Caso, EtapaTrabajo, Trabajo
+from .plazos import compromiso_vencido, es_habil, esta_demorada, no_llega
 
 #: Días calendario que muestra el gráfico de carga: hacia atrás y hacia adelante.
 DIAS_ATRAS, DIAS_ADELANTE = 13, 7
@@ -38,6 +39,30 @@ def _piezas(trabajo, tope=3) -> str:
     return texto + ('…' if len(claves) > tope else '')
 
 
+_DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']
+
+
+def _cuando(momento):
+    """ "hoy 14:00", "mañana 9:30" o "jue 10/12 14:00", como en la pantalla."""
+    local = timezone.localtime(momento)
+    dias = (local.date() - timezone.localdate()).days
+    dia = {0: 'hoy', 1: 'mañana'}.get(dias, f'{_DIAS[local.weekday()]} {local.day}/{local.month}')
+    return f'{dia} {local:%H:%M}'
+
+
+def _nombre(membresia):
+    return membresia.usuario.nombre_visible if membresia is not None else None
+
+
+def _compromiso(etapa):
+    """La hora que dijo quien tiene la etapa, quién la dijo y si con esa hora no llega."""
+    return {
+        'compromiso': etapa.compromiso,
+        'compromiso_por': _nombre(etapa.compromiso_por) if etapa.compromiso_por_id else None,
+        'no_llega': no_llega(etapa),
+    }
+
+
 def _bloqueo(caso):
     """Qué frena al caso, si algo. El cambio sin leer va primero: es lo que hay que hacer antes."""
     if caso.cambio_pendiente_id:
@@ -55,7 +80,7 @@ def _bloqueo(caso):
 def mis_cajas(membresia):
     """Las cajas cuya etapa en curso le toca a esta persona, lo urgente primero. Supervisión
     no tiene cajas propias (ve todo en el tablero) y un trabajo terminado no es de nadie."""
-    hoy = timezone.localdate()
+    hoy, ahora = timezone.localdate(), timezone.now()
     etapas = (
         EtapaTrabajo.objects.filter(
             trabajo__caso__laboratorio=membresia.laboratorio,
@@ -63,7 +88,7 @@ def mis_cajas(membresia):
             estado=EtapaTrabajo.Estado.EN_CURSO,
             rol__in=membresia.roles,
         )
-        .select_related('trabajo__caso', 'trabajo__item__familia')
+        .select_related('trabajo__caso', 'trabajo__item__familia', 'compromiso_por__usuario')
         .prefetch_related('trabajo__caso__trabajos__item__familia')
     )
     cajas = []
@@ -84,22 +109,178 @@ def mis_cajas(membresia):
                 'iniciada': etapa.iniciada_en is not None,
                 'fecha_prometida': caso.fecha_prometida,
                 'atrasado': atrasado,
+                'vence': etapa.vence,
+                'demorada': esta_demorada(etapa, ahora),
                 'bloqueo': bloqueo,
+                **_compromiso(etapa),
+                'compromiso_vencido': compromiso_vencido(etapa, ahora),
             }
         )
     # Frenadas (pausa o espera) al final: no se pueden trabajar. Después, el cambio sin leer
-    # (hay que leerlo antes de seguir), lo atrasado, y por fecha; sin fecha, al final.
+    # (hay que leerlo antes de seguir), lo demorado, atrasado o que se pasó de la hora prometida,
+    # y por la hora que dijo (o el vencimiento) y la fecha; sin fecha, al final.
     cajas.sort(
         key=lambda c: (
             c['bloqueo'] in ('pausa', 'espera'),
             c['bloqueo'] != 'cambio',
-            not c['atrasado'],
+            not (c['atrasado'] or c['demorada'] or c['compromiso_vencido']),
             c['fecha_prometida'] is None,
+            c['compromiso'] or c['vence'] or ahora,
             c['fecha_prometida'] or hoy,
             c['numero'],
         )
     )
     return cajas
+
+
+def en_camino(membresia):
+    """Lo que está en la etapa anterior a una de las mías: el de Fresado ve lo que está en
+    Diseño, para qué hora vence y quién lo tiene, y se organiza. Lo que ya es mío no aparece."""
+    roles = set(membresia.roles)
+    if not roles or Rol.SUPERVISION in roles and len(roles) == 1:
+        return []
+    etapas = (
+        EtapaTrabajo.objects.filter(
+            trabajo__caso__laboratorio=membresia.laboratorio,
+            trabajo__caso__estado=Caso.Estado.ABIERTO,
+            estado=EtapaTrabajo.Estado.EN_CURSO,
+        )
+        .exclude(rol__in=roles)
+        .select_related('trabajo__caso', 'trabajo__item__familia', 'iniciada_por__usuario', 'compromiso_por__usuario')
+        .prefetch_related('trabajo__etapas', 'trabajo__caso__trabajos__item__familia')
+    )
+    ahora = timezone.now()
+    filas = []
+    for etapa in etapas:
+        trabajo = etapa.trabajo
+        siguiente = next((e for e in trabajo.etapas.all() if e.orden > etapa.orden), None)
+        if siguiente is None or siguiente.rol not in roles:
+            continue
+        caso = trabajo.caso
+        filas.append(
+            {
+                'caso': caso.pk,
+                'trabajo': trabajo.pk,
+                'codigo': caso.codigo,
+                'item': trabajo.item.nombre,
+                'pieza': _piezas(trabajo),
+                'etapa': etapa.nombre,
+                'sigue': siguiente.nombre,
+                'quien': etapa.iniciada_por.usuario.nombre_visible if etapa.iniciada_por_id else None,
+                'vence': etapa.vence,
+                'demorada': esta_demorada(etapa, ahora),
+                'bloqueo': _bloqueo(caso),
+                **_compromiso(etapa),
+            }
+        )
+    # Por cuándo llega: la hora que dijo quien la tiene y, si no dijo, el vencimiento.
+    filas.sort(
+        key=lambda f: (
+            f['compromiso'] is None,
+            f['compromiso'] or f['vence'] or ahora,
+            f['vence'] is None,
+            f['codigo'],
+        )
+    )
+    return filas
+
+
+# --- Despacho del día --------------------------------------------------------------------------
+
+
+def _hora(hora):
+    return hora.strftime('%H:%M') if hora else None
+
+
+_NADA_PENDIENTE = {
+    'etapa': None,
+    'rol': None,
+    'quien': None,
+    'vence': None,
+    'demorada': False,
+    'compromiso': None,
+    'compromiso_por': None,
+    'no_llega': False,
+}
+
+
+def _quien_y_donde(trabajo, ahora):
+    """Dónde está lo que falta de un trabajo: la etapa en curso, de qué rol, quién la tomó."""
+    actual = trabajo.etapa_actual
+    if actual is None:
+        return _NADA_PENDIENTE
+    return {
+        'etapa': actual.nombre,
+        'rol': actual.rol,
+        'quien': actual.iniciada_por.usuario.nombre_visible if actual.iniciada_por_id else None,
+        'vence': actual.vence,
+        'demorada': esta_demorada(actual, ahora),
+        **_compromiso(actual),
+    }
+
+
+def despacho(laboratorio, fecha):
+    """Los casos prometidos para ese día, por horario de despacho: qué está listo, qué falta
+    (dónde y con quién) y qué ya salió. Los horarios del laboratorio aparecen aunque estén
+    vacíos; un horario viejo que ya no está, o "sin horario", van al final."""
+    ahora = timezone.now()
+    casos = (
+        Caso.objects.filter(laboratorio=laboratorio, fecha_prometida=fecha)
+        .exclude(estado=Caso.Estado.CANCELADO)
+        .select_related('profesional', 'cliente')
+        .prefetch_related(
+            'trabajos__item__familia',
+            'trabajos__etapas__iniciada_por__usuario',
+            'trabajos__etapas__compromiso_por__usuario',
+        )
+        .order_by('numero')
+    )
+    grupos = {h: [] for h in sorted(laboratorio.horarios_despacho)}
+    for caso in casos:
+        trabajos = list(caso.trabajos.all())
+        pendientes = (
+            []
+            if caso.estado == Caso.Estado.ENTREGADO
+            else [t for t in trabajos if not servicios.listo_para_despachar(t)]
+        )
+        if caso.estado == Caso.Estado.ENTREGADO:
+            estado = 'despachado'
+        else:
+            estado = 'falta' if pendientes else 'listo'
+        # De lo que falta se muestra el trabajo más atrasado del caso (el primero que no está).
+        donde = _quien_y_donde(pendientes[0], ahora) if pendientes else _NADA_PENDIENTE
+        primero = trabajos[0] if trabajos else None
+        grupos.setdefault(caso.hora_despacho, []).append(
+            {
+                'caso': caso.pk,
+                'codigo': caso.codigo,
+                'profesional': caso.profesional.nombre_completo,
+                'cliente': caso.cliente.razon_social,
+                'item': primero.item.nombre if primero else '',
+                'pieza': _piezas(primero) if primero else '',
+                'trabajos': len(trabajos),
+                'estado': estado,
+                'bloqueo': _bloqueo(caso) if estado == 'falta' else None,
+                **donde,
+            }
+        )
+    orden_estado = {'falta': 0, 'listo': 1, 'despachado': 2}
+    horarios = []
+    claves = [h for h in grupos if h is not None]
+    claves = sorted(claves) + ([None] if None in grupos else [])
+    for hora in claves:
+        filas = grupos[hora]
+        filas.sort(key=lambda f: (orden_estado[f['estado']], not f['demorada'], f['codigo']))
+        horarios.append(
+            {
+                'hora': _hora(hora),
+                'casos': filas,
+                'listos': sum(1 for f in filas if f['estado'] == 'listo'),
+                'faltan': sum(1 for f in filas if f['estado'] == 'falta'),
+                'despachados': sum(1 for f in filas if f['estado'] == 'despachado'),
+            }
+        )
+    return {'fecha': fecha, 'horarios': horarios}
 
 
 # --- Tablero -----------------------------------------------------------------------------------
@@ -185,8 +366,9 @@ def _entregas(laboratorio, desde, hoy):
 
 
 def _dias(laboratorio, hoy):
-    """Trabajos por fecha prometida, día calendario por día calendario. Los fines de semana
-    van marcados (`habil`) para que la pantalla los esconda si están vacíos."""
+    """Trabajos por fecha prometida, día calendario por día calendario. Los fines de semana y
+    los feriados van marcados (`habil`) para que la pantalla los esconda si están vacíos."""
+    feriados = set(laboratorio.feriados)
     primero, ultimo = hoy - timedelta(days=DIAS_ATRAS), hoy + timedelta(days=DIAS_ADELANTE)
     filas = (
         Trabajo.objects.filter(caso__laboratorio=laboratorio, caso__fecha_prometida__range=(primero, ultimo))
@@ -206,7 +388,7 @@ def _dias(laboratorio, hoy):
                 'entregados': fila['entregados'] if fila else 0,
                 'hoy': fecha == hoy,
                 'futuro': fecha > hoy,
-                'habil': fecha.weekday() < 5,
+                'habil': es_habil(fecha, feriados),
             }
         )
     return dias
@@ -319,7 +501,60 @@ def _gente(laboratorio):
     return filas
 
 
-def _para_atender(atrasados, sin_leer, laboratorio, ahora):
+def _demoradas(laboratorio, ahora):
+    """Piezas demoradas: la etapa en curso pasó su vencimiento. Avisa antes que "atrasado"
+    (que mira solo la fecha prometida del caso): si el fresado no está a tiempo, el despacho
+    tampoco va a estar."""
+    en_curso = (
+        EtapaTrabajo.objects.filter(
+            trabajo__caso__laboratorio=laboratorio,
+            trabajo__caso__estado=Caso.Estado.ABIERTO,
+            estado=EtapaTrabajo.Estado.EN_CURSO,
+            vence__isnull=False,
+        )
+        .select_related(
+            'trabajo__caso__profesional',
+            'trabajo__item__familia',
+            'iniciada_por__usuario',
+            'compromiso_por__usuario',
+        )
+        .prefetch_related('trabajo__caso__trabajos__item__familia')
+        .order_by('vence')
+    )
+    fin_del_dia = timezone.localtime(ahora).replace(hour=23, minute=59, second=59, microsecond=0)
+    filas, vencen_hoy, no_llegan = [], 0, []
+    for etapa in en_curso:
+        if etapa.vence >= ahora:
+            vencen_hoy += etapa.vence <= fin_del_dia
+            if no_llega(etapa):
+                # Todavía no se demoró, pero quien la tiene dijo una hora posterior al
+                # vencimiento: es el aviso temprano (solo para "Para atender").
+                no_llegan.append(etapa)
+            continue
+        trabajo, caso = etapa.trabajo, etapa.trabajo.caso
+        filas.append(
+            {
+                'caso': caso.pk,
+                'codigo': caso.codigo,
+                'item': trabajo.item.nombre,
+                'pieza': _piezas(trabajo),
+                'profesional': caso.profesional.nombre_completo,
+                'etapa': etapa.nombre,
+                'rol': etapa.rol,
+                'quien': etapa.iniciada_por.usuario.nombre_visible if etapa.iniciada_por_id else None,
+                'vence': etapa.vence,
+                'horas': int(_horas(etapa.vence, ahora)),
+                'fecha_prometida': caso.fecha_prometida,
+                'hora_despacho': _hora(caso.hora_despacho),
+                'bloqueo': _bloqueo(caso),
+                'compromiso': etapa.compromiso,
+                'compromiso_por': _nombre(etapa.compromiso_por) if etapa.compromiso_por_id else None,
+            }
+        )
+    return {'total': len(filas), 'vencen_hoy': vencen_hoy, 'casos': filas, 'no_llegan': no_llegan}
+
+
+def _para_atender(atrasados, sin_leer, laboratorio, ahora, demoradas=None):
     """Lo que Supervisión tiene que mirar ahora, por prioridad. Un mismo caso aparece una
     vez, con el motivo más fuerte, y los otros motivos en `motivos`."""
     filas = {}
@@ -335,6 +570,29 @@ def _para_atender(atrasados, sin_leer, laboratorio, ahora):
         detalle += f' en {f["etapa"]}' if f['etapa'] else ''
         detalle += f', {f["profesional"]}'
         sumar(f['caso'], 'atrasado', {'caso': f['caso'], 'codigo': f['codigo'], 'detalle': detalle, 'dias': f['dias']})
+    for f in (demoradas or {}).get('casos', []):
+        if f['compromiso']:
+            donde = f'{f["compromiso_por"] or "quien la tiene"} la termina {_cuando(f["compromiso"])}'
+        elif f['quien']:
+            donde = f'la tiene {f["quien"]}'
+        else:
+            donde = f'en la fila de {Rol(f["rol"]).label}'
+        detalle = f'{f["etapa"]} de {f["item"]} {f["pieza"]}'.strip() + f' venció, {donde}'
+        sumar(
+            f['caso'], 'demorada', {'caso': f['caso'], 'codigo': f['codigo'], 'detalle': detalle, 'horas': f['horas']}
+        )
+    for etapa in (demoradas or {}).get('no_llegan', []):
+        trabajo, caso = etapa.trabajo, etapa.trabajo.caso
+        quien = _nombre(etapa.compromiso_por) if etapa.compromiso_por_id else 'Quien la tiene'
+        detalle = (
+            f'{etapa.nombre} de {trabajo.item.nombre} {_piezas(trabajo)}'.strip()
+            + f': {quien} la termina {_cuando(etapa.compromiso)} y vence {_cuando(etapa.vence)}'
+        )
+        sumar(
+            caso.pk,
+            'no_llega',
+            {'caso': caso.pk, 'codigo': caso.codigo, 'detalle': detalle, 'horas': int(_horas(ahora, etapa.vence))},
+        )
     for f in sin_leer['casos']:
         campos = ', '.join(sorted({c['campo'] for c in f['cambios']})) or 'la ficha'
         quienes = ', '.join(Rol(r).label for r in f['falta'])
@@ -397,6 +655,17 @@ def _piloto(laboratorio):
     medir es `None`, nunca cero: un cero se lee como "va perfecto"."""
     casos = Caso.objects.filter(laboratorio=laboratorio).exclude(estado=Caso.Estado.CANCELADO)
     carga = casos.aggregate(prom=Avg('segundos_carga'))['prom']
+    return {
+        'casos': casos.count(),
+        'segundos_carga': round(carga) if carga is not None else None,
+        'cambios_perdidos': None,
+        'entregas_a_tiempo': entregas_a_tiempo(laboratorio, casos),
+    }
+
+
+def entregas_a_tiempo(laboratorio, casos):
+    """De los casos entregados con fecha prometida, cuántos salieron ese día o antes. La fecha
+    de entrega es la del evento `caso_entregado` (la del caso cambia con cualquier edición)."""
     entregados = list(casos.filter(estado=Caso.Estado.ENTREGADO, fecha_prometida__isnull=False))
     fechas = {}
     for e in Evento.objects.filter(
@@ -408,12 +677,7 @@ def _piloto(laboratorio):
         entrega = fechas.get(str(caso.pk), timezone.localtime(caso.actualizado).date())
         if entrega <= caso.fecha_prometida:
             a_tiempo += 1
-    return {
-        'casos': casos.count(),
-        'segundos_carga': round(carga) if carga is not None else None,
-        'cambios_perdidos': None,
-        'entregas_a_tiempo': {'a_tiempo': a_tiempo, 'entregados': len(entregados)},
-    }
+    return {'a_tiempo': a_tiempo, 'entregados': len(entregados)}
 
 
 def tablero(laboratorio, periodo):
@@ -421,7 +685,8 @@ def tablero(laboratorio, periodo):
     hoy = timezone.localdate()
     atrasados = _atrasados(laboratorio, hoy)
     sin_leer = _cambios_sin_leer(laboratorio, ahora)
-    para_atender = _para_atender(atrasados, sin_leer, laboratorio, ahora)
+    demoradas = _demoradas(laboratorio, ahora)
+    para_atender = _para_atender(atrasados, sin_leer, laboratorio, ahora, demoradas)
     for lista in (atrasados['casos'], sin_leer['casos']):
         for fila in lista:
             fila.pop('_caso', None)
@@ -433,6 +698,7 @@ def tablero(laboratorio, periodo):
         'entregas': _entregas(laboratorio, desde_del_periodo(periodo, hoy), hoy),
         'atrasados': atrasados,
         'cambios_sin_leer': sin_leer,
+        'demoradas': demoradas,
         'dias': _dias(laboratorio, hoy),
         'etapas': _etapas(laboratorio, ahora),
         'roles': _roles(laboratorio),

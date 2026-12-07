@@ -409,6 +409,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/casos/{id}/despachar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description La caja sale: cierra "Listo para retirar" y entrega el caso. */
+        post: operations["casos_despachar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/despacho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Mover el día o el horario del despacho (Supervisión). Recalcula los vencimientos. */
+        post: operations["casos_despacho_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos/{id}/entregar": {
         parameters: {
             query?: never;
@@ -603,6 +637,40 @@ export interface paths {
          *     no existe: no se distingue "existe pero no es tuyo".
          */
         post: operations["casos_trabajos_avanzar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/trabajos/{trabajo}/compromiso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Quien tiene la etapa en curso dice a qué hora la termina (S14c). */
+        post: operations["casos_trabajos_compromiso_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/vence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Supervisión fija a mano para cuándo tiene que estar una etapa. */
+        post: operations["casos_trabajos_etapas_vence_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1150,6 +1218,32 @@ export interface paths {
         patch: operations["equipo_miembros_partial_update"];
         trace?: never;
     };
+    "/api/laboratorio/despacho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Los horarios de despacho y los feriados del laboratorio. Los lee todo el equipo (el alta
+         *     los ofrece); los cambia Administración. Cambiar los horarios no toca los casos ya prometidos;
+         *     cambiar los feriados recalcula los vencimientos de los casos abiertos.
+         */
+        get: operations["laboratorio_despacho_retrieve"];
+        /**
+         * @description Los horarios de despacho y los feriados del laboratorio. Los lee todo el equipo (el alta
+         *     los ofrece); los cambia Administración. Cambiar los horarios no toca los casos ya prometidos;
+         *     cambiar los feriados recalcula los vencimientos de los casos abiertos.
+         */
+        put: operations["laboratorio_despacho_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profesionales": {
         parameters: {
             query?: never;
@@ -1206,6 +1300,28 @@ export interface paths {
         patch: operations["profesionales_partial_update"];
         trace?: never;
     };
+    "/api/profesionales/{id}/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        get: operations["profesionales_perfil_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/salud": {
         parameters: {
             query?: never;
@@ -1214,6 +1330,28 @@ export interface paths {
             cookie?: never;
         };
         get: operations["salud_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vistas/despacho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        get: operations["vistas_despacho_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1337,7 +1475,12 @@ export interface components {
          * @enum {string}
          */
         BloqueoEnum: "cambio" | "pausa" | "espera";
+        /** @description La hora que dijo quien tiene la etapa (S14c): "lo termino a las 14". */
         Caja: {
+            /** Format: date-time */
+            compromiso: string | null;
+            compromiso_por: string | null;
+            no_llega: boolean;
             /** Format: uuid */
             caso: string;
             /** Format: uuid */
@@ -1352,7 +1495,11 @@ export interface components {
             /** Format: date */
             fecha_prometida: string | null;
             atrasado: boolean;
+            /** Format: date-time */
+            vence: string | null;
+            demorada: boolean;
             bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+            compromiso_vencido: boolean;
         };
         CambiarPasswordRequest: {
             password: string;
@@ -1388,9 +1535,21 @@ export interface components {
             horas: number;
             cambios: unknown[];
         };
+        CambiosDelPerfil: {
+            casos: number;
+            total: number;
+        };
         CambiosSinLeer: {
             total: number;
             casos: components["schemas"]["CambioSinLeer"][];
+        };
+        CanceladoDelPerfil: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            /** Format: date */
+            fecha_ingreso: string;
+            motivo: string;
         };
         CancelarRequest: {
             motivo: string;
@@ -1412,6 +1571,8 @@ export interface components {
             readonly fecha_ingreso: string;
             /** Format: date */
             readonly fecha_prometida: string | null;
+            /** Format: time */
+            readonly hora_despacho: string | null;
             readonly estado: components["schemas"]["CasoEstadoEnum"];
             readonly observaciones: string;
             readonly motivo_cancelacion: string;
@@ -1454,6 +1615,11 @@ export interface components {
             paciente: string;
             /** Format: date */
             fecha_prometida?: string | null;
+            /**
+             * Format: time
+             * @description Uno de los horarios de despacho del laboratorio.
+             */
+            hora_despacho?: string | null;
             /** @default  */
             observaciones: string;
             trabajos: components["schemas"]["TrabajoNuevoRequest"][];
@@ -1519,6 +1685,13 @@ export interface components {
             /** Razón social o nombre */
             razon_social: string;
         };
+        CompromisoRequest: {
+            /**
+             * Format: date-time
+             * @description A qué hora la termina. Vacío: se borra.
+             */
+            hora: string | null;
+        };
         ConfirmarRequest: {
             /** @default false */
             rehacer: boolean;
@@ -1529,6 +1702,12 @@ export interface components {
             /** @default  */
             comentario: string;
         };
+        CuentasDelPerfil: {
+            total: number;
+            abiertos: number;
+            entregados: number;
+            cancelados: number;
+        };
         /**
          * @description * `aprobar` - Aprobado
          *     * `consulta` - Aprobado con nota técnica
@@ -1536,8 +1715,45 @@ export interface components {
          * @enum {string}
          */
         DecisionEnum: "aprobar" | "consulta" | "pedir";
+        Demorada: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            etapa: string | null;
+            item: string;
+            pieza: string;
+            profesional: string;
+            rol: components["schemas"]["Rol"];
+            quien: string | null;
+            /** Format: date-time */
+            vence: string;
+            horas: number;
+            /** Format: date */
+            fecha_prometida: string | null;
+            hora_despacho: string | null;
+            bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** Format: date-time */
+            compromiso: string | null;
+            compromiso_por: string | null;
+        };
+        Demoradas: {
+            total: number;
+            vencen_hoy: number;
+            casos: components["schemas"]["Demorada"][];
+        };
         Descarga: {
             url: string;
+        };
+        DespachoDelDia: {
+            /** Format: date */
+            fecha: string;
+            horarios: components["schemas"]["HorarioDeDespacho"][];
+        };
+        DespachoRequest: {
+            /** Format: date */
+            fecha_prometida: string | null;
+            /** Format: time */
+            hora_despacho?: string | null;
         };
         Dia: {
             /** Format: date */
@@ -1558,6 +1774,27 @@ export interface components {
         ElegirLaboratorioRequest: {
             /** Format: uuid */
             laboratorio: string;
+        };
+        /** @description La hora que dijo quien tiene la etapa (S14c): "lo termino a las 14". */
+        EnCamino: {
+            /** Format: date-time */
+            compromiso: string | null;
+            compromiso_por: string | null;
+            no_llega: boolean;
+            /** Format: uuid */
+            caso: string;
+            /** Format: uuid */
+            trabajo: string;
+            codigo: string;
+            item: string;
+            pieza: string;
+            etapa: string;
+            sigue: string;
+            quien: string | null;
+            /** Format: date-time */
+            vence: string | null;
+            demorada: boolean;
+            bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         Entregas: {
             prometidos: number;
@@ -1590,6 +1827,14 @@ export interface components {
             /** Format: date-time */
             readonly iniciada: string;
             readonly iniciada_por: string;
+            readonly dias: number;
+            /** Format: date-time */
+            readonly vence: string | null;
+            readonly vence_a_mano: boolean;
+            /** Format: date-time */
+            readonly compromiso: string | null;
+            readonly compromiso_por: string;
+            readonly no_llega: boolean;
         };
         EtapaActual: {
             orden: number;
@@ -1648,6 +1893,55 @@ export interface components {
             /** Format: date-time */
             readonly creado: string;
             readonly confirmada_por: string[];
+        };
+        /** @description La hora que dijo quien tiene la etapa (S14c): "lo termino a las 14". */
+        FilaDeDespacho: {
+            /** Format: date-time */
+            compromiso: string | null;
+            compromiso_por: string | null;
+            no_llega: boolean;
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            profesional: string;
+            cliente: string;
+            item: string;
+            pieza: string;
+            trabajos: number;
+            estado: components["schemas"]["FilaDeDespachoEstadoEnum"];
+            etapa: string | null;
+            rol: string | null;
+            quien: string | null;
+            /** Format: date-time */
+            vence: string | null;
+            demorada: boolean;
+            bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        /**
+         * @description * `listo` - listo
+         *     * `falta` - falta
+         *     * `despachado` - despachado
+         * @enum {string}
+         */
+        FilaDeDespachoEstadoEnum: "listo" | "falta" | "despachado";
+        HorarioDeDespacho: {
+            hora: string | null;
+            casos: components["schemas"]["FilaDeDespacho"][];
+            listos: number;
+            faltan: number;
+            despachados: number;
+        };
+        Horarios: {
+            horarios: string[];
+            /** Format: time */
+            fin_de_jornada?: string;
+            feriados?: string[];
+        };
+        HorariosRequest: {
+            horarios: string[];
+            /** Format: time */
+            fin_de_jornada?: string;
+            feriados?: string[];
         };
         IngresarRequest: {
             /** Format: email */
@@ -1788,6 +2082,11 @@ export interface components {
          * @enum {string}
          */
         MensajeNuevoTipoEnum: "equipo" | "odontologo";
+        MesDelPerfil: {
+            /** @description AAAA-MM */
+            mes: string;
+            casos: number;
+        };
         Miembro: {
             /** Format: uuid */
             readonly id: string;
@@ -1800,6 +2099,7 @@ export interface components {
         };
         MisCajas: {
             cajas: components["schemas"]["Caja"][];
+            en_camino: components["schemas"]["EnCamino"][];
         };
         Nota: {
             /** Format: uuid */
@@ -1859,21 +2159,25 @@ export interface components {
         };
         /**
          * @description * `atrasado` - atrasado
+         *     * `demorada` - demorada
+         *     * `no_llega` - no_llega
          *     * `sin_leer` - sin_leer
          *     * `espera` - espera
          *     * `problema` - problema
          * @enum {string}
          */
-        ParaAtenderTipoEnum: "atrasado" | "sin_leer" | "espera" | "problema";
+        ParaAtenderTipoEnum: "atrasado" | "demorada" | "no_llega" | "sin_leer" | "espera" | "problema";
         Paso: {
             nombre: string;
             rol: components["schemas"]["Rol"];
             en_consultorio?: boolean;
+            dias?: number;
         };
         PasoRequest: {
             nombre: string;
             rol: components["schemas"]["Rol"];
             en_consultorio?: boolean;
+            dias?: number;
         };
         PatchedClienteRequest: {
             /** Razón social o nombre */
@@ -1957,6 +2261,26 @@ export interface components {
             comentario: string;
             sha256: string;
         };
+        Perfil: {
+            profesional: components["schemas"]["ProfesionalDelPerfil"];
+            casos: components["schemas"]["CuentasDelPerfil"];
+            /** Format: date */
+            primer_pedido: string | null;
+            /** Format: date */
+            ultimo_pedido: string | null;
+            entregas_a_tiempo: components["schemas"]["EntregasATiempo"];
+            cambios: components["schemas"]["CambiosDelPerfil"];
+            rehechos: number;
+            pedidos_de_revision: number;
+            por_tipo: components["schemas"]["TipoDelPerfil"][];
+            por_mes: components["schemas"]["MesDelPerfil"][];
+            cancelados: components["schemas"]["CanceladoDelPerfil"][];
+            recientes: components["schemas"]["RecienteDelPerfil"][];
+            /** Format: double */
+            facturado: number | null;
+            impagos: number | null;
+            reclamos: number | null;
+        };
         /**
          * @description * `hoy` - hoy
          *     * `semana` - semana
@@ -2019,6 +2343,12 @@ export interface components {
             notas?: string;
             activo?: boolean;
         };
+        ProfesionalDelPerfil: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            matricula: string;
+        };
         ProfesionalRequest: {
             nombre: string;
             apellido: string;
@@ -2030,6 +2360,16 @@ export interface components {
             clientes?: string[];
             notas?: string;
             activo?: boolean;
+        };
+        RecienteDelPerfil: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            /** Format: date */
+            fecha_ingreso: string;
+            item: string;
+            estado: string;
+            etapa: string | null;
         };
         RecuperarRequest: {
             /** Format: email */
@@ -2132,6 +2472,7 @@ export interface components {
             entregas: components["schemas"]["Entregas"];
             atrasados: components["schemas"]["Atrasados"];
             cambios_sin_leer: components["schemas"]["CambiosSinLeer"];
+            demoradas: components["schemas"]["Demoradas"];
             dias: components["schemas"]["Dia"][];
             etapas: components["schemas"]["EtapaDelTablero"][];
             roles: components["schemas"]["RolDelTablero"][];
@@ -2155,6 +2496,12 @@ export interface components {
          * @enum {string}
          */
         TipoC8fEnum: "equipo" | "odontologo" | "sistema";
+        TipoDelPerfil: {
+            item: string;
+            familia: string;
+            color: string;
+            trabajos: number;
+        };
         /**
          * @description * `equipo` - Equipo del laboratorio
          *     * `odontologo` - Odontólogo
@@ -2213,6 +2560,13 @@ export interface components {
             readonly nombre: string;
             readonly apellido: string;
             readonly nombre_visible: string;
+        };
+        VenceRequest: {
+            /**
+             * Format: date-time
+             * @description Vacío: vuelve al cálculo desde el despacho.
+             */
+            vence: string | null;
         };
         Version: {
             /** Format: uuid */
@@ -2811,6 +3165,54 @@ export interface operations {
             };
         };
     };
+    casos_despachar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_despacho_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DespachoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["DespachoRequest"];
+                "multipart/form-data": components["schemas"]["DespachoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
     casos_entregar_create: {
         parameters: {
             query?: never;
@@ -3050,6 +3452,63 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_trabajos_compromiso_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                trabajo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompromisoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CompromisoRequest"];
+                "multipart/form-data": components["schemas"]["CompromisoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_trabajos_etapas_vence_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orden: number;
+                trabajo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VenceRequest"];
+                "multipart/form-data": components["schemas"]["VenceRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -3854,6 +4313,50 @@ export interface operations {
             };
         };
     };
+    laboratorio_despacho_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Horarios"];
+                };
+            };
+        };
+    };
+    laboratorio_despacho_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HorariosRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["HorariosRequest"];
+                "multipart/form-data": components["schemas"]["HorariosRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Horarios"];
+                };
+            };
+        };
+    };
     profesionales_list: {
         parameters: {
             query?: {
@@ -3952,6 +4455,27 @@ export interface operations {
             };
         };
     };
+    profesionales_perfil_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Perfil"];
+                };
+            };
+        };
+    };
     salud_retrieve: {
         parameters: {
             query?: never;
@@ -3967,6 +4491,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Salud"];
+                };
+            };
+        };
+    };
+    vistas_despacho_retrieve: {
+        parameters: {
+            query?: {
+                /** @description AAAA-MM-DD; sin fecha, hoy */
+                fecha?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DespachoDelDia"];
                 };
             };
         };

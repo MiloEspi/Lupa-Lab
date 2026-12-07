@@ -1,7 +1,8 @@
 /** Clientes (quien paga) y profesionales (quien pide y firma). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Plus, Search, Stethoscope } from 'lucide-react'
+import { ArrowRight, Building2, Plus, Search, Stethoscope } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, ErrorApi, pedir, type Esquemas } from '../api/cliente'
 import { puede, useYo } from '../lib/sesion'
 import { cn } from '../lib/utils'
@@ -287,6 +288,11 @@ function FormProfesional({ inicial, editable, cerrar }: { inicial: 'nuevo' | Pro
       guardando={guardar.isPending}
       error={guardar.error}
     >
+      {!esNuevo && (
+        <Link to={`/profesionales/${(inicial as Profesional).id}`} className="inline-flex min-h-11 w-fit items-center gap-1.5 font-medium text-acT">
+          Ver su perfil: pedidos, tipos de trabajo y lo que hay que tener en cuenta <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Nombre" required {...campo('nombre')} error={errorDe(guardar.error, 'nombre')} />
         <Field label="Apellido" required {...campo('apellido')} error={errorDe(guardar.error, 'apellido')} />

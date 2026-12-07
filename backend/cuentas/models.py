@@ -8,7 +8,7 @@ nunca el usuario. Qué habilita cada rol se decide en un solo lugar: `cuentas.pe
 
 import hashlib
 import secrets
-from datetime import timedelta
+from datetime import time, timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
@@ -18,6 +18,11 @@ from django.utils import timezone
 
 from comun.ids import uuid7
 from comun.modelos import ModeloBase
+
+
+def horarios_por_defecto():
+    # Función y no lista: un default mutable lo compartirían todos los laboratorios.
+    return [time(9, 0), time(10, 0), time(11, 0)]
 
 
 class Rol(models.TextChoices):
@@ -93,6 +98,14 @@ class Laboratorio(ModeloBase):
     #: Trabajos por día hábil que el laboratorio puede sacar (Ocludent: ~70). Lo usan el
     #: tablero y la fecha sugerida.
     capacidad_diaria = models.PositiveIntegerField(default=70)
+    #: Horarios en que sale el despacho del día (Ocludent despacha todos los días a las 9, 10,
+    #: 11...). Los elige el laboratorio; en el alta se promete un día y uno de estos horarios.
+    horarios_despacho = ArrayField(models.TimeField(), default=horarios_por_defecto, blank=True)
+    #: Un caso prometido para un día sin horario vence a esta hora.
+    fin_de_jornada = models.TimeField(default=time(18, 0))
+    #: Días que el laboratorio no trabaja, además de sábados y domingos. Los carga él: los
+    #: feriados cambian por año y cada laboratorio decide qué hace con los puentes.
+    feriados = ArrayField(models.DateField(), default=list, blank=True)
     activo = models.BooleanField(default=True)
 
     def __str__(self):

@@ -653,6 +653,63 @@ paths:
               schema:
                 $ref: '#/components/schemas/Caso'
           description: ''
+  /api/casos/{id}/despachar:
+    post:
+      operationId: casos_despachar_create
+      description: 'La caja sale: cierra "Listo para retirar" y entrega el caso.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/despacho:
+    post:
+      operationId: casos_despacho_create
+      description: Mover el día o el horario del despacho (Supervisión). Recalcula
+        los vencimientos.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DespachoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DespachoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DespachoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
   /api/casos/{id}/entregar:
     post:
       operationId: casos_entregar_create
@@ -968,6 +1025,91 @@ paths:
         required: true
       tags:
       - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/trabajos/{trabajo}/compromiso:
+    post:
+      operationId: casos_trabajos_compromiso_create
+      description: Quien tiene la etapa en curso dice a qué hora la termina (S14c).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: trabajo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompromisoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompromisoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompromisoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/vence:
+    post:
+      operationId: casos_trabajos_etapas_vence_create
+      description: Supervisión fija a mano para cuándo tiene que estar una etapa.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: orden
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: trabajo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VenceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VenceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VenceRequest'
+        required: true
       security:
       - cookieAuth: []
       responses:
@@ -1989,6 +2131,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/Miembro'
           description: ''
+  /api/laboratorio/despacho:
+    get:
+      operationId: laboratorio_despacho_retrieve
+      description: |-
+        Los horarios de despacho y los feriados del laboratorio. Los lee todo el equipo (el alta
+        los ofrece); los cambia Administración. Cambiar los horarios no toca los casos ya prometidos;
+        cambiar los feriados recalcula los vencimientos de los casos abiertos.
+      tags:
+      - laboratorio
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Horarios'
+          description: ''
+    put:
+      operationId: laboratorio_despacho_update
+      description: |-
+        Los horarios de despacho y los feriados del laboratorio. Los lee todo el equipo (el alta
+        los ofrece); los cambia Administración. Cambiar los horarios no toca los casos ya prometidos;
+        cambiar los feriados recalcula los vencimientos de los casos abiertos.
+      tags:
+      - laboratorio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HorariosRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HorariosRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HorariosRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Horarios'
+          description: ''
   /api/profesionales:
     get:
       operationId: profesionales_list
@@ -2117,6 +2306,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Profesional'
           description: ''
+  /api/profesionales/{id}/perfil:
+    get:
+      operationId: profesionales_perfil_retrieve
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - profesionales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+          description: ''
   /api/salud:
     get:
       operationId: salud_retrieve
@@ -2130,6 +2345,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Salud'
+          description: ''
+  /api/vistas/despacho:
+    get:
+      operationId: vistas_despacho_retrieve
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: query
+        name: fecha
+        schema:
+          type: string
+        description: AAAA-MM-DD; sin fecha, hoy
+      tags:
+      - vistas
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DespachoDelDia'
           description: ''
   /api/vistas/mis-cajas:
     get:
@@ -2361,7 +2601,18 @@ components:
         * `espera` - espera
     Caja:
       type: object
+      description: 'La hora que dijo quien tiene la etapa (S14c): "lo termino a las
+        14".'
       properties:
+        compromiso:
+          type: string
+          format: date-time
+          nullable: true
+        compromiso_por:
+          type: string
+          nullable: true
+        no_llega:
+          type: boolean
         caso:
           type: string
           format: uuid
@@ -2388,24 +2639,38 @@ components:
           nullable: true
         atrasado:
           type: boolean
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        demorada:
+          type: boolean
         bloqueo:
           nullable: true
           oneOf:
           - $ref: '#/components/schemas/BloqueoEnum'
           - $ref: '#/components/schemas/NullEnum'
+        compromiso_vencido:
+          type: boolean
       required:
       - atrasado
       - bloqueo
       - caso
       - codigo
+      - compromiso
+      - compromiso_por
+      - compromiso_vencido
+      - demorada
       - etapa
       - fecha_prometida
       - iniciada
       - item
       - material
+      - no_llega
       - numero
       - pieza
       - trabajo
+      - vence
     CambiarPasswordRequest:
       type: object
       properties:
@@ -2501,6 +2766,16 @@ components:
       - item
       - pieza
       - profesional
+    CambiosDelPerfil:
+      type: object
+      properties:
+        casos:
+          type: integer
+        total:
+          type: integer
+      required:
+      - casos
+      - total
     CambiosSinLeer:
       type: object
       properties:
@@ -2513,6 +2788,24 @@ components:
       required:
       - casos
       - total
+    CanceladoDelPerfil:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        fecha_ingreso:
+          type: string
+          format: date
+        motivo:
+          type: string
+      required:
+      - caso
+      - codigo
+      - fecha_ingreso
+      - motivo
     CancelarRequest:
       type: object
       properties:
@@ -2564,6 +2857,11 @@ components:
         fecha_prometida:
           type: string
           format: date
+          readOnly: true
+          nullable: true
+        hora_despacho:
+          type: string
+          format: time
           readOnly: true
           nullable: true
         estado:
@@ -2645,6 +2943,7 @@ components:
       - estado
       - fecha_ingreso
       - fecha_prometida
+      - hora_despacho
       - id
       - llega_impresion
       - motivo_cancelacion
@@ -2690,6 +2989,11 @@ components:
           type: string
           format: date
           nullable: true
+        hora_despacho:
+          type: string
+          format: time
+          nullable: true
+          description: Uno de los horarios de despacho del laboratorio.
         observaciones:
           type: string
           default: ''
@@ -2867,6 +3171,16 @@ components:
           maxLength: 160
       required:
       - razon_social
+    CompromisoRequest:
+      type: object
+      properties:
+        hora:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'A qué hora la termina. Vacío: se borra.'
+      required:
+      - hora
     ConfirmarRequest:
       type: object
       properties:
@@ -2885,6 +3199,22 @@ components:
           type: string
           default: ''
           maxLength: 300
+    CuentasDelPerfil:
+      type: object
+      properties:
+        total:
+          type: integer
+        abiertos:
+          type: integer
+        entregados:
+          type: integer
+        cancelados:
+          type: integer
+      required:
+      - abiertos
+      - cancelados
+      - entregados
+      - total
     DecisionEnum:
       enum:
       - aprobar
@@ -2895,6 +3225,83 @@ components:
         * `aprobar` - Aprobado
         * `consulta` - Aprobado con nota técnica
         * `pedir` - Pedido al odontólogo
+    Demorada:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        etapa:
+          type: string
+          nullable: true
+        item:
+          type: string
+        pieza:
+          type: string
+        profesional:
+          type: string
+        rol:
+          $ref: '#/components/schemas/Rol'
+        quien:
+          type: string
+          nullable: true
+        vence:
+          type: string
+          format: date-time
+        horas:
+          type: integer
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          nullable: true
+        bloqueo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BloqueoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        compromiso:
+          type: string
+          format: date-time
+          nullable: true
+        compromiso_por:
+          type: string
+          nullable: true
+      required:
+      - bloqueo
+      - caso
+      - codigo
+      - compromiso
+      - compromiso_por
+      - etapa
+      - fecha_prometida
+      - hora_despacho
+      - horas
+      - item
+      - pieza
+      - profesional
+      - quien
+      - rol
+      - vence
+    Demoradas:
+      type: object
+      properties:
+        total:
+          type: integer
+        vencen_hoy:
+          type: integer
+        casos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Demorada'
+      required:
+      - casos
+      - total
+      - vencen_hoy
     Descarga:
       type: object
       properties:
@@ -2902,6 +3309,32 @@ components:
           type: string
       required:
       - url
+    DespachoDelDia:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        horarios:
+          type: array
+          items:
+            $ref: '#/components/schemas/HorarioDeDespacho'
+      required:
+      - fecha
+      - horarios
+    DespachoRequest:
+      type: object
+      properties:
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          format: time
+          nullable: true
+      required:
+      - fecha_prometida
     Dia:
       type: object
       properties:
@@ -2948,6 +3381,65 @@ components:
           format: uuid
       required:
       - laboratorio
+    EnCamino:
+      type: object
+      description: 'La hora que dijo quien tiene la etapa (S14c): "lo termino a las
+        14".'
+      properties:
+        compromiso:
+          type: string
+          format: date-time
+          nullable: true
+        compromiso_por:
+          type: string
+          nullable: true
+        no_llega:
+          type: boolean
+        caso:
+          type: string
+          format: uuid
+        trabajo:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        item:
+          type: string
+        pieza:
+          type: string
+        etapa:
+          type: string
+        sigue:
+          type: string
+        quien:
+          type: string
+          nullable: true
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        demorada:
+          type: boolean
+        bloqueo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BloqueoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - bloqueo
+      - caso
+      - codigo
+      - compromiso
+      - compromiso_por
+      - demorada
+      - etapa
+      - item
+      - no_llega
+      - pieza
+      - quien
+      - sigue
+      - trabajo
+      - vence
     Entregas:
       type: object
       properties:
@@ -3037,7 +3529,32 @@ components:
         iniciada_por:
           type: string
           readOnly: true
+        dias:
+          type: integer
+          readOnly: true
+        vence:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        vence_a_mano:
+          type: boolean
+          readOnly: true
+        compromiso:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        compromiso_por:
+          type: string
+          readOnly: true
+        no_llega:
+          type: boolean
+          readOnly: true
       required:
+      - compromiso
+      - compromiso_por
+      - dias
       - en_consultorio
       - estado
       - fin
@@ -3045,9 +3562,12 @@ components:
       - iniciada
       - iniciada_por
       - inicio
+      - no_llega
       - nombre
       - orden
       - rol
+      - vence
+      - vence_a_mano
     EtapaActual:
       type: object
       properties:
@@ -3206,6 +3726,147 @@ components:
       - motivo
       - trabajos
       - version
+    FilaDeDespacho:
+      type: object
+      description: 'La hora que dijo quien tiene la etapa (S14c): "lo termino a las
+        14".'
+      properties:
+        compromiso:
+          type: string
+          format: date-time
+          nullable: true
+        compromiso_por:
+          type: string
+          nullable: true
+        no_llega:
+          type: boolean
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        profesional:
+          type: string
+        cliente:
+          type: string
+        item:
+          type: string
+        pieza:
+          type: string
+        trabajos:
+          type: integer
+        estado:
+          $ref: '#/components/schemas/FilaDeDespachoEstadoEnum'
+        etapa:
+          type: string
+          nullable: true
+        rol:
+          type: string
+          nullable: true
+        quien:
+          type: string
+          nullable: true
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        demorada:
+          type: boolean
+        bloqueo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BloqueoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - bloqueo
+      - caso
+      - cliente
+      - codigo
+      - compromiso
+      - compromiso_por
+      - demorada
+      - estado
+      - etapa
+      - item
+      - no_llega
+      - pieza
+      - profesional
+      - quien
+      - rol
+      - trabajos
+      - vence
+    FilaDeDespachoEstadoEnum:
+      enum:
+      - listo
+      - falta
+      - despachado
+      type: string
+      description: |-
+        * `listo` - listo
+        * `falta` - falta
+        * `despachado` - despachado
+    HorarioDeDespacho:
+      type: object
+      properties:
+        hora:
+          type: string
+          nullable: true
+        casos:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaDeDespacho'
+        listos:
+          type: integer
+        faltan:
+          type: integer
+        despachados:
+          type: integer
+      required:
+      - casos
+      - despachados
+      - faltan
+      - hora
+      - listos
+    Horarios:
+      type: object
+      properties:
+        horarios:
+          type: array
+          items:
+            type: string
+            format: time
+          maxItems: 12
+        fin_de_jornada:
+          type: string
+          format: time
+        feriados:
+          type: array
+          items:
+            type: string
+            format: date
+          maxItems: 60
+      required:
+      - horarios
+    HorariosRequest:
+      type: object
+      properties:
+        horarios:
+          type: array
+          items:
+            type: string
+            format: time
+          maxItems: 12
+        fin_de_jornada:
+          type: string
+          format: time
+        feriados:
+          type: array
+          items:
+            type: string
+            format: date
+          maxItems: 60
+      required:
+      - horarios
     IngresarRequest:
       type: object
       properties:
@@ -3592,6 +4253,17 @@ components:
       description: |-
         * `equipo` - equipo
         * `odontologo` - odontologo
+    MesDelPerfil:
+      type: object
+      properties:
+        mes:
+          type: string
+          description: AAAA-MM
+        casos:
+          type: integer
+      required:
+      - casos
+      - mes
     Miembro:
       type: object
       properties:
@@ -3629,8 +4301,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Caja'
+        en_camino:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnCamino'
       required:
       - cajas
+      - en_camino
     Nota:
       type: object
       properties:
@@ -3759,12 +4436,16 @@ components:
     ParaAtenderTipoEnum:
       enum:
       - atrasado
+      - demorada
+      - no_llega
       - sin_leer
       - espera
       - problema
       type: string
       description: |-
         * `atrasado` - atrasado
+        * `demorada` - demorada
+        * `no_llega` - no_llega
         * `sin_leer` - sin_leer
         * `espera` - espera
         * `problema` - problema
@@ -3778,6 +4459,10 @@ components:
           $ref: '#/components/schemas/Rol'
         en_consultorio:
           type: boolean
+        dias:
+          type: integer
+          maximum: 32767
+          minimum: 0
       required:
       - nombre
       - rol
@@ -3792,6 +4477,10 @@ components:
           $ref: '#/components/schemas/Rol'
         en_consultorio:
           type: boolean
+        dias:
+          type: integer
+          maximum: 32767
+          minimum: 0
       required:
       - nombre
       - rol
@@ -4017,6 +4706,71 @@ components:
       - sha256
       - tamano
       - tipo
+    Perfil:
+      type: object
+      properties:
+        profesional:
+          $ref: '#/components/schemas/ProfesionalDelPerfil'
+        casos:
+          $ref: '#/components/schemas/CuentasDelPerfil'
+        primer_pedido:
+          type: string
+          format: date
+          nullable: true
+        ultimo_pedido:
+          type: string
+          format: date
+          nullable: true
+        entregas_a_tiempo:
+          $ref: '#/components/schemas/EntregasATiempo'
+        cambios:
+          $ref: '#/components/schemas/CambiosDelPerfil'
+        rehechos:
+          type: integer
+        pedidos_de_revision:
+          type: integer
+        por_tipo:
+          type: array
+          items:
+            $ref: '#/components/schemas/TipoDelPerfil'
+        por_mes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MesDelPerfil'
+        cancelados:
+          type: array
+          items:
+            $ref: '#/components/schemas/CanceladoDelPerfil'
+        recientes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecienteDelPerfil'
+        facturado:
+          type: number
+          format: double
+          nullable: true
+        impagos:
+          type: integer
+          nullable: true
+        reclamos:
+          type: integer
+          nullable: true
+      required:
+      - cambios
+      - cancelados
+      - casos
+      - entregas_a_tiempo
+      - facturado
+      - impagos
+      - pedidos_de_revision
+      - por_mes
+      - por_tipo
+      - primer_pedido
+      - profesional
+      - recientes
+      - reclamos
+      - rehechos
+      - ultimo_pedido
     PeriodoEnum:
       enum:
       - hoy
@@ -4199,6 +4953,20 @@ components:
       - id
       - nombre
       - nombre_completo
+    ProfesionalDelPerfil:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        matricula:
+          type: string
+      required:
+      - id
+      - matricula
+      - nombre
     ProfesionalRequest:
       type: object
       properties:
@@ -4239,6 +5007,31 @@ components:
       required:
       - apellido
       - nombre
+    RecienteDelPerfil:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        fecha_ingreso:
+          type: string
+          format: date
+        item:
+          type: string
+        estado:
+          type: string
+        etapa:
+          type: string
+          nullable: true
+      required:
+      - caso
+      - codigo
+      - estado
+      - etapa
+      - fecha_ingreso
+      - item
     RecuperarRequest:
       type: object
       properties:
@@ -4503,6 +5296,8 @@ components:
           $ref: '#/components/schemas/Atrasados'
         cambios_sin_leer:
           $ref: '#/components/schemas/CambiosSinLeer'
+        demoradas:
+          $ref: '#/components/schemas/Demoradas'
         dias:
           type: array
           items:
@@ -4529,6 +5324,7 @@ components:
       - atrasados
       - cambios_sin_leer
       - capacidad
+      - demoradas
       - dias
       - en_curso
       - entregas
@@ -4563,6 +5359,22 @@ components:
         * `equipo` - Solo el equipo
         * `odontologo` - También el odontólogo
         * `sistema` - Sistema
+    TipoDelPerfil:
+      type: object
+      properties:
+        item:
+          type: string
+        familia:
+          type: string
+        color:
+          type: string
+        trabajos:
+          type: integer
+      required:
+      - color
+      - familia
+      - item
+      - trabajos
     TipoMembresia:
       enum:
       - equipo
@@ -4718,6 +5530,16 @@ components:
       - id
       - nombre
       - nombre_visible
+    VenceRequest:
+      type: object
+      properties:
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Vacío: vuelve al cálculo desde el despacho.'
+      required:
+      - vence
     Version:
       type: object
       properties:

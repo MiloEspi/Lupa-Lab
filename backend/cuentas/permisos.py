@@ -35,6 +35,10 @@ class Accion(StrEnum):
     GESTIONAR_CLIENTES = 'gestionar_clientes'
     VER_AUDITORIA = 'ver_auditoria'
     VER_TABLERO = 'ver_tablero'
+    VER_DESPACHO = 'ver_despacho'
+    CAMBIAR_FECHA = 'cambiar_fecha'
+    CONFIGURAR_LABORATORIO = 'configurar_laboratorio'
+    VER_PERFILES = 'ver_perfiles'
 
 
 _REC, _REV, _CAD, _PROD = Rol.RECEPCION, Rol.REVISION, Rol.CAD, Rol.PRODUCCION
@@ -60,6 +64,10 @@ _PERMISOS: dict[Accion, frozenset[str]] = {
     Accion.GESTIONAR_CLIENTES: frozenset({_ADM, _REC}),
     Accion.VER_AUDITORIA: frozenset({_ADM, _SUP}),
     Accion.VER_TABLERO: frozenset({_SUP}),
+    Accion.VER_DESPACHO: frozenset({_REC, _SUP}),
+    Accion.CAMBIAR_FECHA: frozenset({_SUP}),
+    Accion.CONFIGURAR_LABORATORIO: frozenset({_ADM}),
+    Accion.VER_PERFILES: _TODO_EL_EQUIPO | {_ADM},
 }
 
 

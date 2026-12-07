@@ -11,7 +11,7 @@ import { Badge } from '../components/ui/badge'
 import { Card } from '../components/ui/card'
 import { Kpi } from '../components/ui/kpi'
 import { Segmented } from '../components/ui/segmented'
-import { fechaCorta, fechaLocal } from '../lib/casos'
+import { momento, despachoTexto, fechaCorta, fechaLocal, haceCuanto, NOMBRE_ROL } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 
@@ -38,6 +38,8 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 
 const TIPO: Record<Esquemas['ParaAtender']['tipo'], { texto: string; tono: 'problema' | 'atencion' }> = {
   atrasado: { texto: 'Atrasado', tono: 'problema' },
+  demorada: { texto: 'Demorada', tono: 'problema' },
+  no_llega: { texto: 'No llega', tono: 'atencion' },
   sin_leer: { texto: 'Sin leer', tono: 'atencion' },
   espera: { texto: 'Esperando', tono: 'problema' },
   problema: { texto: 'Problema', tono: 'atencion' },
@@ -199,6 +201,48 @@ function PorEtapa({ etapas }: { etapas: Esquemas['EtapaDelTablero'][] }) {
   )
 }
 
+// --- Piezas demoradas -------------------------------------------------------------------
+
+/** Etapas en curso que pasaron su vencimiento: avisan antes que "atrasado" (que mira solo la
+ * fecha prometida del caso). Dice dónde está, quién la tiene y para cuándo era. */
+function Demoradas({ d }: { d: Tablero['demoradas'] }) {
+  return (
+    <Seccion
+      titulo="Piezas demoradas"
+      nota={d.vencen_hoy ? `${plural(d.vencen_hoy, 'etapa vence', 'etapas vencen')} hoy` : undefined}
+      className="flex-[1_1_380px]"
+    >
+      {d.casos.length === 0 ? (
+        <p className="m-0 text-ink3">Ninguna: todas las etapas en curso están dentro de su plazo.</p>
+      ) : (
+        <ul className="m-0 grid list-none gap-2 p-0">
+          {d.casos.map((f) => (
+            <li key={`${f.caso}-${f.etapa}`}>
+              <Link to={`/casos/${f.caso}`} className="grid min-h-[56px] grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] border border-ln bg-sf2 px-3.5 py-2.5 text-ink no-underline hover:bg-sf">
+                <span className="grid min-w-0 leading-snug">
+                  <strong className="font-semibold">
+                    {f.codigo} · {f.etapa}
+                  </strong>
+                  <span className="truncate text-[14px] text-ink2">
+                    {f.item} {f.pieza},{' '}
+                    {f.compromiso ? `${f.compromiso_por ?? 'quien la tiene'} la termina ${momento(f.compromiso)}` : f.quien ? `la tiene ${f.quien}` : `en la fila de ${NOMBRE_ROL[f.rol] ?? f.rol}`}
+                    {f.bloqueo && ' · frenada'}
+                  </span>
+                  <span className="text-[13px] text-ink3">Despacho {despachoTexto(f.fecha_prometida, f.hora_despacho)}</span>
+                </span>
+                <span className="grid justify-items-end text-[13px] leading-snug">
+                  <strong className="font-semibold text-ba">venció {haceCuanto(f.horas)}</strong>
+                  <span className="text-ink3">era {momento(f.vence)}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Seccion>
+  )
+}
+
 // --- Para atender, carga y piloto --------------------------------------------------------
 
 function ParaAtender({ filas }: { filas: Esquemas['ParaAtender'][] }) {
@@ -210,7 +254,14 @@ function ParaAtender({ filas }: { filas: Esquemas['ParaAtender'][] }) {
         <ul className="m-0 grid list-none gap-2 p-0">
           {filas.map((f) => {
             const { texto, tono } = TIPO[f.tipo]
-            const cuanto = f.dias ? plural(f.dias, 'día', 'días') : f.horas != null && f.horas >= 1 ? `hace ${demora(f.horas)}` : ''
+            // "No llega" todavía no venció: sus horas son lo que falta para el vencimiento.
+            const cuanto = f.dias
+              ? plural(f.dias, 'día', 'días')
+              : f.horas != null && f.horas >= 1
+                ? f.tipo === 'no_llega'
+                  ? `vence en ${demora(f.horas)}`
+                  : `hace ${demora(f.horas)}`
+                : ''
             return (
               <li key={f.caso}>
                 <Link to={`/casos/${f.caso}`} className="grid min-h-[56px] grid-cols-[auto_1fr] items-center gap-3 rounded-[12px] border border-ln bg-sf2 px-3.5 py-2.5 text-ink no-underline hover:bg-sf">
@@ -329,6 +380,7 @@ export function TableroPantalla() {
                   : 'ninguno'
               }
             />
+            <Kpi label="Piezas demoradas" valor={t.demoradas.total} hint={t.demoradas.vencen_hoy ? `${t.demoradas.vencen_hoy} más vencen hoy` : 'ninguna más vence hoy'} />
             <Kpi
               label="Cambios sin leer"
               valor={t.cambios_sin_leer.total}
@@ -343,6 +395,9 @@ export function TableroPantalla() {
           </div>
           <div className="flex flex-wrap items-stretch gap-4.5">
             <ParaAtender filas={t.para_atender} />
+            <Demoradas d={t.demoradas} />
+          </div>
+          <div className="flex flex-wrap items-stretch gap-4.5">
             <CargaPorRol roles={t.roles} gente={t.gente} />
             <Piloto p={t.piloto} />
           </div>

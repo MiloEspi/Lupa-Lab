@@ -44,6 +44,9 @@ class Caso(ModeloDeLaboratorio):
     paciente = models.CharField(max_length=12, blank=True)
     fecha_ingreso = models.DateField(default=timezone.localdate)
     fecha_prometida = models.DateField(null=True, blank=True)
+    #: Horario del despacho de ese día (uno de `laboratorio.horarios_despacho`). Sin horario,
+    #: el caso vence al fin de la jornada.
+    hora_despacho = models.TimeField(null=True, blank=True)
     estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.ABIERTO)
     observaciones = models.TextField(blank=True)
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
@@ -164,6 +167,20 @@ class EtapaTrabajo(models.Model):
     iniciada_por = models.ForeignKey(
         'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
     )
+    #: Copia de `PasoPlantilla.dias`: cuántos días hábiles lleva esta etapa.
+    dias = models.PositiveSmallIntegerField(default=0)
+    #: Para cuándo tiene que estar hecha (casos/plazos.py). Pasado esto, en curso, es una
+    #: pieza demorada. Vacío si el caso no tiene fecha prometida.
+    vence = models.DateTimeField(null=True, blank=True)
+    #: Supervisión lo fijó a mano: cambiar el despacho no lo recalcula.
+    vence_a_mano = models.BooleanField(default=False)
+    #: A qué hora dice que la termina quien la tiene ("el exocad lo termino a las 14"). Lo ve la
+    #: etapa siguiente para organizarse. Al terminar la etapa queda como historia.
+    compromiso = models.DateTimeField(null=True, blank=True)
+    compromiso_por = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
+    compromiso_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['orden']
