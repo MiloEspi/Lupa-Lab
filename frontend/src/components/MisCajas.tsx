@@ -8,83 +8,35 @@
  * Diseño y a qué hora.
  */
 import { useQuery } from '@tanstack/react-query'
-import { CheckCheck, Clock3, Pencil, Truck } from 'lucide-react'
+import { CheckCheck, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
-import { fechaCorta, momento } from '../lib/casos'
-import { apuroDe } from '../lib/para-tomar'
+import { momento, fechaCorta } from '../lib/casos'
 import { useYo } from '../lib/sesion'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 import { ElegirHora } from './ElegirHora'
 import { ListaDeNotas } from './Pizarron'
-import { TarjetaCaja, type Marca } from './TarjetaCaja'
 import { Card } from './ui/card'
+import { MarcaPrioridad } from './Odontologo'
 import { CintaUrgente } from './Urgente'
 
 type Caja = Esquemas['Caja']
 type EnCamino = Esquemas['EnCamino']
 type Terminada = Esquemas['Terminada']
 
-const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-/**
- * Los avisos de la caja, con el tono de la identidad: lo que frena va antes que lo atrasado, y eso
- * antes que el resto. Cortos: el celular no da para más y la tarjeta ya cuenta el resto.
- */
-function marcas(c: Caja): Marca[] {
-  const m: Marca[] = []
-  if (c.bloqueo === 'cambio') m.push({ texto: 'Cambio', tono: 'wa' })
-  if (c.bloqueo === 'pausa') m.push({ texto: 'Pausa', tono: 'neutro' })
-  if (c.bloqueo === 'espera') m.push({ texto: 'Espera', tono: 'neutro' })
-  if (c.demorada) m.push({ texto: 'Demorada', tono: 'ba' })
-  else if (c.atrasado) m.push({ texto: 'Atrasado', tono: 'ba' })
-  if (c.iniciada) m.push({ texto: 'En mano', tono: 'in' })
-  // Plan del día (S14f): la tomó otro; si hay que hacerla, la reasigna Supervisión.
-  if (c.asignada_a && !c.es_mia) m.push({ texto: `La tomó ${c.asignada_a}`, tono: 'wa' })
-  if (c.prioridad_odontologo === 'alta') m.push({ texto: 'Prioridad alta', tono: 'az' })
-  return m
-}
-
-/**
- * "Lista para" de la caja, como ficha (identidad.css): con hora, azul (ámbar si se pasó o no llega);
- * sin hora, punteada, invitando a decirla. Es el botón que abre el selector.
- */
-function HoraDeLaCaja({ c, miNombre, abierta, onClick }: { c: Caja; miNombre?: string; abierta: boolean; onClick: () => void }) {
-  const atencion = c.compromiso_vencido || c.no_llega
-  const quien = c.compromiso_por && c.compromiso_por !== miNombre ? c.compromiso_por : null
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={abierta}
-      data-vacia={!c.compromiso || undefined}
-      className={cn('ficha min-h-12 w-full gap-2.5 rounded-[14px] py-1.5 pl-1.5', !c.compromiso ? 'tono-azul' : atencion ? 'tono-ambar' : 'tono-azul')}
-    >
-      {c.compromiso ? (
-        <span className="disco size-8!">
-          <Clock3 aria-hidden className="size-4" />
-        </span>
-      ) : (
-        <span className="disco-vacio size-8!">
-          <Clock3 aria-hidden className="size-4" />
-        </span>
-      )}
-      {c.compromiso ? (
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="rotulo">{c.compromiso_vencido ? (quien ? `${quien} dijo` : 'Dijiste') : 'Lista para'}</span>
-          <span className="ficha-valor text-[16px]!">{mayuscula(momento(c.compromiso))}</span>
-          <span className="ficha-pie">{c.compromiso_vencido ? 'y se pasó' : c.no_llega ? 'no llega al límite' : quien ? `lo dijo ${quien}` : ''}</span>
-        </span>
-      ) : (
-        <span className="text-[14.5px] font-semibold text-[var(--tT)]">¿Para cuándo la terminás?</span>
-      )}
-      <span className="ficha-lapiz inline-flex items-center gap-1 self-center text-[12.5px] font-semibold">
-        <Pencil aria-hidden className="size-3.5" /> {c.compromiso ? 'Cambiar' : 'Poner hora'}
-      </span>
-    </button>
-  )
+/** Una marca por caja: lo que frena va antes que lo atrasado, y eso antes que la fecha. */
+function marca(c: Caja): { texto: string; clase: string } | null {
+  // Cortas, como en el prototipo: el celular no da para más y la caja ya cuenta el resto.
+  if (c.bloqueo === 'cambio') return { texto: 'Cambio', clase: 'bg-waS text-wa' }
+  if (c.bloqueo === 'pausa') return { texto: 'Pausa', clase: 'bg-bg2 text-ink2' }
+  if (c.bloqueo === 'espera') return { texto: 'Espera', clase: 'bg-bg2 text-ink2' }
+  if (c.demorada) return { texto: 'Demorada', clase: 'bg-baS text-ba' }
+  if (c.atrasado) return { texto: 'Atrasado', clase: 'bg-baS text-ba' }
+  if (c.compromiso_vencido) return { texto: 'Se pasó la hora', clase: 'bg-waS text-wa' }
+  if (c.no_llega) return { texto: 'No llega', clase: 'bg-waS text-wa' }
+  return null
 }
 
 export function MisCajas() {
@@ -95,7 +47,6 @@ export function MisCajas() {
     refetchInterval: 60_000,
   })
   const [eligiendo, setEligiendo] = useState<string | null>(null)
-  const [ahora] = useState(() => Date.now())
   // Si la hora la dijo otra persona del mismo rol, se nombra; si la dije yo, no hace falta.
   const miNombre = useYo().data?.usuario.nombre_visible
   const lista = cajas.data?.cajas ?? []
@@ -104,59 +55,100 @@ export function MisCajas() {
   const terminadas = cajas.data?.terminadas_hoy ?? []
 
   return (
-    <Card className="grid gap-4 p-4 sm:p-5" aria-labelledby="mis-cajas-titulo">
-      <div className="flex items-end justify-between gap-3">
-        <div className="grid gap-1">
-          <span className="rotulo">En mi etapa ahora</span>
-          <h2 id="mis-cajas-titulo" className="display m-0 flex items-baseline gap-2 text-[24px] leading-none font-bold">
-            Mis cajas de hoy
-            {cajas.data && <span className="text-[24px] text-ink3 tabular-nums">{lista.length}</span>}
-          </h2>
-        </div>
-        <Link to="/planes" className="boton-tono tono-violeta inline-flex min-h-11 items-center rounded-[12px] border px-3.5 text-[14px] font-semibold no-underline">
-          Planes del equipo
-        </Link>
+    <Card className="grid gap-3 p-4" aria-labelledby="mis-cajas-titulo">
+      <div className="flex items-baseline justify-between">
+        <h2 id="mis-cajas-titulo" className="m-0 text-[19px] font-semibold">
+          Mis cajas de hoy
+        </h2>
+        <span className="flex items-baseline gap-3">
+          <Link to="/planes" className="text-[14px] font-medium text-acT">
+            Planes del equipo
+          </Link>
+          {cajas.data && <span className="text-[14px] text-ink3">{lista.length}</span>}
+        </span>
       </div>
       {cajas.error && <Aviso>{cajas.error.message}</Aviso>}
       {notas.length > 0 && (
         <section aria-labelledby="notas-titulo" className="grid gap-2">
-          <h3 id="notas-titulo" className="rotulo m-0">
-            Me dejaron anotado · {notas.length}
+          <h3 id="notas-titulo" className="m-0 text-[15px] font-semibold">
+            Me dejaron anotado <span className="font-normal text-ink3">· {notas.length}</span>
           </h3>
           <ListaDeNotas notas={notas} vacio="" />
         </section>
       )}
-      {cajas.data && lista.length === 0 && (
-        <p className="m-0 rounded-[16px] border border-dashed border-ctl px-4 py-5 text-center text-ink2">No tenés cajas en tu etapa ahora.</p>
-      )}
-      <ul className="m-0 grid list-none gap-2.5 p-0">
+      {cajas.data && lista.length === 0 && <p className="m-0 text-ink3">No tenés cajas en tu etapa ahora.</p>}
+      <ul className="m-0 grid list-none gap-2 p-0">
         {lista.map((c) => {
+          const m = marca(c)
           const frenada = c.bloqueo !== null
-          const puedeHora = !frenada && (!c.asignada_a || c.es_mia)
           return (
-            <TarjetaCaja
+            <li
               key={c.trabajo}
-              caso={c.caso}
-              codigo={c.codigo}
-              familia={c.familia}
-              color={c.color_familia}
-              item={c.item}
-              material={c.material}
-              pieza={c.pieza}
-              etapa={c.etapa}
-              urgente={c.urgente}
-              cuando={c.vence ? `vence ${momento(c.vence)}` : c.fecha_prometida ? `entrega ${fechaCorta(c.fecha_prometida)}` : undefined}
-              apuro={c.demorada ? 'vencida' : apuroDe(c.vence, ahora)}
-              marcas={marcas(c)}
-              apagada={frenada}
-              debajo={
-                eligiendo === c.trabajo ? (
+              className={cn('grid overflow-hidden rounded-[16px] border', c.urgente ? 'border-2 border-ba bg-baS' : c.bloqueo === 'cambio' ? 'border-wa bg-waS' : 'border-ln bg-sf')}
+            >
+              {c.urgente && (
+                <div className="flex items-center justify-between gap-2 border-b border-ba px-3 py-1.5">
+                  <CintaUrgente />
+                  <span className="text-[13px] font-semibold text-ba">Primero</span>
+                </div>
+              )}
+              <Link to={`/p/${c.caso}`} className="grid min-h-[64px] grid-cols-[auto_1fr_auto] items-center gap-3 p-3 text-ink no-underline hover:bg-sf2">
+                <span aria-hidden className="grid size-[46px] place-items-center rounded-[12px] bg-sf text-[17px] font-bold">
+                  {c.pieza.split(',')[0] || '—'}
+                </span>
+                <span className="grid min-w-0 leading-snug">
+                  <strong className="font-semibold">
+                    {c.codigo} <MarcaPrioridad nivel={c.prioridad_odontologo} className="ml-1" />
+                  </strong>
+                  <span className="truncate text-[14px] text-ink2">
+                    {c.etapa}
+                    {c.iniciada && ' · en mano'}
+                    {c.material && `, ${c.material.toLowerCase()}`}
+                  </span>
+                  {/* Plan del día (S14f): la tomó otro; si hay que hacerla, la reasigna Supervisión. */}
+                  {c.asignada_a && !c.es_mia && <span className="truncate text-[13px] font-medium text-wa">La tomó {c.asignada_a}</span>}
+                </span>
+                <span className="grid justify-items-end gap-1">
+                  {m && <span className={cn('rounded-full px-2.5 py-1 text-[13px] font-semibold', m.clase)}>{m.texto}</span>}
+                  <span className={cn('text-[13px]', c.demorada ? 'font-semibold text-ba' : 'text-ink3')}>
+                    {c.vence ? `antes de ${momento(c.vence)}` : fechaCorta(c.fecha_prometida)}
+                  </span>
+                </span>
+              </Link>
+              {eligiendo === c.trabajo ? (
+                <div className="border-t border-ln p-2.5">
                   <ElegirHora caso={c.caso} trabajo={c.trabajo} etapa={c.etapa} actual={c.compromiso} vence={c.vence} onCerrar={() => setEligiendo(null)} />
-                ) : (
-                  puedeHora && <HoraDeLaCaja c={c} miNombre={miNombre} abierta={false} onClick={() => setEligiendo(c.trabajo)} />
+                </div>
+              ) : (
+                !frenada &&
+                (!c.asignada_a || c.es_mia) && (
+                  <button
+                    type="button"
+                    onClick={() => setEligiendo(c.trabajo)}
+                    className={cn(
+                      'flex min-h-11 items-center gap-2 border-t border-ln px-3.5 text-left text-[14px] hover:bg-sf2',
+                      c.compromiso_vencido || c.no_llega ? 'text-wa' : c.compromiso ? 'text-ink2' : 'font-semibold text-acT',
+                    )}
+                  >
+                    <Clock aria-hidden className="size-4" />
+                    {c.compromiso ? (
+                      <span>
+                        {c.compromiso_por && c.compromiso_por !== miNombre
+                          ? `${c.compromiso_por} ${c.compromiso_vencido ? 'dijo' : 'la termina'}`
+                          : c.compromiso_vencido
+                            ? 'Dijiste'
+                            : 'La terminás'}{' '}
+                        <strong className="text-ink">{momento(c.compromiso)}</strong>
+                        {c.compromiso_vencido && <span> y se pasó</span>}
+                        <span className="text-acT"> · cambiar</span>
+                      </span>
+                    ) : (
+                      '¿Para cuándo la terminás?'
+                    )}
+                  </button>
                 )
-              }
-            />
+              )}
+            </li>
           )
         })}
       </ul>
@@ -167,23 +159,19 @@ export function MisCajas() {
 }
 
 /** Cuándo llega: la hora que dijo quien la tiene o, si no dijo, para cuándo tiene que estar. */
-function llegada(f: EnCamino): { texto: string; tono: string } {
-  if (f.compromiso) return { texto: `llega ${momento(f.compromiso)}`, tono: f.no_llega ? 'tono-ambar' : 'tono-azul' }
-  if (!f.vence) return { texto: 'sin fecha', tono: 'tono-tinta border-dashed bg-transparent!' }
-  if (f.demorada) return { texto: `venció ${momento(f.vence)}`, tono: 'tono-rojo' }
-  return { texto: `para ${momento(f.vence)}`, tono: 'tono-tinta' }
+function llegada(f: EnCamino): { texto: string; clase: string } {
+  if (f.compromiso) return { texto: `llega ${momento(f.compromiso)}`, clase: f.no_llega ? 'font-semibold text-wa' : 'font-semibold text-ink' }
+  if (!f.vence) return { texto: 'sin fecha', clase: 'text-ink3' }
+  if (f.demorada) return { texto: `venció ${momento(f.vence)}`, clase: 'font-semibold text-ba' }
+  return { texto: `para ${momento(f.vence)}`, clase: 'text-ink2' }
 }
-
-/** Píldora con tono, la misma de TarjetaCaja. */
-const PILDORA = 'inline-flex items-center gap-1 rounded-full border border-[var(--tB)] bg-[var(--tS)] px-2.5 py-0.5 text-[12.5px] font-semibold whitespace-nowrap text-[var(--tT)]'
-
 
 /** Lo que me va a llegar: en qué etapa está, quién la tiene y cuándo llega. */
 function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
   return (
-    <section aria-labelledby="en-camino-titulo" className="grid gap-2 border-t border-ln/80 pt-4">
-      <h3 id="en-camino-titulo" className="rotulo m-0 flex items-center gap-1.5">
-        <Truck aria-hidden className="size-3.5" /> Viene en camino · {filas.length}
+    <section aria-labelledby="en-camino-titulo" className="grid gap-2 border-t border-ln pt-3">
+      <h3 id="en-camino-titulo" className="m-0 text-[15px] font-semibold">
+        Viene en camino <span className="font-normal text-ink3">· {filas.length}</span>
       </h3>
       <ul className="m-0 grid list-none gap-1.5 p-0">
         {filas.map((f) => {
@@ -193,12 +181,12 @@ function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
             <li key={f.trabajo}>
               <Link
                 to={`/casos/${f.caso}`}
-                className="grid min-h-12 grid-cols-[1fr_auto] items-center gap-3 rounded-[14px] px-2.5 py-1.5 text-ink no-underline transition hover:bg-sf2"
+                className="grid min-h-[48px] grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] px-2 py-1.5 text-ink no-underline hover:bg-sf2"
               >
                 <span className="grid min-w-0 leading-snug">
                   <span className="truncate">
                     {f.urgente && <CintaUrgente className="mr-1.5 align-middle" />}
-                    <strong className="display font-bold">{f.codigo}</strong>{' '}
+                    <strong className="font-semibold">{f.codigo}</strong>{' '}
                     <span className="text-ink2">
                       en {f.etapa}, después {f.sigue}
                     </span>
@@ -209,9 +197,7 @@ function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
                     {f.bloqueo && ' · frenada'}
                   </span>
                 </span>
-                <span className={cn(PILDORA, l.tono)}>
-                  <Clock3 aria-hidden className="size-3.5" /> {l.texto}
-                </span>
+                <span className={cn('text-right text-[13px]', l.clase)}>{l.texto}</span>
               </Link>
             </li>
           )
@@ -224,18 +210,18 @@ function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
 /** Lo que cerré hoy, lo último primero: para terminar el día sabiendo qué se hizo. No es un ranking. */
 function HoyTermine({ filas }: { filas: Terminada[] }) {
   return (
-    <section aria-labelledby="termine-titulo" className="grid gap-2 border-t border-ln/80 pt-4">
-      <h3 id="termine-titulo" className="rotulo m-0 flex items-center gap-1.5">
-        <CheckCheck aria-hidden className="size-3.5 text-ok" /> Hoy terminé · {filas.length}
+    <section aria-labelledby="termine-titulo" className="grid gap-2 border-t border-ln pt-3">
+      <h3 id="termine-titulo" className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+        <CheckCheck aria-hidden className="size-4 text-ok" /> Hoy terminé <span className="font-normal text-ink3">· {filas.length}</span>
       </h3>
       <ul className="m-0 grid list-none gap-1 p-0">
         {filas.map((f) => (
           <li key={`${f.trabajo}-${f.etapa}-${f.fin}`}>
             <Link to={`/casos/${f.caso}`} className="grid min-h-11 grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] px-2 py-1 text-ink no-underline hover:bg-sf2">
               <span className="truncate">
-                <strong className="display font-bold">{f.codigo}</strong> <span className="text-ink2">{f.etapa}</span>
+                <strong className="font-semibold">{f.codigo}</strong> <span className="text-ink2">{f.etapa}</span>
               </span>
-              <span className={cn(PILDORA, 'tono-verde tabular-nums')}>{momento(f.fin).replace(/^hoy /, '')}</span>
+              <span className="text-[13px] text-ink3 tabular-nums">{momento(f.fin).replace(/^hoy /, '')}</span>
             </Link>
           </li>
         ))}

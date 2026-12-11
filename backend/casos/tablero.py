@@ -472,9 +472,6 @@ def prioridades(membresia):
                 'caso': caso.pk,
                 'codigo': caso.codigo,
                 'item': trabajo.item.nombre if trabajo is not None else '',
-                # El tipo y su color: la tarjeta de Prioridades se ve igual que las de Mis cajas y Planes.
-                'familia': trabajo.item.familia.nombre if trabajo is not None else '',
-                'color_familia': trabajo.item.familia.color if trabajo is not None else '',
                 'pieza': _piezas(trabajo) if trabajo is not None else '',
                 'profesional': caso.profesional.nombre_completo,
                 'etapa': etapa.nombre if etapa is not None else None,

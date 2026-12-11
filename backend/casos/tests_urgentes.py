@@ -258,8 +258,6 @@ def test_la_cola_trae_el_motivo_mas_fuerte_de_cada_caso_y_los_otros(equipo, crea
     assert fila['motivos'] == ['urgente', 'sin_leer', 'atrasado']
     assert fila['urgente'] is True
     assert fila['etapa'] == 'Fresado'
-    # El tipo y su color, para dibujar la tarjeta igual que en Mis cajas y Planes.
-    assert fila['familia'] and fila['color_familia'].startswith('#')
 
 
 def test_la_cola_ordena_cambio_demorada_no_llega_atrasado_y_esperando_revision(equipo, crear):

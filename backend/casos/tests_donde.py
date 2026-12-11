@@ -291,11 +291,6 @@ def test_responde_en_una_linea(equipo, crear):
     assert f'la termina {"hoy" if hora.date() == timezone.localdate() else "mañana"} {hora:%H:%M}' in fila['linea']
     assert 'despacho' in fila['linea']
     assert fila['semaforo']['color'] == 'bien'
-    # Lo mismo, por partes, para la ficha del buscador.
-    assert fila['donde'] == 'Fresado'
-    assert fila['quien'].startswith('Pedro')
-    assert fila['termina'] in fila['linea']
-    assert fila['trabajo']
 
 
 def test_sin_nadie_que_la_tome_lo_dice(equipo, crear):

@@ -4,8 +4,7 @@
  * y los minutos con botones grandes (táctiles, sin el reloj del navegador, que cambia en cada equipo).
  *
  * El valor es texto como un datetime-local ("2026-12-09T14:00"); con el día elegido y sin hora todavía
- * queda "2026-12-09T". Las horas que ya pasaron (o anteriores a `minimo`) no se muestran: ofrecerlas
- * apagadas solo agrega ruido. Los minutos van en una pastilla al lado de la hora (identidad.css).
+ * queda "2026-12-09T". Lo que ya pasó (o lo anterior a `minimo`) no se puede tocar.
  */
 import { CalendarDays } from 'lucide-react'
 import { useState } from 'react'
@@ -16,7 +15,7 @@ import { Calendario } from './calendario'
 const MINUTOS = ['00', '15', '30', '45']
 const dos = (n: number) => String(n).padStart(2, '0')
 
-const Rotulo = ({ children }: { children: string }) => <span className="rotulo">{children}</span>
+const Rotulo = ({ children }: { children: string }) => <span className="font-mono text-[12px] font-medium tracking-[0.1em] text-ink3 uppercase">{children}</span>
 
 const CHIP = 'chip min-h-11 rounded-[12px] px-3 text-[15px] font-semibold tabular-nums disabled:pointer-events-none disabled:opacity-35'
 
@@ -34,11 +33,9 @@ type Props = {
   minimo?: number
   /** Para los lectores de pantalla: "Lista para", "Fecha límite". */
   etiqueta: string
-  /** Una línea debajo de las horas: por qué empiezan donde empiezan ("Le llega 11:00"). */
-  aviso?: string
 }
 
-export function ElegirMomento({ valor, onChange, feriados = [], primeraHora = 8, finDeJornada = '18:00', dias, minimo = 0, etiqueta, aviso }: Props) {
+export function ElegirMomento({ valor, onChange, feriados = [], primeraHora = 8, finDeJornada = '18:00', dias, minimo = 0, etiqueta }: Props) {
   const [hoy] = useState(() => isoLocal(new Date()))
   // "Mañana" solo si el próximo día hábil es el de mañana (un viernes, el lunes se nombra por su fecha).
   const [deManana] = useState(() => isoLocal(new Date(Date.now() + 86_400_000)))
@@ -58,9 +55,6 @@ export function ElegirMomento({ valor, onChange, feriados = [], primeraHora = 8,
   const ms = (d: string, h: string, m: string) => new Date(`${d}T${h}:${m}:00`).getTime()
   const pasado = (d: string, h: string, m: string) => ms(d, h, m) <= minimo
   const diaLleno = (d: string) => pasado(d, horas[horas.length - 1], '59')
-
-  // Solo las horas que todavía se pueden elegir ese día (más la ya elegida, para no perderla).
-  const horasDelDia = horas.filter((h) => h === hh || !pasado(dia || hoy, h, '59'))
 
   const elegirDia = (d: string) => onChange(hh && !pasado(d, hh, mm || '00') ? `${d}T${hh}:${mm || '00'}` : `${d}T`)
   const elegirHora = (h: string) => {
@@ -109,41 +103,42 @@ export function ElegirMomento({ valor, onChange, feriados = [], primeraHora = 8,
         )}
       </div>
 
-      <div className="grid gap-2">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <Rotulo>Hora</Rotulo>
+      <div className="grid gap-1.5">
+        <Rotulo>Hora</Rotulo>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(3.6rem,1fr))] gap-1.5">
+          {horas.map((h) => (
+            <button
+              key={h}
+              type="button"
+              aria-pressed={hh === h}
+              aria-label={`${h} horas`}
+              disabled={pasado(dia || hoy, h, '59')}
+              onClick={() => elegirHora(h)}
+              className={cn(CHIP, 'px-1')}
+            >
+              {h}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-          <div className="flex flex-wrap gap-1.5">
-            {horasDelDia.length === 0 ? (
-              <span className="text-[14px] text-ink2">Ese día ya no quedan horas: elegí otro.</span>
-            ) : (
-              horasDelDia.map((h) => (
-                <button key={h} type="button" aria-pressed={hh === h} aria-label={`${h} horas`} onClick={() => elegirHora(h)} className={cn(CHIP, 'min-w-14 px-1')}>
-                  {h}
-                </button>
-              ))
-            )}
-          </div>
-          {horasDelDia.length > 0 && (
-            <div className="segmentos" role="group" aria-label="Minutos">
-              {minutos.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={!!hh && mm === m}
-                  aria-label={`y ${m} minutos`}
-                  disabled={!hh || pasado(dia || hoy, hh, m)}
-                  onClick={() => onChange(`${dia || hoy}T${hh}:${m}`)}
-                  className="tabular-nums"
-                >
-                  :{m}
-                </button>
-              ))}
-            </div>
-          )}
+      </div>
+
+      <div className="grid gap-1.5">
+        <Rotulo>Minutos</Rotulo>
+        <div className="flex flex-wrap gap-1.5">
+          {minutos.map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={!!hh && mm === m}
+              aria-label={`y ${m} minutos`}
+              disabled={!hh || pasado(dia || hoy, hh, m)}
+              onClick={() => onChange(`${dia || hoy}T${hh}:${m}`)}
+              className={cn(CHIP, 'min-w-16')}
+            >
+              :{m}
+            </button>
+          ))}
         </div>
-        {aviso && <p className="m-0 text-[13px] text-ink2">{aviso}</p>}
       </div>
     </div>
   )

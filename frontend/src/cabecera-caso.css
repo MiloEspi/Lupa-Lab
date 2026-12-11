@@ -88,12 +88,7 @@
   50% { box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 -1px 0 rgb(0 0 0 / .16) inset, 0 12px 24px -10px var(--t), 0 0 0 6px color-mix(in srgb, var(--t) 14%, transparent); }
 }
 
-/* Vistazo del caso: entra con un leve desplazamiento y escala, sin rebote. */
-.vistazo-entra { animation: vistazo-entra .18s cubic-bezier(.2, .7, .2, 1) both; transform-origin: left top; }
-@keyframes vistazo-entra { from { opacity: 0; transform: translateY(4px) scale(.98); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .vistazo-entra { animation: none; }
   .fondo-caso i, .cod-holo, .etapa-actual { animation: none !important; }
   .pc-etapa { transition: none; }
   .pc-barra-viva::after { animation: none; }

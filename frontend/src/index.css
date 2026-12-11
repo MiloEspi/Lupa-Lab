@@ -494,24 +494,3 @@ body {
   .campo-luz, .campo-luz .cl-chispa, .codigo-vivo::before, .codigo-vivo__num, .codigo-vivo__carril, .buscador-vivo, .seg { animation: none !important; }
   * { transition: none !important; }
 }
-
-/* Buscador (Ctrl+K): el campo ocupa todo el encabezado, así que el foco no es un recuadro (se
-   cortaba contra el borde del diálogo) sino una línea del color del acento debajo. */
-.buscador-entrada:focus, .buscador-entrada:focus-visible { outline: none; }
-.buscador-cabeza { transition: box-shadow .15s; }
-.buscador-cabeza:focus-within { box-shadow: inset 0 -2px 0 var(--ac); }
-.buscador-dialogo[open] { animation: buscador-entra .16s ease-out; }
-@keyframes buscador-entra { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
-@media (prefers-reduced-motion: reduce) { .buscador-dialogo[open] { animation: none; } }
-/* Filas de casos del buscador: relieve al elegir (no bordes de costado) y resorte corto. */
-.fila-buscador { border: 1px solid transparent; transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background-color .15s, box-shadow .2s; }
-.fila-buscador:hover { background: color-mix(in srgb, var(--bg2) 70%, transparent); }
-.fila-buscador.activa {
-  border-color: color-mix(in srgb, var(--ac) 22%, var(--ln));
-  background: linear-gradient(120deg, color-mix(in srgb, var(--acS) 92%, white), color-mix(in srgb, var(--acS) 40%, var(--sf)) 75%);
-  box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 12px 24px -18px color-mix(in srgb, var(--ac) 70%, transparent);
-  transform: translateY(-1px);
-}
-.dato-despacho { border-color: var(--tB); background: linear-gradient(120deg, color-mix(in srgb, var(--tS) 92%, white), color-mix(in srgb, var(--tS) 45%, var(--sf))); }
-.dato-despacho[data-vacia="true"] { border-style: dashed; background: transparent; }
-@media (prefers-reduced-motion: reduce) { .fila-buscador { transition: none; } .fila-buscador.activa { transform: none; } }

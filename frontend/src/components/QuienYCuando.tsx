@@ -7,14 +7,13 @@
  *    entre varios, los colaboradores. Suma colaboradores el responsable o Supervisión.
  *  - Lista para: la hora que promete el responsable. La cambia él o Supervisión.
  *  - Fecha límite: sale hacia atrás desde el despacho. La mueve solo Supervisión.
- * Cada dato es una ficha (identidad.css). Si quien mira lo puede cambiar, la ficha es el botón: se
- * toca y se abre su editor debajo. Así no hay una fila de botones que repite lo mismo que las fichas.
+ * Los botones aparecen solo si quien mira puede usarlos; abajo se dice en una línea quién decide qué.
  */
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { CalendarClock, Clock3, Flag, Hand, Pencil, Plus, UserPlus, UserRound, Undo2, X } from 'lucide-react'
+import { CalendarClock, Hand, Plus, Undo2, UserCog, UserPlus, UserRoundCheck, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { api, pedir, type Esquemas } from '../api/cliente'
-import { diasDesde, diaTexto, fechaCorta, horaDe, isoLocal, momento, NOMBRE_ROL, type Caso } from '../lib/casos'
+import { diasDesde, diaTexto, horaDe, momento, NOMBRE_ROL, type Caso } from '../lib/casos'
 import { completo, cuandoLlega, paraElegir, usePlanes, useRefrescar } from '../lib/planes'
 import { puede, useYo } from '../lib/sesion'
 import { cn } from '../lib/utils'
@@ -23,87 +22,66 @@ import { Avatar } from './Avatar'
 import { TomarEtapa } from './PlanEtapas'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
-import { Herramienta } from './ui/herramienta'
 import { ElegirMomento } from './ui/momento'
+import { Segmented } from './ui/segmented'
 
 type Etapa = Esquemas['Etapa']
 type Trabajo = Caso['trabajos'][number]
-type Editor = 'tomar' | 'responsable' | 'sumar' | 'lista' | 'limite' | null
-type Tono = 'azul' | 'violeta' | 'ambar' | 'rojo' | 'verde' | 'tinta'
+type Editor = 'tomar' | 'responsable' | 'sumar' | 'fechas' | null
+type Tono = 'normal' | 'atencion' | 'problema' | 'apagado'
 
+const Rotulo = ({ children }: { children: ReactNode }) => <span className="font-mono text-[11.5px] font-medium tracking-[0.1em] text-ink3 uppercase">{children}</span>
 const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/**
- * "Hoy 14:00" / "Mañana 09:30" / "Jueves 17 14:00": es lo que se busca con la vista. A más de una
- * semana, corto ("Mié 25/11 09:00"), para que entre en la ficha.
- */
-function diaYHora(iso: string) {
+/** "Hoy" / "Mañana" / "Jueves 17" en grande, y debajo la hora: es lo que se busca con la vista. */
+function Fecha({ iso, tono = 'normal', pie }: { iso: string; tono?: Tono; pie?: ReactNode }) {
   const f = new Date(iso)
   const n = diasDesde(f)
-  const dia = n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : n === -1 ? 'Ayer' : Math.abs(n) <= 6 ? mayuscula(diaTexto(f)) : mayuscula(fechaCorta(isoLocal(f)))
-  return `${dia} ${horaDe(f)}`
+  const dia = n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : n === -1 ? 'Ayer' : mayuscula(diaTexto(f))
+  return (
+    <span className="grid gap-0.5 leading-tight">
+      <strong className={cn('display text-[21px] font-bold', tono === 'atencion' && 'text-wa', tono === 'problema' && 'text-ba', tono === 'apagado' && 'text-ink2')}>
+        {dia} <span className="font-semibold tabular-nums">{horaDe(f)}</span>
+      </strong>
+      {pie && <span className="text-[13.5px] text-ink2">{pie}</span>}
+    </span>
+  )
 }
 
-/**
- * Un dato de la etapa como ficha: disco, rótulo, valor y pie. Con `onClick` es un botón que abre su
- * editor y muestra qué hace ("Cambiar", "Asignar") para que se entienda también en pantallas táctiles.
- */
-export function Ficha({
-  tono,
-  vacia,
-  disco,
-  rotulo,
-  valor,
-  pie,
-  accion,
-  abierta,
-  onClick,
-}: {
-  tono: Tono
-  vacia?: boolean
-  disco: ReactNode
-  rotulo: ReactNode
-  valor: ReactNode
-  pie?: ReactNode
-  accion?: string
-  abierta?: boolean
-  onClick?: () => void
-}) {
-  const cuerpo = (
-    <>
-      {disco}
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className="rotulo inline-flex flex-wrap items-center gap-1.5">{rotulo}</span>
-        <span className="ficha-valor line-clamp-2">{valor}</span>
-        {pie && <span className="ficha-pie">{pie}</span>}
-      </span>
-      {onClick && accion && (
-        <span className="ficha-lapiz inline-flex items-center gap-1 text-[12.5px] font-semibold">
-          <Pencil aria-hidden className="size-3.5" /> {accion}
-        </span>
+function Bloque({ rotulo, tono = 'normal', children }: { rotulo: ReactNode; tono?: Tono; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'grid content-start gap-1.5 rounded-[14px] border-l-4 bg-sf2/70 py-2.5 pr-3 pl-3',
+        tono === 'normal' && 'border-ac',
+        tono === 'atencion' && 'border-wa',
+        tono === 'problema' && 'border-ba',
+        tono === 'apagado' && 'border-ctl',
       )}
-    </>
-  )
-  const clase = cn('ficha', `tono-${tono}`)
-  return onClick ? (
-    <button type="button" className={clase} data-vacia={vacia || undefined} aria-expanded={abierta} onClick={onClick}>
-      {cuerpo}
-    </button>
-  ) : (
-    <div className={clase} data-vacia={vacia || undefined}>
-      {cuerpo}
+    >
+      <Rotulo>{rotulo}</Rotulo>
+      {children}
     </div>
   )
 }
 
-type PropsQyC = { caso: Caso; t: Trabajo; e: Etapa }
-
-/** Una instancia por etapa: al tocar otra etapa de la franja, el editor que estaba abierto se cierra. */
-export function QuienYCuando(p: PropsQyC) {
-  return <QuienYCuandoDeEtapa key={`${p.t.id}-${p.e.orden}`} {...p} />
+function Persona({ nombre, detalle, vos, accion }: { nombre: string; detalle: string; vos?: boolean; accion?: ReactNode }) {
+  return (
+    <li className="flex min-h-11 items-center gap-2.5">
+      <Avatar nombre={nombre} className="size-9 text-[12px]" />
+      <span className="grid min-w-0 flex-1 leading-tight">
+        <strong className="truncate text-[15.5px] font-semibold">
+          {nombre}
+          {vos && <span className="font-normal text-ink2"> (vos)</span>}
+        </strong>
+        <span className="text-[13px] text-ink2">{detalle}</span>
+      </span>
+      {accion}
+    </li>
+  )
 }
 
-function QuienYCuandoDeEtapa({ caso, t, e }: PropsQyC) {
+export function QuienYCuando({ caso, t, e }: { caso: Caso; t: Trabajo; e: Etapa }) {
   const { data: yo } = useYo()
   const mia = yo?.membresia_activa?.id
   const roles = yo?.membresia_activa?.roles ?? []
@@ -141,100 +119,90 @@ function QuienYCuandoDeEtapa({ caso, t, e }: PropsQyC) {
 
   const vence = e.vence ? new Date(e.vence) : null
   const vencida = !hecha && !!vence && vence < ahora
-  const abrir = (x: Exclude<Editor, null>) => () => setEditor(editor === x ? null : x)
+  const tonoLimite: Tono = hecha ? 'apagado' : vencida ? 'problema' : e.no_llega ? 'atencion' : 'normal'
+  const botonFechas = puedeHora && puedeLimite ? 'Cambiar fechas' : puedeHora ? 'Cambiar la hora' : 'Cambiar la fecha límite'
 
-  // Qué abre cada ficha. Sin responsable, "Lista para" abre lo mismo que "Quién": la hora la dice quien la toma.
-  const abreQuien: Editor = puedeAsignar ? 'responsable' : puedeTomar ? 'tomar' : null
-  const abreLista: Editor = puedeHora ? 'lista' : abreQuien
-
-  const quien = hecha ? (
-    <Ficha
-      tono="verde"
-      disco={<Avatar nombre={e.hecha_por ?? '?'} className="size-9 text-[12px]" />}
-      rotulo="La hizo"
-      valor={e.hecha_por ?? 'Sin dato'}
-      pie={e.fin ? `Terminó ${momento(e.fin, ahora)}` : 'Hecha'}
-    />
-  ) : resp ? (
-    <Ficha
-      tono="violeta"
-      disco={<Avatar nombre={resp.nombre} className="size-9 text-[12px]" />}
-      rotulo="Quién la hace"
-      valor={
-        <>
-          {resp.nombre}
-          {esResp && <span className="font-sans text-[14px] font-normal text-ink2"> (vos)</span>}
-        </>
-      }
-      pie="Responsable · promete la hora"
-      accion="Cambiar"
-      abierta={editor === abreQuien && !!abreQuien}
-      onClick={abreQuien ? abrir(abreQuien) : undefined}
-    />
-  ) : e.en_consultorio ? (
-    <Ficha tono="tinta" vacia disco={<span className="disco-vacio"><UserRound aria-hidden className="size-4" /></span>} rotulo="Quién la hace" valor="En el consultorio" pie="La cierra Recepción cuando vuelve" />
-  ) : (
-    <Ficha
-      tono={tomable ? 'ambar' : 'tinta'}
-      vacia
-      disco={<span className="disco-vacio"><UserRound aria-hidden className="size-4" /></span>}
-      rotulo="Quién la hace"
-      valor="Nadie la tomó"
-      pie={`La hace ${NOMBRE_ROL[e.rol] ?? e.rol}${desde ? ` · le llega ${momento(desde, ahora)}` : !tomable ? ' · se toma cuando le llegue' : ''}`}
-      accion={abreQuien === 'tomar' ? 'Tomarla' : 'Asignar'}
-      abierta={editor === abreQuien && !!abreQuien}
-      onClick={abreQuien ? abrir(abreQuien) : undefined}
-    />
+  const quien = (
+    <Bloque rotulo={hecha ? 'La hizo' : 'Quién la hace'} tono={hecha ? 'apagado' : resp ? 'normal' : 'atencion'}>
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {hecha ? (
+          <Persona nombre={e.hecha_por ?? 'Sin dato'} detalle={e.fin ? `Terminó ${momento(e.fin, ahora)}` : 'Hecha'} vos={false} />
+        ) : resp ? (
+          <Persona nombre={resp.nombre} vos={esResp} detalle="Responsable · promete la hora" />
+        ) : e.en_consultorio ? (
+          <li className="text-[15px]">En el consultorio: la cierra Recepción cuando vuelve.</li>
+        ) : (
+          <li className="flex min-h-11 items-center gap-2.5">
+            <span aria-hidden className="size-9 shrink-0 rounded-full border-2 border-dashed border-ctl" />
+            <span className="grid leading-tight">
+              <strong className="text-[15.5px] font-semibold">Nadie la tomó</strong>
+              <span className="text-[13px] text-ink2">
+                La hace {NOMBRE_ROL[e.rol] ?? e.rol}
+                {desde ? ` · le llega ${momento(desde, ahora)}` : !tomable && !hecha ? ' · se toma cuando le llegue' : ''}
+              </span>
+            </span>
+          </li>
+        )}
+        {e.colaboradores.map((c) => (
+          <Persona
+            key={c.id}
+            nombre={c.nombre}
+            vos={c.id === mia}
+            detalle={hecha ? 'Colaboró' : 'Colabora'}
+            accion={
+              puedeSacar(c.id) && (
+                <button
+                  type="button"
+                  aria-label={c.id === mia ? `Salirme de ${e.nombre}` : `Sacar a ${c.nombre} de ${e.nombre}`}
+                  title={c.id === mia ? 'Salirme' : `Sacar a ${c.nombre}`}
+                  disabled={sacar.isPending}
+                  onClick={() => sacar.mutate(c.id)}
+                  className="grid size-11 shrink-0 place-items-center rounded-[12px] text-ink2 transition hover:bg-baS hover:text-ba"
+                >
+                  <X aria-hidden className="size-5" />
+                </button>
+              )
+            }
+          />
+        ))}
+      </ul>
+    </Bloque>
   )
 
-  const lista =
-    !hecha &&
-    (e.compromiso ? (
-      <Ficha
-        tono={e.no_llega ? 'ambar' : 'azul'}
-        disco={<span className="disco"><Clock3 aria-hidden className="size-4.5" /></span>}
-        rotulo="Lista para"
-        valor={diaYHora(e.compromiso)}
-        pie={e.no_llega ? 'No llega a la fecha límite' : `Lo prometió ${esResp ? 'vos' : (e.compromiso_por ?? resp?.nombre ?? 'quien la tiene')}`}
-        accion="Cambiar"
-        abierta={editor === abreLista && !!abreLista}
-        onClick={abreLista ? abrir(abreLista) : undefined}
-      />
-    ) : (
-      <Ficha
-        tono="tinta"
-        vacia
-        disco={<span className="disco-vacio"><Clock3 aria-hidden className="size-4" /></span>}
-        rotulo="Lista para"
-        valor={resp ? 'Sin hora todavía' : 'La dice quien la tome'}
-        accion="Poner hora"
-        abierta={editor === abreLista && !!abreLista}
-        onClick={abreLista ? abrir(abreLista) : undefined}
-      />
-    ))
+  const lista = !hecha && (
+    <Bloque rotulo="Lista para" tono={!e.compromiso ? 'apagado' : e.no_llega ? 'atencion' : 'normal'}>
+      {e.compromiso ? (
+        <Fecha
+          iso={e.compromiso}
+          tono={e.no_llega ? 'atencion' : 'normal'}
+          pie={e.no_llega ? 'No llega a la fecha límite' : `Lo prometió ${esResp ? 'vos' : (e.compromiso_por ?? resp?.nombre ?? 'quien la tiene')}`}
+        />
+      ) : (
+        <span className="text-[15px] text-ink2">{resp ? 'Sin hora todavía' : 'La dice quien la tome'}</span>
+      )}
+    </Bloque>
+  )
 
-  const tonoLimite: Tono = vencida ? 'rojo' : e.no_llega ? 'ambar' : 'azul'
-  const limite =
-    !hecha && (
-      <Ficha
-        tono={vence ? tonoLimite : 'tinta'}
-        vacia={!vence}
-        disco={vence ? <span className="disco"><Flag aria-hidden className="size-4.5" /></span> : <span className="disco-vacio"><Flag aria-hidden className="size-4" /></span>}
-        rotulo={
-          <>
-            {vencida ? 'Venció' : 'Fecha límite'}
-            {e.vence_a_mano && <Badge tone="info">a mano</Badge>}
-          </>
-        }
-        valor={vence ? diaYHora(e.vence!) : 'Sin fecha límite'}
-        pie={vence ? (vencida ? 'Está demorada' : e.dias ? `Lleva ${e.dias} ${e.dias === 1 ? 'día' : 'días'} de trabajo` : undefined) : undefined}
-        accion={vence ? 'Cambiar' : 'Poner fecha'}
-        abierta={editor === 'limite'}
-        onClick={puedeLimite ? abrir('limite') : undefined}
-      />
-    )
+  const limite = !hecha && (
+    <Bloque
+      rotulo={
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          {vencida ? 'Venció' : 'Fecha límite'}
+          {e.vence_a_mano && <Badge tone="info">a mano</Badge>}
+        </span>
+      }
+      tono={tonoLimite}
+    >
+      {vence ? (
+        <Fecha iso={e.vence!} tono={tonoLimite} pie={vencida ? 'Está demorada' : e.dias ? `Lleva ${e.dias} ${e.dias === 1 ? 'día' : 'días'} de trabajo` : undefined} />
+      ) : (
+        <span className="text-[15px] text-ink2">Sin fecha límite</span>
+      )}
+    </Bloque>
+  )
 
-  const hayAcciones = puedeTomar || puedeSumar || puedeSoltar
+  const hayAcciones = puedeTomar || puedeAsignar || puedeSumar || puedeHora || puedeLimite || puedeSoltar
+  const abrir = (x: Editor) => setEditor(editor === x ? null : x)
 
   return (
     <section aria-label={`Quién y cuándo: ${e.nombre}`} className="grid gap-3">
@@ -244,44 +212,28 @@ function QuienYCuandoDeEtapa({ caso, t, e }: PropsQyC) {
         {limite}
       </div>
 
-      {e.colaboradores.length > 0 && (
-        <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0" aria-label="La hacen también">
-          <li className="rotulo mr-1">{hecha ? 'Colaboraron' : 'Colaboran'}</li>
-          {e.colaboradores.map((c) => (
-            <li key={c.id} className="tono-violeta inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--tB)] bg-[var(--tS)] py-1 pr-1 pl-1.5 text-[14px] font-semibold text-[var(--tT)]">
-              <Avatar nombre={c.nombre} className="size-8 text-[11px]" />
-              {c.nombre}
-              {c.id === mia && <span className="font-normal opacity-80">(vos)</span>}
-              {puedeSacar(c.id) ? (
-                <button
-                  type="button"
-                  aria-label={c.id === mia ? `Salirme de ${e.nombre}` : `Sacar a ${c.nombre} de ${e.nombre}`}
-                  title={c.id === mia ? 'Salirme' : `Sacar a ${c.nombre}`}
-                  disabled={sacar.isPending}
-                  onClick={() => sacar.mutate(c.id)}
-                  className="grid size-9 place-items-center rounded-full transition hover:bg-baS hover:text-ba"
-                >
-                  <X aria-hidden className="size-4" />
-                </button>
-              ) : (
-                <span className="w-2" />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
       {hayAcciones && editor === null && (
         <div className="flex flex-wrap items-center gap-2">
           {puedeTomar && (
-            <Button onClick={abrir('tomar')}>
+            <Button onClick={() => abrir('tomar')}>
               <Hand aria-hidden className="size-4" /> Tomarla
             </Button>
           )}
+          {puedeAsignar && (
+            <Button variant="secondary" onClick={() => abrir('responsable')}>
+              {resp ? <UserCog aria-hidden className="size-4" /> : <UserRoundCheck aria-hidden className="size-4" />}
+              {resp ? 'Cambiar responsable' : 'Asignar'}
+            </Button>
+          )}
           {puedeSumar && (
-            <Herramienta tono="violeta" onClick={abrir('sumar')}>
+            <Button variant="secondary" onClick={() => abrir('sumar')}>
               <UserPlus aria-hidden className="size-4" /> Sumar a alguien
-            </Herramienta>
+            </Button>
+          )}
+          {(puedeHora || puedeLimite) && (
+            <Button variant="secondary" onClick={() => abrir('fechas')}>
+              <CalendarClock aria-hidden className="size-4" /> {botonFechas}
+            </Button>
           )}
           {puedeSoltar && (
             <Button variant="ghost" disabled={soltar.isPending} onClick={() => soltar.mutate()}>
@@ -293,9 +245,8 @@ function QuienYCuandoDeEtapa({ caso, t, e }: PropsQyC) {
 
       {editor === 'tomar' && <TomarEtapa caso={caso.id} trabajo={t.id} etapa={e} desde={desde} onCerrar={() => setEditor(null)} />}
       {editor === 'responsable' && <TomarEtapa caso={caso.id} trabajo={t.id} etapa={e} desde={desde} modo="responsable" onCerrar={() => setEditor(null)} />}
-      {editor === 'lista' && <TomarEtapa caso={caso.id} trabajo={t.id} etapa={e} desde={desde} modo="hora" onCerrar={() => setEditor(null)} />}
-      {editor === 'limite' && <CambiarLimite caso={caso} t={t} e={e} onCerrar={() => setEditor(null)} />}
       {editor === 'sumar' && resp && <SumarColaborador caso={caso} t={t} e={e} onCerrar={() => setEditor(null)} />}
+      {editor === 'fechas' && <CambiarFechas caso={caso} t={t} e={e} puedeHora={puedeHora} puedeLimite={puedeLimite} desde={desde} onCerrar={() => setEditor(null)} />}
 
       {activa && !supervisa && <p className="m-0 text-[13px] text-ink3">La hora la promete quien la tiene. El responsable y la fecha límite los cambia Supervisión.</p>}
       {soltar.error && <Aviso>{soltar.error.message}</Aviso>}
@@ -316,8 +267,8 @@ function SumarColaborador({ caso, t, e, onCerrar }: { caso: Caso; t: Trabajo; e:
   const ya = new Set([e.asignada_a?.id, ...e.colaboradores.map((c) => c.id)])
   const candidatos = (planes.data?.personas ?? []).filter((p) => (p.roles.includes(e.rol) || p.roles.includes('supervision')) && !ya.has(p.membresia))
   return (
-    <div className="lamina-edicion tono-violeta grid gap-3 p-3.5 sm:p-4" role="group" aria-label={`Sumar a alguien a ${e.nombre}`}>
-      <strong className="lamina-titulo flex items-center gap-2">
+    <div className="grid gap-3 rounded-[16px] border border-ln bg-sf2 p-3.5 sm:p-4" role="group" aria-label={`Sumar a alguien a ${e.nombre}`}>
+      <strong className="flex items-center gap-2 text-[16px]">
         <UserPlus aria-hidden className="size-4.5" /> ¿Quién hace {e.nombre} con {e.asignada_a?.nombre}?
       </strong>
       <p className="m-0 -mt-1.5 text-[14px] text-ink2">
@@ -356,6 +307,51 @@ function SumarColaborador({ caso, t, e, onCerrar }: { caso: Caso; t: Trabajo; e:
   )
 }
 
+/**
+ * Un solo botón para las dos fechas de la etapa. Si quien mira puede cambiar las dos (Supervisión),
+ * elige arriba cuál; las dos usan el mismo selector de día y hora.
+ */
+function CambiarFechas({
+  caso,
+  t,
+  e,
+  puedeHora,
+  puedeLimite,
+  desde,
+  onCerrar,
+}: {
+  caso: Caso
+  t: Trabajo
+  e: Etapa
+  puedeHora: boolean
+  puedeLimite: boolean
+  desde: string | null
+  onCerrar: () => void
+}) {
+  const [cual, setCual] = useState<'lista' | 'limite'>(puedeHora ? 'lista' : 'limite')
+  return (
+    <div className="grid gap-3">
+      {puedeHora && puedeLimite && (
+        <Segmented<'lista' | 'limite'>
+          label="Qué fecha cambiar"
+          value={cual}
+          onChange={setCual}
+          className="max-w-md"
+          options={[
+            { id: 'lista', label: 'Lista para' },
+            { id: 'limite', label: 'Fecha límite' },
+          ]}
+        />
+      )}
+      {cual === 'lista' ? (
+        <TomarEtapa key="lista" caso={caso.id} trabajo={t.id} etapa={e} desde={desde} modo="hora" onCerrar={onCerrar} />
+      ) : (
+        <CambiarLimite key="limite" caso={caso} t={t} e={e} onCerrar={onCerrar} />
+      )}
+    </div>
+  )
+}
+
 function CambiarLimite({ caso, t, e, onCerrar }: { caso: Caso; t: Trabajo; e: Etapa; onCerrar: () => void }) {
   const refrescar = useRefrescar(caso.id)
   const lab = useQuery({ queryKey: ['horarios-despacho'], queryFn: () => pedir(api.GET('/api/laboratorio/despacho')) })
@@ -376,8 +372,8 @@ function CambiarLimite({ caso, t, e, onCerrar }: { caso: Caso; t: Trabajo; e: Et
   })
   const elegido = completo(valor) ? new Date(valor) : null
   return (
-    <div className="lamina-edicion tono-azul grid gap-4 p-3.5 sm:p-4" role="group" aria-label={`Fecha límite de ${e.nombre}`}>
-      <strong className="lamina-titulo flex items-center gap-2">
+    <div className="grid gap-4 rounded-[16px] border border-ln bg-sf2 p-3.5 sm:p-4" role="group" aria-label={`Fecha límite de ${e.nombre}`}>
+      <strong className="flex items-center gap-2 text-[16px]">
         <CalendarClock aria-hidden className="size-4.5" /> ¿Para cuándo tiene que estar {e.nombre}?
       </strong>
       <ElegirMomento etiqueta="Fecha límite" valor={valor} onChange={setValor} feriados={lab.data?.feriados} finDeJornada={lab.data?.fin_de_jornada?.slice(0, 5)} minimo={ahora} />

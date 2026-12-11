@@ -364,8 +364,6 @@ class FilaDePrioridadSerializer(CompromisoMixin):
     caso = serializers.UUIDField()
     codigo = serializers.CharField()
     item = serializers.CharField(allow_blank=True)
-    familia = serializers.CharField(allow_blank=True)
-    color_familia = serializers.CharField(allow_blank=True)
     pieza = serializers.CharField(allow_blank=True)
     profesional = serializers.CharField()
     #: Dónde está (la etapa que explica el motivo), de qué rol y quién la tomó.

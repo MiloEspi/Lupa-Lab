@@ -5052,10 +5052,6 @@ components:
           type: string
         item:
           type: string
-        familia:
-          type: string
-        color_familia:
-          type: string
         pieza:
           type: string
         profesional:
@@ -5105,11 +5101,9 @@ components:
       - bloqueo
       - caso
       - codigo
-      - color_familia
       - compromiso
       - compromiso_por
       - etapa
-      - familia
       - fecha_prometida
       - grupo
       - hora_despacho
@@ -7255,41 +7249,14 @@ components:
           type: string
         urgente:
           type: boolean
-        donde:
-          type: string
-        quien:
-          type: string
-          nullable: true
-        termina:
-          type: string
-          nullable: true
-        despacho:
-          type: string
-          nullable: true
-        despacho_vencido:
-          type: boolean
-        trabajo:
-          type: string
-        mas_trabajos:
-          type: integer
-        color_familia:
-          type: string
       required:
       - caso
       - codigo
-      - color_familia
-      - despacho
-      - despacho_vencido
-      - donde
       - estado
       - linea
-      - mas_trabajos
       - paciente
       - profesional
-      - quien
       - semaforo
-      - termina
-      - trabajo
       - urgente
     RevisarRequest:
       type: object

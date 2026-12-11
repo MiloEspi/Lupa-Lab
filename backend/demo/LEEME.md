@@ -20,14 +20,6 @@ cd backend
 Entrás con `admin@demo.lupalab.local` (o `recepcion@`, `revision@`, `cad@`,
 `produccion@`, `control@`) y la `SEMILLA_PASSWORD` de tu `.env`.
 
-Si una base de desarrollo quedó con otras contraseñas (cada sesión usa la suya: `lupalab_s14e`,
-`lupalab_chatdev`…), esto se las vuelve a poner sin borrar nada (solo con `DEBUG`):
-
-```bash
-DATABASE_URL=postgres://lupalab:lupalab@localhost:5433/lupalab_s14e .venv/Scripts/python manage.py migrate
-DATABASE_URL=postgres://lupalab:lupalab@localhost:5433/lupalab_s14e .venv/Scripts/python manage.py claves_demo
-```
-
 ## Qué escaneo tiene cada caso
 
 Son todos coronas de zirconio. Hay tres modelos 3D reales, que se repiten entre casos:

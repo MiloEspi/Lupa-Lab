@@ -2614,8 +2614,6 @@ export interface components {
             caso: string;
             codigo: string;
             item: string;
-            familia: string;
-            color_familia: string;
             pieza: string;
             profesional: string;
             etapa: string | null;
@@ -3419,14 +3417,6 @@ export interface components {
             paciente: string;
             profesional: string;
             urgente: boolean;
-            donde: string;
-            quien: string | null;
-            termina: string | null;
-            despacho: string | null;
-            despacho_vencido: boolean;
-            trabajo: string;
-            mas_trabajos: number;
-            color_familia: string;
         };
         RevisarRequest: {
             marcas: string[];
