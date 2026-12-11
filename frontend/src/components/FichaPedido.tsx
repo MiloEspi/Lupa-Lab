@@ -6,6 +6,7 @@ import { cuando, urlContenido } from '../lib/escaneo'
 import { cn } from '../lib/utils'
 import { Foto, type FotoData } from './ui/avatar-foto'
 import { Card } from './ui/card'
+import { ArchivoConVista } from './VisorArchivo'
 
 type Archivo = Esquemas['Archivo']
 
@@ -179,17 +180,16 @@ export function FichaPedido({ caso, archivos, original, onAbrirFoto, onCerrar }:
                   esImagen(a) ? (
                     <Foto key={a.id} {...fotoDe(a)} onAbrir={() => onAbrirFoto(fotoDe(a))} className="h-[60px] w-[84px]" />
                   ) : (
-                    <a
+                    <ArchivoConVista
                       key={a.id}
-                      href={urlContenido(caso.id, a.id)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      nombre={a.nombre}
+                      url={urlContenido(caso.id, a.id)}
                       className="inline-flex min-h-11 max-w-[220px] items-center gap-2 rounded-[14px] border border-ln bg-sf px-3 text-[14px] font-medium transition hover:-translate-y-0.5 hover:bg-acS"
                     >
                       <FileText aria-hidden className="size-4 shrink-0 text-acT" />
                       <span className="truncate">{a.categoria || a.nombre}</span>
                       <span className="font-mono text-[11px] text-ink2 uppercase">{a.formato}</span>
-                    </a>
+                    </ArchivoConVista>
                   ),
                 )}
               </div>

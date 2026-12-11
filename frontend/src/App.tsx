@@ -8,8 +8,10 @@ import { Directorio } from './pantallas/directorio'
 import { Equipo } from './pantallas/equipo'
 import { Actividad, Perfil } from './pantallas/inicio'
 import { HoyPantalla } from './pantallas/hoy'
+import { Prioridades } from './pantallas/prioridades'
 import { MisCajasPantalla } from './pantallas/mis-cajas'
 import { NuevoCaso } from './pantallas/nuevo-caso'
+import { AltaRapida } from './pantallas/alta-rapida'
 import { Cargando, ConSesion } from './ui/con-sesion'
 import { Marco } from './ui/marco'
 
@@ -23,6 +25,7 @@ const Revision = lazy(() => import('./pantallas/revision').then((m) => ({ defaul
 const Despacho = lazy(() => import('./pantallas/despacho').then((m) => ({ default: m.DespachoPantalla })))
 const PerfilProfesional = lazy(() => import('./pantallas/perfil-profesional').then((m) => ({ default: m.PerfilProfesional })))
 const HoyTele = lazy(() => import('./pantallas/hoy-tele').then((m) => ({ default: m.HoyTele })))
+const Planes = lazy(() => import('./pantallas/planes').then((m) => ({ default: m.Planes })))
 const ColaRevision = lazy(() => import('./pantallas/revision').then((m) => ({ default: m.ColaRevision })))
 
 /** Una ruta que pide un permiso: sin él, vuelve al inicio (el backend igual lo rechaza). */
@@ -75,6 +78,9 @@ export function App() {
         <Route element={<ConPermiso accion="ver_hoy" />}>
           <Route path="hoy" element={<HoyPantalla />} />
         </Route>
+        <Route element={<ConPermiso accion="ver_prioridades" />}>
+          <Route path="prioridades" element={<Prioridades />} />
+        </Route>
         <Route path="casos" element={<Casos />} />
         <Route path="casos/:id" element={<Suspense fallback={<Cargando />}><CasoDetalle /></Suspense>} />
         <Route path="casos/:id/etiqueta" element={<Suspense fallback={<Cargando />}><Etiqueta /></Suspense>} />
@@ -82,6 +88,9 @@ export function App() {
         <Route path="p" element={<Suspense fallback={<Cargando />}><Produccion /></Suspense>} />
         <Route path="p/:id" element={<Suspense fallback={<Cargando />}><CajaProduccion /></Suspense>} />
         <Route path="mis-cajas" element={<MisCajasPantalla />} />
+        <Route element={<ConPermiso accion="ver_planes" />}>
+          <Route path="planes" element={<Suspense fallback={<Cargando />}><Planes /></Suspense>} />
+        </Route>
         <Route element={<ConPermiso accion="ver_tablero" />}>
           <Route path="tablero" element={<Suspense fallback={<Cargando />}><Tablero /></Suspense>} />
         </Route>
@@ -93,6 +102,7 @@ export function App() {
         <Route path="revision/:id" element={<Suspense fallback={<Cargando />}><Revision /></Suspense>} />
         <Route element={<ConPermiso accion="crear_caso" />}>
           <Route path="nuevo" element={<NuevoCaso />} />
+          <Route path="nuevo/rapida" element={<AltaRapida />} />
         </Route>
         <Route path="perfil" element={<Perfil />} />
         <Route path="clientes" element={<Directorio />} />

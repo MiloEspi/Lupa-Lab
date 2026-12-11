@@ -22,6 +22,9 @@ ESPERADO = {
     Accion.ENTREGAR: {R.RECEPCION, R.SUPERVISION},
     Accion.CANCELAR_CASO: {R.RECEPCION, R.SUPERVISION},
     Accion.PAUSAR_CASO: {R.RECEPCION, R.SUPERVISION},
+    # Urgente (S14e): lo marca Recepción o Supervisión; solo Supervisión saca la marca.
+    Accion.MARCAR_URGENTE: {R.RECEPCION, R.SUPERVISION},
+    Accion.QUITAR_URGENTE: {R.SUPERVISION},
     Accion.COMENTAR: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
     Accion.GESTIONAR_EQUIPO: {R.ADMINISTRACION},
     Accion.GESTIONAR_CATALOGO: {R.ADMINISTRACION},
@@ -46,6 +49,20 @@ ESPERADO = {
     # El pizarrón lo carga todo el equipo; "Hoy" lo mira el equipo y la pantalla de la tele (S14d).
     Accion.USAR_PIZARRON: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
     Accion.VER_HOY: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION, R.PANTALLA},
+    # La cola de prioridades la mira todo el equipo (la tele usa "Hoy").
+    Accion.VER_PRIORIDADES: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
+    # Perfil del odontólogo (S14e): la prioridad la decide Supervisión; la nota interna, el equipo; el
+    # reclamo, quien habla con el odontólogo.
+    Accion.CAMBIAR_PRIORIDAD_ODONTOLOGO: {R.SUPERVISION},
+    Accion.EDITAR_NOTA_INTERNA: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
+    Accion.REGISTRAR_RECLAMO: {R.RECEPCION, R.SUPERVISION},
+    # Plan del día (S14f): todos planifican y ven los planes; el cumplimiento, solo Supervisión.
+    Accion.PLANIFICAR_DIA: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
+    Accion.VER_PLANES: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
+    Accion.VER_CUMPLIMIENTO: {R.SUPERVISION},
+    # Colaboradores de una etapa: el equipo; además tiene que ser el responsable de la etapa (o
+    # Supervisión) para sumar, o el colaborador mismo para salirse (casos/plan.py).
+    Accion.SUMAR_COLABORADOR: {R.RECEPCION, R.REVISION, R.CAD, R.PRODUCCION, R.CONTROL, R.SUPERVISION},
 }
 
 

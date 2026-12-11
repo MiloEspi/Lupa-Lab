@@ -5,6 +5,9 @@ from drf_spectacular.views import SpectacularAPIView
 from archivos import views as ar
 from auditoria.views import EventosView
 from casos import views as cs
+from casos import views_donde as dn
+from casos import views_plan as vp
+from casos import views_rapida as vr
 from casos import views_tablero as vt
 from catalogo import views as ct
 from cuentas import views as c
@@ -12,6 +15,7 @@ from cuentas import views_equipo as e
 from directorio import views as d
 from hilo.views import MencionablesView, MensajesView
 from pizarron import views as pz
+from reclamos import views as rc
 
 api = [
     path('salud', c.SaludView.as_view()),
@@ -36,6 +40,10 @@ api = [
     path('profesionales', d.ProfesionalesView.as_view()),
     path('profesionales/<uuid:pk>', d.ProfesionalView.as_view()),
     path('profesionales/<uuid:pk>/perfil', vt.PerfilView.as_view()),
+    path('profesionales/<uuid:pk>/interno', d.InternoView.as_view()),
+    path('profesionales/<uuid:pk>/prioridad', d.PrioridadView.as_view()),
+    path('profesionales/<uuid:pk>/nota-interna', d.NotaInternaView.as_view()),
+    path('laboratorio/reclamos', rc.MotivosView.as_view()),
     path('laboratorio/despacho', vt.HorariosView.as_view()),
     path('laboratorio/pizarron', pz.ConfigDelPizarronView.as_view()),
     path('pizarron/notas', pz.NotasView.as_view()),
@@ -51,11 +59,16 @@ api = [
     path('catalogo/checklists', ct.PlantillasChecklistView.as_view()),
     path('catalogo/checklists/<uuid:pk>', ct.PlantillaChecklistView.as_view()),
     path('vistas/mis-cajas', vt.MisCajasView.as_view()),
+    path('vistas/para-tomar', vp.ParaTomarView.as_view()),
     path('vistas/tablero', vt.TableroView.as_view()),
     path('vistas/despacho', vt.DespachoDelDiaView.as_view()),
     path('vistas/hoy', vt.HoyView.as_view()),
+    path('vistas/prioridades', vt.PrioridadesView.as_view()),
+    path('buscar', dn.BuscarView.as_view()),
     path('casos', cs.CasosView.as_view()),
     path('casos/carga', cs.CargaView.as_view()),
+    path('casos/rapida', vr.AltaRapidaView.as_view()),
+    path('planes', vp.PlanesView.as_view()),
     path('casos/<uuid:pk>', cs.CasoView.as_view()),
     path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/avanzar', cs.AvanzarView.as_view()),
     path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/iniciar', cs.IniciarView.as_view()),
@@ -65,9 +78,22 @@ api = [
     path('casos/<uuid:pk>/despachar', cs.DespacharView.as_view()),
     path('casos/<uuid:pk>/despacho', cs.DespachoView.as_view()),
     path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/etapas/<int:orden>/vence', cs.VenceView.as_view()),
+    path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/etapas/<int:orden>/tomar', vp.TomarView.as_view()),
+    path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/etapas/<int:orden>/soltar', vp.SoltarView.as_view()),
+    path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/etapas/<int:orden>/colaboradores', vp.ColaboradoresView.as_view()),
+    path(
+        'casos/<uuid:pk>/trabajos/<uuid:trabajo>/etapas/<int:orden>/colaboradores/<uuid:membresia>',
+        vp.ColaboradorView.as_view(),
+    ),
     path('casos/<uuid:pk>/cancelar', cs.CancelarView.as_view()),
     path('casos/<uuid:pk>/pausar', cs.PausarView.as_view()),
     path('casos/<uuid:pk>/reanudar', cs.ReanudarView.as_view()),
+    path('casos/<uuid:pk>/urgente', cs.UrgenteView.as_view()),
+    path('casos/<uuid:pk>/urgente/quitar', cs.QuitarUrgenteView.as_view()),
+    path('casos/<uuid:pk>/tiempos', dn.TiemposView.as_view()),
+    path('casos/<uuid:pk>/vistazo', vp.VistazoView.as_view()),
+    path('casos/<uuid:pk>/completar', vr.CompletarFichaView.as_view()),
+    path('casos/<uuid:pk>/reclamos', rc.ReclamosView.as_view()),
     path('casos/<uuid:pk>/cambios', cs.CambiosView.as_view()),
     path('casos/<uuid:pk>/cambios/confirmar', cs.ConfirmarCambioView.as_view()),
     path('casos/<uuid:pk>/fichas', cs.FichasView.as_view()),

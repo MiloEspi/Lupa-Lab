@@ -201,6 +201,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description El buscador de todas las pantallas (Ctrl+K): contesta en una línea dónde está cada caso. */
+        get: operations["buscar_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos": {
         parameters: {
             query?: never;
@@ -409,6 +426,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/casos/{id}/completar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["casos_completar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos/{id}/despachar": {
         parameters: {
             query?: never;
@@ -571,6 +610,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/casos/{id}/reclamos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        get: operations["casos_reclamos_retrieve"];
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["casos_reclamos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos/{id}/revision": {
         parameters: {
             query?: never;
@@ -621,6 +688,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/casos/{id}/tiempos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description La línea de tiempo del caso: cuánto esperó cada etapa en la fila y cuánto se trabajó. */
+        get: operations["casos_tiempos_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos/{id}/trabajos/{trabajo}/avanzar": {
         parameters: {
             query?: never;
@@ -654,6 +738,79 @@ export interface paths {
         put?: never;
         /** @description Quien tiene la etapa en curso dice a qué hora la termina (S14c). */
         post: operations["casos_trabajos_compromiso_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/colaboradores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sumar a alguien que hace la etapa junto con quien la tiene. */
+        post: operations["casos_trabajos_etapas_colaboradores_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/colaboradores/{membresia}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Sacar a un colaborador (o salirse). */
+        delete: operations["casos_trabajos_etapas_colaboradores_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/soltar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["casos_trabajos_etapas_soltar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/tomar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Tomar una etapa para el plan del día, o (Supervisión) asignársela a alguien. */
+        post: operations["casos_trabajos_etapas_tomar_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -715,6 +872,40 @@ export interface paths {
          *     no existe: no se distingue "existe pero no es tuyo".
          */
         post: operations["casos_trabajos_problema_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/urgente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Marca el caso como urgente (S14e): Recepción o Supervisión. */
+        post: operations["casos_urgente_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/{id}/urgente/quitar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Saca la marca de urgente: solo Supervisión. */
+        post: operations["casos_urgente_quitar_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -810,6 +1001,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/casos/{id}/vistazo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lo que se ve al pasar el mouse por una caja: para reconocer el trabajo y decidir si tomarlo. */
+        get: operations["casos_vistazo_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos/carga": {
         parameters: {
             query?: never;
@@ -821,6 +1029,28 @@ export interface paths {
         get: operations["casos_carga_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/casos/rapida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["casos_rapida_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1268,6 +1498,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/laboratorio/reclamos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Los motivos de reclamo del laboratorio. Los lee quien registra o mira reclamos; los cambia
+         *     Administración, como los tipos de nota del pizarrón.
+         */
+        get: operations["laboratorio_reclamos_retrieve"];
+        /**
+         * @description Los motivos de reclamo del laboratorio. Los lee quien registra o mira reclamos; los cambia
+         *     Administración, como los tipos de nota del pizarrón.
+         */
+        put: operations["laboratorio_reclamos_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pizarron/notas": {
         parameters: {
             query?: never;
@@ -1346,6 +1600,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Los planes de todo el equipo: hoy y el próximo día hábil. */
+        get: operations["planes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profesionales": {
         parameters: {
             query?: never;
@@ -1402,6 +1673,45 @@ export interface paths {
         patch: operations["profesionales_partial_update"];
         trace?: never;
     };
+    "/api/profesionales/{id}/interno": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description La prioridad y la nota interna: para la tira del caso y de Revisión. */
+        get: operations["profesionales_interno_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profesionales/{id}/nota-interna": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["profesionales_nota_interna_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profesionales/{id}/perfil": {
         parameters: {
             query?: never;
@@ -1418,6 +1728,28 @@ export interface paths {
         get: operations["profesionales_perfil_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profesionales/{id}/prioridad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["profesionales_prioridad_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1504,6 +1836,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vistas/para-tomar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Lo que puedo sumar a mi día, en Mis cajas: lo que ya está en mi rol, lo que llega dentro del
+         *     plan y, para verlo venir, lo que está más lejos.
+         */
+        get: operations["vistas_para_tomar_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vistas/prioridades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description La cola de "qué hago primero" para todo el equipo (S14e). Solo lectura. */
+        get: operations["vistas_prioridades_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vistas/tablero": {
         parameters: {
             query?: never;
@@ -1542,6 +1911,26 @@ export interface components {
             readonly tipo: components["schemas"]["TipoArchivo"];
             readonly categoria: string;
         };
+        AltaRapidaRequest: {
+            /** Format: uuid */
+            profesional: string;
+            /**
+             * Format: uuid
+             * @description Solo si el odontólogo trabaja con varias clínicas.
+             */
+            cliente?: string | null;
+            /** Format: uuid */
+            item: string;
+            /** @description FDI: ["36"] */
+            piezas?: string[];
+            /** Format: date */
+            fecha_prometida?: string | null;
+            /** Format: time */
+            hora_despacho?: string | null;
+            /** @default true */
+            llega_impresion: boolean;
+            segundos_carga?: number | null;
+        };
         Archivo: {
             /** Format: uuid */
             readonly id: string;
@@ -1571,6 +1960,11 @@ export interface components {
          * @enum {string}
          */
         ArchivoEstadoEnum: "pendiente" | "listo";
+        Asignada: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+        };
         Atrasado: {
             /** Format: uuid */
             caso: string;
@@ -1597,6 +1991,9 @@ export interface components {
          * @enum {string}
          */
         BloqueoEnum: "cambio" | "pausa" | "espera";
+        Busqueda: {
+            resultados: components["schemas"]["Resultado"][];
+        };
         /** @description La hora que dijo quien tiene la etapa (S14c): "lo termino a las 14". */
         Caja: {
             /** Format: date-time */
@@ -1612,6 +2009,9 @@ export interface components {
             item: string;
             material: string;
             pieza: string;
+            orden: number;
+            familia: string;
+            color_familia: string;
             etapa: string;
             iniciada: boolean;
             /** Format: date */
@@ -1622,6 +2022,10 @@ export interface components {
             demorada: boolean;
             bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
             compromiso_vencido: boolean;
+            asignada_a: string | null;
+            es_mia: boolean;
+            urgente: boolean;
+            prioridad_odontologo: components["schemas"]["NivelEnum"];
         };
         CambiarPasswordRequest: {
             password: string;
@@ -1695,7 +2099,7 @@ export interface components {
             readonly fecha_prometida: string | null;
             /** Format: time */
             readonly hora_despacho: string | null;
-            readonly estado: components["schemas"]["CasoEstadoEnum"];
+            readonly estado: components["schemas"]["Estado72aEnum"];
             readonly observaciones: string;
             readonly motivo_cancelacion: string;
             /** Format: date-time */
@@ -1709,6 +2113,12 @@ export interface components {
             /** Format: date-time */
             readonly pausa_desde: string | null;
             readonly pausa_motivo: string;
+            readonly urgente: boolean;
+            /** Format: date-time */
+            readonly urgente_desde: string | null;
+            readonly urgente_por: string;
+            readonly urgente_motivo: string;
+            readonly urgente_con_recargo: boolean;
             readonly orden_origen: components["schemas"]["OrdenOrigenEnum"] | components["schemas"]["BlankEnum"];
             readonly orden_numero: string;
             /** Format: date */
@@ -1716,15 +2126,15 @@ export interface components {
             readonly orden_firmada: boolean;
             readonly llega_impresion: boolean;
             readonly segundos_carga: number | null;
+            readonly ficha_por_completar: boolean;
+            readonly semaforo: components["schemas"]["Semaforo"];
             readonly trabajos: components["schemas"]["Trabajo"][];
         };
-        /**
-         * @description * `abierto` - Abierto
-         *     * `entregado` - Entregado
-         *     * `cancelado` - Cancelado
-         * @enum {string}
-         */
-        CasoEstadoEnum: "abierto" | "entregado" | "cancelado";
+        CasoEnlazado: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+        };
         CasoNuevoRequest: {
             /** Format: uuid */
             cliente: string;
@@ -1758,6 +2168,12 @@ export interface components {
             segundos_carga?: number | null;
             /** @default false */
             pasar_a_revision: boolean;
+            /** @default false */
+            urgente: boolean;
+            /** @default  */
+            urgente_motivo: string;
+            /** @default false */
+            urgente_con_recargo: boolean;
         };
         CasosPaginados: {
             count: number;
@@ -1807,6 +2223,27 @@ export interface components {
             /** Razón social o nombre */
             razon_social: string;
         };
+        ColaboradorRequest: {
+            /**
+             * Format: uuid
+             * @description A quién se suma.
+             */
+            membresia: string;
+        };
+        /**
+         * @description * `bien` - bien
+         *     * `atencion` - atencion
+         *     * `problema` - problema
+         *     * `cerrado` - cerrado
+         * @enum {string}
+         */
+        ColorEnum: "bien" | "atencion" | "problema" | "cerrado";
+        CompletarFichaRequest: {
+            /** @description Solo iniciales. */
+            paciente?: string;
+            observaciones?: string;
+            trabajos?: components["schemas"]["TrabajoACompletarRequest"][];
+        };
         CompromisoRequest: {
             /**
              * Format: date-time
@@ -1837,6 +2274,18 @@ export interface components {
             entregados: number;
             cancelados: number;
         };
+        Cumplimiento: {
+            a_tiempo: number;
+            tarde: number;
+            no_llego: number;
+        };
+        /**
+         * @description * `a_tiempo` - a_tiempo
+         *     * `tarde` - tarde
+         *     * `no_llego` - no_llego
+         * @enum {string}
+         */
+        CumplimientoEnum: "a_tiempo" | "tarde" | "no_llego";
         /**
          * @description * `aprobar` - Aprobado
          *     * `consulta` - Aprobado con nota técnica
@@ -1864,6 +2313,7 @@ export interface components {
             /** Format: date-time */
             compromiso: string | null;
             compromiso_por: string | null;
+            urgente: boolean;
         };
         Demoradas: {
             total: number;
@@ -1920,10 +2370,12 @@ export interface components {
             etapa: string;
             sigue: string;
             quien: string | null;
+            asignada_a: string | null;
             /** Format: date-time */
             vence: string | null;
             demorada: boolean;
             bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+            urgente: boolean;
         };
         Entregas: {
             prometidos: number;
@@ -1933,6 +2385,20 @@ export interface components {
             a_tiempo: number;
             entregados: number;
         };
+        /**
+         * @description * `abierto` - Abierto
+         *     * `entregado` - Entregado
+         *     * `cancelado` - Cancelado
+         * @enum {string}
+         */
+        Estado72aEnum: "abierto" | "entregado" | "cancelado";
+        /**
+         * @description * `pendiente` - Pendiente
+         *     * `en_curso` - En curso
+         *     * `hecha` - Hecha
+         * @enum {string}
+         */
+        EstadoB33Enum: "pendiente" | "en_curso" | "hecha";
         EstadoRevision: {
             en_revision: boolean;
             en_espera: boolean;
@@ -1947,7 +2413,7 @@ export interface components {
             readonly nombre: string;
             readonly rol: components["schemas"]["Rol"];
             readonly en_consultorio: boolean;
-            readonly estado: components["schemas"]["EtapaEstadoEnum"];
+            readonly estado: components["schemas"]["EstadoB33Enum"];
             /** Format: date-time */
             readonly inicio: string | null;
             /** Format: date-time */
@@ -1964,12 +2430,21 @@ export interface components {
             readonly compromiso: string | null;
             readonly compromiso_por: string;
             readonly no_llega: boolean;
+            readonly asignada_a: components["schemas"]["Asignada"] | null;
+            readonly colaboradores: components["schemas"]["Asignada"][];
         };
         EtapaActual: {
             orden: number;
             nombre: string;
             rol: string;
             total: number;
+        };
+        EtapaDeVistazo: {
+            nombre: string;
+            estado: string;
+            quien: string | null;
+            /** Format: date-time */
+            compromiso: string | null;
         };
         EtapaDelTablero: {
             nombre: string;
@@ -1978,13 +2453,6 @@ export interface components {
             horas: number | null;
             espera: boolean;
         };
-        /**
-         * @description * `pendiente` - Pendiente
-         *     * `en_curso` - En curso
-         *     * `hecha` - Hecha
-         * @enum {string}
-         */
-        EtapaEstadoEnum: "pendiente" | "en_curso" | "hecha";
         Evento: {
             /** Format: uuid */
             readonly id: string;
@@ -2045,6 +2513,8 @@ export interface components {
             vence: string | null;
             demorada: boolean;
             bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+            urgente: boolean;
+            prioridad_odontologo: components["schemas"]["NivelEnum"];
         };
         /**
          * @description * `listo` - listo
@@ -2053,6 +2523,45 @@ export interface components {
          * @enum {string}
          */
         FilaDeDespachoEstadoEnum: "listo" | "falta" | "despachado";
+        /** @description La hora que dijo quien tiene la etapa (S14c): "lo termino a las 14". */
+        FilaDePrioridad: {
+            /** Format: date-time */
+            compromiso: string | null;
+            compromiso_por: string | null;
+            no_llega: boolean;
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            item: string;
+            pieza: string;
+            profesional: string;
+            etapa: string | null;
+            rol: string | null;
+            quien: string | null;
+            /** Format: date-time */
+            vence: string | null;
+            /** Format: date */
+            fecha_prometida: string | null;
+            hora_despacho: string | null;
+            bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+            urgente: boolean;
+            urgente_motivo: string;
+            urgente_con_recargo: boolean;
+            prioridad_odontologo: components["schemas"]["NivelEnum"];
+            grupo: components["schemas"]["GrupoEnum"];
+            motivos: components["schemas"]["MotivosEnum"][];
+            le_toca: boolean;
+        };
+        /**
+         * @description * `urgente` - urgente
+         *     * `sin_leer` - sin_leer
+         *     * `demorada` - demorada
+         *     * `no_llega` - no_llega
+         *     * `atrasado` - atrasado
+         *     * `esperando` - esperando
+         * @enum {string}
+         */
+        GrupoEnum: "urgente" | "sin_leer" | "demorada" | "no_llega" | "atrasado" | "esperando";
         HechaRequest: {
             hecha: boolean;
         };
@@ -2081,11 +2590,25 @@ export interface components {
             despachos: components["schemas"]["HorarioDeDespacho"][];
             notas: components["schemas"]["NotaDelDia"][];
             demoradas: components["schemas"]["Demoradas"];
+            urgentes: components["schemas"]["UrgenteDeHoy"][];
         };
         IngresarRequest: {
             /** Format: email */
             email: string;
             password: string;
+        };
+        Interno: {
+            /** Format: uuid */
+            id: string;
+            prioridad: components["schemas"]["NivelEnum"];
+            prioridad_motivo: string;
+            prioridad_por?: string | null;
+            /** Format: date-time */
+            prioridad_desde: string | null;
+            nota_interna: string;
+            nota_interna_por?: string | null;
+            /** Format: date-time */
+            nota_interna_en: string | null;
         };
         Invitacion: {
             /** Format: uuid */
@@ -2134,6 +2657,30 @@ export interface components {
             plantilla_checklist?: string | null;
             dias_minimos?: number;
             activo?: boolean;
+        };
+        ItemDePlan: {
+            /** Format: uuid */
+            caso: string;
+            /** Format: uuid */
+            trabajo: string;
+            orden: number;
+            codigo: string;
+            item: string;
+            familia: string;
+            color_familia: string;
+            pieza: string;
+            etapa: string;
+            estado: components["schemas"]["EstadoB33Enum"];
+            /** Format: date-time */
+            para: string | null;
+            iniciada: boolean;
+            /** Format: date-time */
+            hecha: string | null;
+            /** Format: date-time */
+            vence: string | null;
+            no_llega: boolean;
+            urgente: boolean;
+            cumplimiento: (components["schemas"]["CumplimientoEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         ItemRequest: {
             /** Format: uuid */
@@ -2242,6 +2789,47 @@ export interface components {
             terminadas_hoy: components["schemas"]["Terminada"][];
             notas: components["schemas"]["NotaDelDia"][];
         };
+        MotivoDeReclamo: {
+            motivo: string;
+            cantidad: number;
+        };
+        /**
+         * @description * `bien` - bien
+         *     * `listo` - listo
+         *     * `sin_leer` - sin_leer
+         *     * `pausa` - pausa
+         *     * `espera` - espera
+         *     * `demorada` - demorada
+         *     * `no_llega` - no_llega
+         *     * `atrasado` - atrasado
+         *     * `entregado` - entregado
+         *     * `cancelado` - cancelado
+         * @enum {string}
+         */
+        MotivoEnum: "bien" | "listo" | "sin_leer" | "pausa" | "espera" | "demorada" | "no_llega" | "atrasado" | "entregado" | "cancelado";
+        Motivos: {
+            motivos: string[];
+        };
+        /**
+         * @description * `urgente` - urgente
+         *     * `sin_leer` - sin_leer
+         *     * `demorada` - demorada
+         *     * `no_llega` - no_llega
+         *     * `atrasado` - atrasado
+         *     * `esperando` - esperando
+         * @enum {string}
+         */
+        MotivosEnum: "urgente" | "sin_leer" | "demorada" | "no_llega" | "atrasado" | "esperando";
+        MotivosRequest: {
+            motivos: string[];
+        };
+        /**
+         * @description * `alta` - Alta
+         *     * `normal` - Normal
+         *     * `baja` - Baja
+         * @enum {string}
+         */
+        NivelEnum: "alta" | "normal" | "baja";
         Nota: {
             /** Format: uuid */
             readonly id: string;
@@ -2307,6 +2895,15 @@ export interface components {
             para_membresia?: string | null;
             para_rol?: (components["schemas"]["Rol"] | components["schemas"]["NullEnum"]) | null;
         };
+        NotaInternaDelPerfil: {
+            texto: string;
+            por: string | null;
+            /** Format: date-time */
+            en: string | null;
+        };
+        NotaInternaRequest: {
+            texto: string;
+        };
         NotaRequest: {
             /** Format: decimal */
             x: string;
@@ -2317,6 +2914,15 @@ export interface components {
             normal?: unknown;
             texto: string;
             visibilidad?: components["schemas"]["VisibilidadEnum"];
+        };
+        NuevoReclamoRequest: {
+            motivo: string;
+            /** @default  */
+            detalle: string;
+            /** @default false */
+            rehacer: boolean;
+            /** Format: date */
+            fecha_prometida?: string | null;
         };
         /** @enum {unknown} */
         NullEnum: null;
@@ -2345,15 +2951,23 @@ export interface components {
             horas?: number;
         };
         /**
-         * @description * `atrasado` - atrasado
+         * @description * `urgente` - urgente
+         *     * `sin_leer` - sin_leer
          *     * `demorada` - demorada
          *     * `no_llega` - no_llega
-         *     * `sin_leer` - sin_leer
+         *     * `atrasado` - atrasado
          *     * `espera` - espera
          *     * `problema` - problema
          * @enum {string}
          */
-        ParaAtenderTipoEnum: "atrasado" | "demorada" | "no_llega" | "sin_leer" | "espera" | "problema";
+        ParaAtenderTipoEnum: "urgente" | "sin_leer" | "demorada" | "no_llega" | "atrasado" | "espera" | "problema";
+        ParaTomar: {
+            /** Format: date-time */
+            hasta: string;
+            ya: components["schemas"]["Caja"][];
+            llega: components["schemas"]["Proxima"][];
+            lejos: components["schemas"]["Proxima"][];
+        };
         Paso: {
             nombre: string;
             rol: components["schemas"]["Rol"];
@@ -2467,6 +3081,8 @@ export interface components {
         };
         Perfil: {
             profesional: components["schemas"]["ProfesionalDelPerfil"];
+            prioridad: components["schemas"]["PrioridadDelPerfil"];
+            nota_interna: components["schemas"]["NotaInternaDelPerfil"];
             casos: components["schemas"]["CuentasDelPerfil"];
             /** Format: date */
             primer_pedido: string | null;
@@ -2483,7 +3099,7 @@ export interface components {
             /** Format: double */
             facturado: number | null;
             impagos: number | null;
-            reclamos: number | null;
+            reclamos: components["schemas"]["ReclamosDelPerfil"];
         };
         /**
          * @description * `hoy` - hoy
@@ -2520,6 +3136,21 @@ export interface components {
             cambios_perdidos: number | null;
             entregas_a_tiempo: components["schemas"]["EntregasATiempo"];
         };
+        PlanDePersona: {
+            /** Format: uuid */
+            membresia: string;
+            nombre: string;
+            roles: string[];
+            es_quien_mira: boolean;
+            items: components["schemas"]["ItemDePlan"][];
+            cumplimiento: components["schemas"]["Cumplimiento"] | null;
+        };
+        Planes: {
+            /** Format: date-time */
+            hasta: string;
+            con_cumplimiento: boolean;
+            personas: components["schemas"]["PlanDePersona"][];
+        };
         PlantillaChecklist: {
             /** Format: uuid */
             readonly id: string;
@@ -2539,6 +3170,24 @@ export interface components {
         PlantillaEtapasRequest: {
             nombre: string;
             pasos: components["schemas"]["PasoRequest"][];
+        };
+        PrioridadDelPerfil: {
+            nivel: components["schemas"]["NivelEnum"];
+            motivo: string;
+            por: string | null;
+            /** Format: date-time */
+            desde: string | null;
+        };
+        PrioridadRequest: {
+            prioridad: components["schemas"]["NivelEnum"];
+            /** @default  */
+            motivo: string;
+        };
+        Prioridades: {
+            /** Format: date */
+            hoy: string;
+            casos: components["schemas"]["FilaDePrioridad"][];
+            totales: components["schemas"]["TotalesDePrioridad"];
         };
         ProblemaRequest: {
             texto: string;
@@ -2577,6 +3226,28 @@ export interface components {
             notas?: string;
             activo?: boolean;
         };
+        /** @description Una etapa de mi rol que todavía no empezó: la que llega dentro del plan o la que está lejos. */
+        Proxima: {
+            /** Format: uuid */
+            caso: string;
+            /** Format: uuid */
+            trabajo: string;
+            orden: number;
+            codigo: string;
+            item: string;
+            familia: string;
+            color_familia: string;
+            pieza: string;
+            etapa: string;
+            /** Format: date-time */
+            vence: string | null;
+            urgente: boolean;
+            /** Format: date-time */
+            desde: string | null;
+            anterior: string | null;
+            de: string | null;
+            esta_en: string | null;
+        };
         RecienteDelPerfil: {
             /** Format: uuid */
             caso: string;
@@ -2587,9 +3258,47 @@ export interface components {
             estado: string;
             etapa: string | null;
         };
+        Reclamo: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly motivo: string;
+            readonly detalle: string;
+            registrado_por: string;
+            /** Format: date-time */
+            readonly creado: string;
+            caso_rehecho: components["schemas"]["CasoEnlazado"] | null;
+        };
+        ReclamoDelPerfil: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            /** Format: date-time */
+            fecha: string;
+            motivo: string;
+            detalle: string;
+            /** @description Código del caso que lo rehace */
+            rehecho: string | null;
+        };
+        ReclamosDelCaso: {
+            reclamos: components["schemas"]["Reclamo"][];
+            rehace: components["schemas"]["Rehace"] | null;
+        };
+        ReclamosDelPerfil: {
+            total: number;
+            rehechos: number;
+            por_motivo: components["schemas"]["MotivoDeReclamo"][];
+            recientes: components["schemas"]["ReclamoDelPerfil"][];
+        };
         RecuperarRequest: {
             /** Format: email */
             email: string;
+        };
+        Rehace: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            motivo: string;
+            detalle: string;
         };
         Respuesta: {
             /** Format: uuid */
@@ -2611,6 +3320,17 @@ export interface components {
             password: string;
             uid: string;
             token: string;
+        };
+        Resultado: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            linea: string;
+            semaforo: components["schemas"]["Semaforo"];
+            estado: components["schemas"]["Estado72aEnum"];
+            paciente: string;
+            profesional: string;
+            urgente: boolean;
         };
         RevisarRequest: {
             marcas: string[];
@@ -2653,6 +3373,11 @@ export interface components {
         };
         Salud: {
             estado: string;
+        };
+        Semaforo: {
+            color: components["schemas"]["ColorEnum"];
+            motivo: components["schemas"]["MotivoEnum"];
+            frase: string;
         };
         Sesion: {
             /** Format: uuid */
@@ -2709,6 +3434,39 @@ export interface components {
             /** Format: date-time */
             fin: string;
         };
+        TiempoDeEtapa: {
+            orden: number;
+            nombre: string;
+            rol: string;
+            estado: components["schemas"]["EstadoB33Enum"];
+            /** Format: date-time */
+            llego: string | null;
+            /** Format: date-time */
+            iniciada: string | null;
+            /** Format: date-time */
+            fin: string | null;
+            quien: string | null;
+            /** Format: date-time */
+            vence: string | null;
+            tarde: boolean;
+            espera_min: number | null;
+            trabajo_min: number | null;
+            total_min: number | null;
+        };
+        Tiempos: {
+            /** Format: date-time */
+            ahora: string;
+            trabajos: components["schemas"]["TiemposDeTrabajo"][];
+        };
+        TiemposDeTrabajo: {
+            /** Format: uuid */
+            trabajo: string;
+            item: string;
+            etapas: components["schemas"]["TiempoDeEtapa"][];
+            espera_min: number;
+            trabajo_min: number;
+            mayor_espera: string | null;
+        };
         /**
          * @description * `escaneo` - Escaneo 3D
          *     * `foto` - Foto
@@ -2737,6 +3495,26 @@ export interface components {
          * @enum {string}
          */
         TipoMembresia: "equipo" | "odontologo";
+        TomarRequest: {
+            /**
+             * Format: date-time
+             * @description Para cuándo la tiene lista ("lista para").
+             */
+            para: string;
+            /**
+             * Format: uuid
+             * @description Solo Supervisión: a quién se la asigna. Vacío: la toma quien la pide.
+             */
+            membresia?: string | null;
+        };
+        TotalesDePrioridad: {
+            urgente: number;
+            sin_leer: number;
+            demorada: number;
+            no_llega: number;
+            atrasado: number;
+            esperando: number;
+        };
         Trabajo: {
             /** Format: uuid */
             readonly id: string;
@@ -2759,6 +3537,27 @@ export interface components {
             readonly terminado: boolean;
             readonly etapas: components["schemas"]["Etapa"][];
         };
+        TrabajoACompletarRequest: {
+            /** Format: uuid */
+            trabajo: string;
+            piezas?: unknown;
+            material?: string;
+            color?: string;
+            soporte?: components["schemas"]["SoporteEnum"] | components["schemas"]["BlankEnum"];
+            implante_marca?: string;
+            implante_diametro?: string;
+            implante_conexion?: string;
+            observaciones?: string;
+        };
+        TrabajoDeVistazo: {
+            familia: string;
+            color_familia: string;
+            item: string;
+            material: string;
+            color: string;
+            piezas: string[];
+            etapas: components["schemas"]["EtapaDeVistazo"][];
+        };
         TrabajoNuevoRequest: {
             /** Format: uuid */
             item: string;
@@ -2777,6 +3576,37 @@ export interface components {
             implante_conexion: string;
             /** @default  */
             observaciones: string;
+        };
+        UltimoMensaje: {
+            texto: string;
+            autor: string | null;
+            /** Format: date-time */
+            creado: string;
+        };
+        UrgenteDeHoy: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            item: string;
+            pieza: string;
+            profesional: string;
+            etapa: string | null;
+            quien: string | null;
+            /** Format: date */
+            fecha_prometida: string | null;
+            hora_despacho: string | null;
+            bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
+            motivo: string;
+            con_recargo: boolean;
+            /** Format: date-time */
+            desde: string;
+            por: string | null;
+        };
+        UrgenteRequest: {
+            /** @default  */
+            motivo: string;
+            /** @default false */
+            con_recargo: boolean;
         };
         Usuario: {
             /** Format: uuid */
@@ -2824,6 +3654,27 @@ export interface components {
          * @enum {string}
          */
         VisibilidadEnum: "equipo" | "odontologo";
+        Vistazo: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            paciente: string;
+            odontologo: string;
+            prioridad_odontologo: string;
+            clinica: string;
+            /** Format: date */
+            fecha_prometida: string | null;
+            /** Format: time */
+            hora_despacho: string | null;
+            urgente: boolean;
+            observaciones: string;
+            cambios: number;
+            llega_impresion: boolean;
+            tiene_escaneo: boolean;
+            foto: string | null;
+            ultimo_mensaje: components["schemas"]["UltimoMensaje"] | null;
+            trabajos: components["schemas"]["TrabajoDeVistazo"][];
+        };
         Yo: {
             usuario: components["schemas"]["Usuario"];
             membresias: components["schemas"]["MembresiaPropia"][];
@@ -3126,6 +3977,28 @@ export interface operations {
             };
         };
     };
+    buscar_retrieve: {
+        parameters: {
+            query: {
+                /** @description Número, paciente, odontólogo, clínica o pieza */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Busqueda"];
+                };
+            };
+        };
+    };
     casos_retrieve: {
         parameters: {
             query?: {
@@ -3394,6 +4267,33 @@ export interface operations {
             };
         };
     };
+    casos_completar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompletarFichaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CompletarFichaRequest"];
+                "multipart/form-data": components["schemas"]["CompletarFichaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
     casos_despachar_create: {
         parameters: {
             query?: never;
@@ -3601,6 +4501,54 @@ export interface operations {
             };
         };
     };
+    casos_reclamos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReclamosDelCaso"];
+                };
+            };
+        };
+    };
+    casos_reclamos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NuevoReclamoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NuevoReclamoRequest"];
+                "multipart/form-data": components["schemas"]["NuevoReclamoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reclamo"];
+                };
+            };
+        };
+    };
     casos_revision_retrieve: {
         parameters: {
             query?: never;
@@ -3670,6 +4618,27 @@ export interface operations {
             };
         };
     };
+    casos_tiempos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tiempos"];
+                };
+            };
+        };
+    };
     casos_trabajos_avanzar_create: {
         parameters: {
             query?: never;
@@ -3707,6 +4676,110 @@ export interface operations {
                 "application/json": components["schemas"]["CompromisoRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["CompromisoRequest"];
                 "multipart/form-data": components["schemas"]["CompromisoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_trabajos_etapas_colaboradores_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orden: number;
+                trabajo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ColaboradorRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ColaboradorRequest"];
+                "multipart/form-data": components["schemas"]["ColaboradorRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_trabajos_etapas_colaboradores_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                membresia: string;
+                orden: number;
+                trabajo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    casos_trabajos_etapas_soltar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orden: number;
+                trabajo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_trabajos_etapas_tomar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                orden: number;
+                trabajo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TomarRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TomarRequest"];
+                "multipart/form-data": components["schemas"]["TomarRequest"];
             };
         };
         responses: {
@@ -3790,6 +4863,54 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_urgente_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UrgenteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UrgenteRequest"];
+                "multipart/form-data": components["schemas"]["UrgenteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_urgente_quitar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3926,6 +5047,27 @@ export interface operations {
             };
         };
     };
+    casos_vistazo_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vistazo"];
+                };
+            };
+        };
+    };
     casos_carga_list: {
         parameters: {
             query?: {
@@ -3944,6 +5086,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CargaDia"][];
+                };
+            };
+        };
+    };
+    casos_rapida_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AltaRapidaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AltaRapidaRequest"];
+                "multipart/form-data": components["schemas"]["AltaRapidaRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
                 };
             };
         };
@@ -4630,6 +5797,50 @@ export interface operations {
             };
         };
     };
+    laboratorio_reclamos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Motivos"];
+                };
+            };
+        };
+    };
+    laboratorio_reclamos_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivosRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MotivosRequest"];
+                "multipart/form-data": components["schemas"]["MotivosRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Motivos"];
+                };
+            };
+        };
+    };
     pizarron_notas_list: {
         parameters: {
             query?: {
@@ -4751,6 +5962,25 @@ export interface operations {
             };
         };
     };
+    planes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Planes"];
+                };
+            };
+        };
+    };
     profesionales_list: {
         parameters: {
             query?: {
@@ -4849,6 +6079,54 @@ export interface operations {
             };
         };
     };
+    profesionales_interno_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interno"];
+                };
+            };
+        };
+    };
+    profesionales_nota_interna_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotaInternaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NotaInternaRequest"];
+                "multipart/form-data": components["schemas"]["NotaInternaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interno"];
+                };
+            };
+        };
+    };
     profesionales_perfil_retrieve: {
         parameters: {
             query?: never;
@@ -4866,6 +6144,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Perfil"];
+                };
+            };
+        };
+    };
+    profesionales_prioridad_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrioridadRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PrioridadRequest"];
+                "multipart/form-data": components["schemas"]["PrioridadRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Interno"];
                 };
             };
         };
@@ -4948,6 +6253,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MisCajas"];
+                };
+            };
+        };
+    };
+    vistas_para_tomar_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParaTomar"];
+                };
+            };
+        };
+    };
+    vistas_prioridades_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prioridades"];
                 };
             };
         };

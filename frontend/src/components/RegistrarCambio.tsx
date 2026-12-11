@@ -109,11 +109,14 @@ export function RegistrarCambio({ caso, trabajo, onListo, onCerrar }: { caso: Ca
       if (nuevoValor !== trabajo[k]) cambios[k] = nuevoValor
     }
   }
-  const cuantos = Object.keys(cambios).length
+  // Para quien lo registra, soporte e implante son un solo cambio aunque viajen en cuatro campos.
+  const cuantos = new Set(Object.keys(cambios).map((k) => (k === 'soporte' || k.startsWith('implante_') ? 'soporte' : k))).size
 
   const quienFrase = quien === 'profesional' ? caso.profesional.nombre : QUIEN.find((q) => q.id === quien)!.frase
   const canalFrase = CANAL.find((c) => c.id === canal)?.frase
-  const motivo = canalFrase ? `Lo pidió ${quienFrase} ${canalFrase}.${detalle.trim() ? ` ${detalle.trim()}` : ''}` : ''
+  // El motivo se muestra en la franja de "Cambio sin confirmar", seguido de "Lo registró…": tiene que cerrar con punto.
+  const extra = detalle.trim().replace(/[.\s]+$/, '')
+  const motivo = canalFrase ? `Lo pidió ${quienFrase} ${canalFrase}.${extra ? ` ${extra[0].toUpperCase()}${extra.slice(1)}.` : ''}` : ''
 
   const guardar = useMutation({
     mutationFn: () => pedir(api.POST('/api/casos/{id}/cambios', { params: { path: { id: caso.id } }, body: { trabajo: trabajo.id, cambios, motivo } })),
@@ -216,7 +219,9 @@ export function RegistrarCambio({ caso, trabajo, onListo, onCerrar }: { caso: Ca
           </div>
         </div>
         <label className="grid gap-1.5 text-[14px] font-semibold">
-          Detalle <span className="font-normal text-ink3">(opcional)</span>
+          <span>
+            Detalle <span className="font-normal text-ink3">(opcional)</span>
+          </span>
           <input value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={180} placeholder="Ej.: dijo que el paciente quiere el diente más claro" className="campo min-h-11 px-3.5 text-[15px] font-normal" />
         </label>
       </div>

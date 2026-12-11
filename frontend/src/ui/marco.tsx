@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, BarChart3, Building2, CalendarDays, CheckCheck, Contact, LayoutGrid, LogOut, PackageCheck, Plus, Rows3, ScanLine, Truck, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, Building2, CalendarCheck, CalendarDays, CheckCheck, Contact, LayoutGrid, ListOrdered, LogOut, PackageCheck, Plus, Rows3, ScanLine, Truck, UserRound, Users, Zap, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { api, pedir } from '../api/cliente'
+import { Buscador } from '../components/DondeEsta'
 import { Card } from '../components/ui/card'
 import { ToothIcon } from '../components/ui/tooth'
 import { puede, useYo } from '../lib/sesion'
@@ -65,10 +66,13 @@ const ROLES_DE_ETAPA = ['recepcion', 'revision', 'cad', 'produccion', 'control']
 
 /** Lo del día a día arriba; lo de administración, separado abajo. */
 const PRINCIPAL: Enlace[] = [
-  { a: '/nuevo', texto: 'Nuevo caso', icono: Plus, permiso: 'crear_caso' },
+  { a: '/nuevo', texto: 'Nuevo caso', icono: Plus, permiso: 'crear_caso', fin: true },
+  { a: '/nuevo/rapida', texto: 'Alta rápida', icono: Zap, permiso: 'crear_caso' },
   { a: '/revision', texto: 'Revisión técnica', icono: CheckCheck, permiso: 'revisar', cuenta: 'revision' },
   { a: '/hoy', texto: 'Hoy', icono: CalendarDays, permiso: 'ver_hoy' },
+  { a: '/prioridades', texto: 'Prioridades', icono: ListOrdered, permiso: 'ver_prioridades' },
   { a: '/mis-cajas', texto: 'Mis cajas', icono: PackageCheck, algunRol: ROLES_DE_ETAPA },
+  { a: '/planes', texto: 'Planes del equipo', icono: CalendarCheck, permiso: 'ver_planes' },
   { a: '/p', texto: 'Producción', icono: ScanLine, permiso: 'avanzar_produccion' },
   { a: '/casos', texto: 'Casos', icono: Rows3 },
   { a: '/despacho', texto: 'Despacho', icono: Truck, permiso: 'ver_despacho' },
@@ -82,10 +86,11 @@ const ADMINISTRACION: Enlace[] = [
   { a: '/perfil', texto: 'Mi perfil', icono: UserRound },
 ]
 
-function Item({ a, texto, icono: Icono, numero }: Enlace & { numero?: number }) {
+function Item({ a, texto, icono: Icono, numero, fin }: Enlace & { numero?: number }) {
   return (
     <NavLink
       to={a}
+      end={fin}
       className={({ isActive }) =>
         cn(
           'flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-[14px] px-3 text-[15px] whitespace-nowrap text-ink2 no-underline transition duration-200 hover:translate-x-0.5 hover:bg-sf/55 hover:text-ink',
@@ -147,6 +152,8 @@ export function Marco({ children }: { children: ReactNode }) {
           <NavLink to="/casos" className="px-2 text-ink no-underline">
             <Marca nombre={membresia?.laboratorio.nombre} />
           </NavLink>
+          {/* El buscador de casos (S14e) está en todas las pantallas; la cuenta de la tele no lo usa. */}
+          <Buscador />
           <nav aria-label="Principal" className="flex gap-0.5 overflow-x-auto lg:flex-col">
             {visibles(PRINCIPAL).map((e) => (
               <Item key={e.a} {...e} numero={e.cuenta === 'revision' ? porRevisar : undefined} />

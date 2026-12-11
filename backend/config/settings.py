@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'archivos',
     'hilo',
     'pizarron',
+    'reclamos',
 ]
 
 MIDDLEWARE = [

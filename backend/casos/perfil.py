@@ -3,9 +3,10 @@ Perfil del odontólogo (charla con Ocludent, 06/12/2026): quien revisa o diseña
 trabaja antes de arrancar. Cuánto pide y qué, si cancela, si cambia la ficha seguido, si hay que
 pedirle cosas en la revisión. Sale de lo que el sistema ya guarda, sin tablas nuevas.
 
-Lo que todavía no se guarda (cuánto pagó, si dejó algo sin pagar o sin retirar, reclamos) viene
-`None`, nunca cero: un cero se lee como "nunca debió nada". La plata vive en el ERP del
-laboratorio; se suma cuando se conecte (D7).
+Lo que todavía no se guarda (cuánto pagó, si dejó algo sin pagar o sin retirar) viene `None`, nunca
+cero: un cero se lee como "nunca debió nada". La plata vive en el ERP del laboratorio; se suma cuando
+se conecte (D7). Los reclamos sí se registran desde S14e (app `reclamos`), igual que la prioridad y
+la nota interna que pone el equipo.
 """
 
 from datetime import date
@@ -97,6 +98,17 @@ def perfil(profesional):
             'nombre': profesional.nombre_completo,
             'matricula': profesional.matricula,
         },
+        'prioridad': {
+            'nivel': profesional.prioridad,
+            'motivo': profesional.prioridad_motivo,
+            'por': _nombre(profesional.prioridad_por),
+            'desde': profesional.prioridad_desde,
+        },
+        'nota_interna': {
+            'texto': profesional.nota_interna,
+            'por': _nombre(profesional.nota_interna_por),
+            'en': profesional.nota_interna_en,
+        },
         'casos': {k: cuentas[k] for k in ('total', 'abiertos', 'entregados', 'cancelados')},
         'primer_pedido': cuentas['primero'],
         'ultimo_pedido': cuentas['ultimo'],
@@ -112,5 +124,40 @@ def perfil(profesional):
         'recientes': recientes,
         'facturado': None,
         'impagos': None,
-        'reclamos': None,
+        'reclamos': _reclamos(casos),
+    }
+
+
+def _nombre(membresia):
+    return membresia.usuario.nombre_visible if membresia is not None else None
+
+
+def _reclamos(casos):
+    """Reclamos sobre piezas entregadas (S14e). Un cero acá sí quiere decir "ninguno": se registran
+    en el sistema desde que existe la función."""
+    from reclamos.models import Reclamo
+
+    reclamos = Reclamo.objects.filter(caso__in=casos)
+    por_motivo = [
+        {'motivo': f['motivo'], 'cantidad': f['cantidad']}
+        for f in reclamos.values('motivo').annotate(cantidad=Count('id')).order_by('-cantidad', 'motivo')
+    ]
+    recientes = [
+        {
+            'caso': r.caso_id,
+            'codigo': r.caso.codigo,
+            'fecha': r.creado,
+            'motivo': r.motivo,
+            'detalle': r.detalle,
+            'rehecho': r.caso_rehecho.codigo if r.caso_rehecho_id else None,
+        }
+        for r in reclamos.select_related('caso', 'caso_rehecho').prefetch_related(
+            'caso__trabajos__item__familia', 'caso_rehecho__trabajos__item__familia'
+        )[:RECIENTES]
+    ]
+    return {
+        'total': reclamos.count(),
+        'rehechos': reclamos.filter(caso_rehecho__isnull=False).count(),
+        'por_motivo': por_motivo,
+        'recientes': recientes,
     }

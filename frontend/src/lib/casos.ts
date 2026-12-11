@@ -24,6 +24,29 @@ export const fechaCorta = (iso?: string | null) => {
 
 const dosCifras = (n: number) => String(n).padStart(2, '0')
 
+export const DIAS_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'] as const
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] as const
+
+/** "miércoles 9 de diciembre" (sin el año: el que mira siempre está en el año en curso). */
+export const fechaLarga = (f: Date) => `${DIAS_LARGO[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`
+
+/** "martes 8": el día de la semana y el número. El mes solo si no es el de hoy ("martes 5 de enero"). */
+export const diaTexto = (f: Date, hoy = new Date()) =>
+  `${DIAS_LARGO[f.getDay()]} ${f.getDate()}${f.getMonth() !== hoy.getMonth() ? ` de ${MESES[f.getMonth()]}` : ''}`
+
+/** Cuántos días calendario faltan de `hoy` a `f` (negativo si ya pasó). */
+export const diasDesde = (f: Date, hoy = new Date()) =>
+  Math.round((new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime() - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) / 86_400_000)
+
+/** "hoy", "mañana", "ayer", "en 3 días" o "hace 2 días": el día dicho como se habla. */
+export function diaRelativo(f: Date, hoy = new Date()) {
+  const n = diasDesde(f, hoy)
+  if (n === 0) return 'hoy'
+  if (n === 1) return 'mañana'
+  if (n === -1) return 'ayer'
+  return n > 0 ? `en ${n} días` : `hace ${-n} días`
+}
+
 /** Un momento de la API ("2026-12-16T10:00:00-03:00") como se lee en el taller: "hoy 10:00",
  * "mañana 10:00" o "mié 16/12 10:00". */
 export function momento(iso?: string | null, hoy = new Date()) {

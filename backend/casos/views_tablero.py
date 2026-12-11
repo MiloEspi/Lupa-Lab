@@ -36,6 +36,11 @@ class CajaSerializer(CompromisoMixin):
     item = serializers.CharField()
     material = serializers.CharField(allow_blank=True)
     pieza = serializers.CharField(allow_blank=True)
+    #: Para tomarla desde Mis cajas (plan del día).
+    orden = serializers.IntegerField()
+    familia = serializers.CharField()
+    #: Cada familia tiene su color (catálogo): la caja se pinta con él.
+    color_familia = serializers.CharField()
     etapa = serializers.CharField()
     iniciada = serializers.BooleanField()
     fecha_prometida = serializers.DateField(allow_null=True)
@@ -48,6 +53,13 @@ class CajaSerializer(CompromisoMixin):
     bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
     #: Pasó la hora que dijo y la etapa sigue abierta: que la actualice.
     compromiso_vencido = serializers.BooleanField()
+    #: Plan del día (S14f): quién la tomó y si soy yo.
+    asignada_a = serializers.CharField(allow_null=True)
+    es_mia = serializers.BooleanField()
+    #: El odontólogo pidió esta pieza con prioridad (S14e): va primero.
+    urgente = serializers.BooleanField()
+    #: La prioridad que Supervisión le puso al odontólogo: desempata con el mismo vencimiento.
+    prioridad_odontologo = serializers.ChoiceField(choices=Profesional.Prioridad.choices)
 
 
 class EnCaminoSerializer(CompromisoMixin):
@@ -60,9 +72,11 @@ class EnCaminoSerializer(CompromisoMixin):
     etapa = serializers.CharField()
     sigue = serializers.CharField()
     quien = serializers.CharField(allow_null=True)
+    asignada_a = serializers.CharField(allow_null=True)
     vence = serializers.DateTimeField(allow_null=True)
     demorada = serializers.BooleanField()
     bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+    urgente = serializers.BooleanField()
 
 
 class TerminadaSerializer(serializers.Serializer):
@@ -146,6 +160,7 @@ class DemoradaSerializer(FilaDeCasoSerializer):
     #: Si quien la tiene dijo para cuándo la termina (S14c).
     compromiso = serializers.DateTimeField(allow_null=True)
     compromiso_por = serializers.CharField(allow_null=True)
+    urgente = serializers.BooleanField()
 
 
 class DemoradasSerializer(serializers.Serializer):
@@ -193,7 +208,9 @@ class PersonaDelTableroSerializer(serializers.Serializer):
 
 
 class ParaAtenderSerializer(serializers.Serializer):
-    tipo = serializers.ChoiceField(choices=['atrasado', 'demorada', 'no_llega', 'sin_leer', 'espera', 'problema'])
+    tipo = serializers.ChoiceField(
+        choices=['urgente', 'sin_leer', 'demorada', 'no_llega', 'atrasado', 'espera', 'problema']
+    )
     motivos = serializers.ListField(child=serializers.CharField())
     caso = serializers.UUIDField()
     codigo = serializers.CharField()
@@ -262,6 +279,8 @@ class FilaDeDespachoSerializer(CompromisoMixin):
     vence = serializers.DateTimeField(allow_null=True)
     demorada = serializers.BooleanField()
     bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+    urgente = serializers.BooleanField()
+    prioridad_odontologo = serializers.ChoiceField(choices=Profesional.Prioridad.choices)
 
 
 class HorarioDeDespachoSerializer(serializers.Serializer):
@@ -291,11 +310,31 @@ class DespachoDelDiaView(LaboratorioScopedMixin, APIView):
         return Response(DespachoDelDiaSerializer(tablero.despacho(membresia.laboratorio, fecha)).data)
 
 
+class UrgenteDeHoySerializer(serializers.Serializer):
+    caso = serializers.UUIDField()
+    codigo = serializers.CharField()
+    item = serializers.CharField(allow_blank=True)
+    pieza = serializers.CharField(allow_blank=True)
+    profesional = serializers.CharField()
+    #: Dónde está ahora y quién la tomó.
+    etapa = serializers.CharField(allow_null=True)
+    quien = serializers.CharField(allow_null=True)
+    fecha_prometida = serializers.DateField(allow_null=True)
+    hora_despacho = serializers.CharField(allow_null=True)
+    bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+    motivo = serializers.CharField(allow_blank=True)
+    con_recargo = serializers.BooleanField()
+    desde = serializers.DateTimeField()
+    por = serializers.CharField(allow_null=True)
+
+
 class HoySerializer(serializers.Serializer):
     fecha = serializers.DateField()
     despachos = HorarioDeDespachoSerializer(many=True)
     notas = NotaDelDiaSerializer(many=True)
     demoradas = DemoradasSerializer()
+    #: Los urgentes de ahora, el último primero: la tele los muestra fijos arriba.
+    urgentes = UrgenteDeHoySerializer(many=True)
 
 
 class HoyView(LaboratorioScopedMixin, APIView):
@@ -314,6 +353,61 @@ class HoyView(LaboratorioScopedMixin, APIView):
         texto = request.query_params.get('fecha')
         fecha = serializers.DateField().run_validation(texto) if texto else timezone.localdate()
         return Response(HoySerializer(tablero.hoy(membresia.laboratorio, fecha), context={'membresia': membresia}).data)
+
+
+# --- Prioridades (S14e) ---------------------------------------------------------------------------
+
+GRUPOS_DE_PRIORIDAD = ['urgente', 'sin_leer', 'demorada', 'no_llega', 'atrasado', 'esperando']
+
+
+class FilaDePrioridadSerializer(CompromisoMixin):
+    caso = serializers.UUIDField()
+    codigo = serializers.CharField()
+    item = serializers.CharField(allow_blank=True)
+    pieza = serializers.CharField(allow_blank=True)
+    profesional = serializers.CharField()
+    #: Dónde está (la etapa que explica el motivo), de qué rol y quién la tomó.
+    etapa = serializers.CharField(allow_null=True)
+    rol = serializers.CharField(allow_null=True)
+    quien = serializers.CharField(allow_null=True)
+    vence = serializers.DateTimeField(allow_null=True)
+    fecha_prometida = serializers.DateField(allow_null=True)
+    hora_despacho = serializers.CharField(allow_null=True)
+    bloqueo = serializers.ChoiceField(choices=['cambio', 'pausa', 'espera'], allow_null=True)
+    urgente = serializers.BooleanField()
+    urgente_motivo = serializers.CharField(allow_blank=True)
+    urgente_con_recargo = serializers.BooleanField()
+    prioridad_odontologo = serializers.ChoiceField(choices=Profesional.Prioridad.choices)
+    #: El motivo más fuerte (donde se ubica) y todos los que tiene.
+    grupo = serializers.ChoiceField(choices=GRUPOS_DE_PRIORIDAD)
+    motivos = serializers.ListField(child=serializers.ChoiceField(choices=GRUPOS_DE_PRIORIDAD))
+    #: La etapa es de uno de los roles de quien mira: dentro de un mismo grupo va primero.
+    le_toca = serializers.BooleanField()
+
+
+class TotalesDePrioridadSerializer(serializers.Serializer):
+    urgente = serializers.IntegerField()
+    sin_leer = serializers.IntegerField()
+    demorada = serializers.IntegerField()
+    no_llega = serializers.IntegerField()
+    atrasado = serializers.IntegerField()
+    esperando = serializers.IntegerField()
+
+
+class PrioridadesSerializer(serializers.Serializer):
+    hoy = serializers.DateField()
+    casos = FilaDePrioridadSerializer(many=True)
+    totales = TotalesDePrioridadSerializer()
+
+
+class PrioridadesView(LaboratorioScopedMixin, APIView):
+    """La cola de "qué hago primero" para todo el equipo (S14e). Solo lectura."""
+
+    @extend_schema(responses=PrioridadesSerializer)
+    def get(self, request):
+        membresia = self.get_membresia(request)
+        exigir(membresia, Accion.VER_PRIORIDADES, 'Las prioridades son del equipo.')
+        return Response(PrioridadesSerializer(tablero.prioridades(membresia)).data)
 
 
 class HorariosSerializer(serializers.Serializer):
@@ -422,8 +516,46 @@ class RecienteDelPerfilSerializer(serializers.Serializer):
     etapa = serializers.CharField(allow_null=True)
 
 
+class PrioridadDelPerfilSerializer(serializers.Serializer):
+    nivel = serializers.ChoiceField(choices=Profesional.Prioridad.choices)
+    motivo = serializers.CharField(allow_blank=True)
+    por = serializers.CharField(allow_null=True)
+    desde = serializers.DateTimeField(allow_null=True)
+
+
+class NotaInternaDelPerfilSerializer(serializers.Serializer):
+    texto = serializers.CharField(allow_blank=True)
+    por = serializers.CharField(allow_null=True)
+    en = serializers.DateTimeField(allow_null=True)
+
+
+class MotivoDeReclamoSerializer(serializers.Serializer):
+    motivo = serializers.CharField()
+    cantidad = serializers.IntegerField()
+
+
+class ReclamoDelPerfilSerializer(serializers.Serializer):
+    caso = serializers.UUIDField()
+    codigo = serializers.CharField()
+    fecha = serializers.DateTimeField()
+    motivo = serializers.CharField()
+    detalle = serializers.CharField(allow_blank=True)
+    rehecho = serializers.CharField(allow_null=True, help_text='Código del caso que lo rehace')
+
+
+class ReclamosDelPerfilSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    #: Cuántos reclamos abrieron un caso nuevo para rehacer la pieza.
+    rehechos = serializers.IntegerField()
+    por_motivo = MotivoDeReclamoSerializer(many=True)
+    recientes = ReclamoDelPerfilSerializer(many=True)
+
+
 class PerfilSerializer(serializers.Serializer):
     profesional = ProfesionalDelPerfilSerializer()
+    #: Lo interno (S14e): la prioridad que puso Supervisión y la nota del equipo.
+    prioridad = PrioridadDelPerfilSerializer()
+    nota_interna = NotaInternaDelPerfilSerializer()
     casos = CuentasDelPerfilSerializer()
     primer_pedido = serializers.DateField(allow_null=True)
     ultimo_pedido = serializers.DateField(allow_null=True)
@@ -437,10 +569,11 @@ class PerfilSerializer(serializers.Serializer):
     por_mes = MesDelPerfilSerializer(many=True)
     cancelados = CanceladoDelPerfilSerializer(many=True)
     recientes = RecienteDelPerfilSerializer(many=True)
-    #: Todavía sin datos (vienen del ERP o de un registro que no existe): siempre vacío, nunca cero.
+    #: Todavía sin datos (vienen del ERP): siempre vacío, nunca cero.
     facturado = serializers.FloatField(allow_null=True)
     impagos = serializers.IntegerField(allow_null=True)
-    reclamos = serializers.IntegerField(allow_null=True)
+    #: Reclamos después de entregar (S14e): dato de producción, no del ERP.
+    reclamos = ReclamosDelPerfilSerializer()
 
 
 class PerfilView(LaboratorioScopedMixin, APIView):

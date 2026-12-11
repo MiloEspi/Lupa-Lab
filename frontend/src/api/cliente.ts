@@ -41,13 +41,17 @@ export class ErrorApi extends Error {
   }
 }
 
+/** Los errores de una lista anidada vienen como `[{material: ["..."]}, {}]`: nos quedamos con los textos. */
+const textos = (valor: unknown): string[] =>
+  Array.isArray(valor) ? valor.flatMap(textos) : valor && typeof valor === 'object' ? Object.values(valor).flatMap(textos) : valor == null ? [] : [String(valor)]
+
 /** DRF contesta `{detail: "..."}` o `{campo: ["..."]}`: lo pasamos a un mensaje y errores por campo. */
 function leerError(cuerpo: unknown) {
   const campos: Record<string, string[]> = {}
   let mensaje = 'Algo salió mal. Probá de nuevo en un rato.'
   if (cuerpo && typeof cuerpo === 'object') {
     for (const [clave, valor] of Object.entries(cuerpo)) {
-      const lista = Array.isArray(valor) ? valor.map(String) : [String(valor)]
+      const lista = textos(valor)
       if (clave === 'detail' || clave === 'non_field_errors') mensaje = lista[0]
       else campos[clave] = lista
     }

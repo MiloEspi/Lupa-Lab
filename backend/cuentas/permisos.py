@@ -29,6 +29,8 @@ class Accion(StrEnum):
     ENTREGAR = 'entregar'
     CANCELAR_CASO = 'cancelar_caso'
     PAUSAR_CASO = 'pausar_caso'
+    MARCAR_URGENTE = 'marcar_urgente'
+    QUITAR_URGENTE = 'quitar_urgente'
     COMENTAR = 'comentar'
     GESTIONAR_EQUIPO = 'gestionar_equipo'
     GESTIONAR_CATALOGO = 'gestionar_catalogo'
@@ -41,6 +43,14 @@ class Accion(StrEnum):
     VER_PERFILES = 'ver_perfiles'
     USAR_PIZARRON = 'usar_pizarron'
     VER_HOY = 'ver_hoy'
+    VER_PRIORIDADES = 'ver_prioridades'
+    CAMBIAR_PRIORIDAD_ODONTOLOGO = 'cambiar_prioridad_odontologo'
+    EDITAR_NOTA_INTERNA = 'editar_nota_interna'
+    REGISTRAR_RECLAMO = 'registrar_reclamo'
+    PLANIFICAR_DIA = 'planificar_dia'
+    VER_PLANES = 'ver_planes'
+    VER_CUMPLIMIENTO = 'ver_cumplimiento'
+    SUMAR_COLABORADOR = 'sumar_colaborador'
 
 
 _REC, _REV, _CAD, _PROD = Rol.RECEPCION, Rol.REVISION, Rol.CAD, Rol.PRODUCCION
@@ -60,6 +70,10 @@ _PERMISOS: dict[Accion, frozenset[str]] = {
     Accion.ENTREGAR: frozenset({_REC, _SUP}),
     Accion.CANCELAR_CASO: frozenset({_REC, _SUP}),
     Accion.PAUSAR_CASO: frozenset({_REC, _SUP}),
+    # Urgente (S14e): lo marca quien recibe el pedido; sacar la marca es de Supervisión, que es
+    # quien reordena el taller.
+    Accion.MARCAR_URGENTE: frozenset({_REC, _SUP}),
+    Accion.QUITAR_URGENTE: frozenset({_SUP}),
     Accion.COMENTAR: _TODO_EL_EQUIPO,
     Accion.GESTIONAR_EQUIPO: frozenset({_ADM}),
     Accion.GESTIONAR_CATALOGO: frozenset({_ADM}),
@@ -73,6 +87,22 @@ _PERMISOS: dict[Accion, frozenset[str]] = {
     # El pizarrón lo carga todo el equipo; "Hoy" lo mira el equipo y la pantalla de la tele.
     Accion.USAR_PIZARRON: _TODO_EL_EQUIPO,
     Accion.VER_HOY: _TODO_EL_EQUIPO | {_TELE},
+    # La cola de prioridades ("qué hago primero") la mira todo el equipo.
+    Accion.VER_PRIORIDADES: _TODO_EL_EQUIPO,
+    # Perfil del odontólogo (S14e): la prioridad reordena el taller, así que la decide Supervisión; la
+    # nota interna la escribe quien lo conoce (cualquiera del equipo); el reclamo lo toma quien habla
+    # con el odontólogo cuando vuelve una pieza.
+    Accion.CAMBIAR_PRIORIDAD_ODONTOLOGO: frozenset({_SUP}),
+    Accion.EDITAR_NOTA_INTERNA: _TODO_EL_EQUIPO,
+    Accion.REGISTRAR_RECLAMO: frozenset({_REC, _SUP}),
+    # Plan del día (S14f): cada uno toma sus etapas y todos ven los planes de todos, para
+    # organizarse con lo que viene. Si se cumplió lo ve solo Supervisión: no es un ranking.
+    Accion.PLANIFICAR_DIA: _TODO_EL_EQUIPO,
+    Accion.VER_PLANES: _TODO_EL_EQUIPO,
+    Accion.VER_CUMPLIMIENTO: frozenset({_SUP}),
+    # Colaboradores de una etapa (la hacen entre varios): cualquiera del equipo, pero además suma
+    # solo el responsable de la etapa o Supervisión, y se sale el colaborador mismo (casos/plan.py).
+    Accion.SUMAR_COLABORADOR: _TODO_EL_EQUIPO,
 }
 
 

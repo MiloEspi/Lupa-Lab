@@ -12,10 +12,9 @@ from django.utils import timezone
 
 from auditoria.models import Evento
 from cuentas.models import Membresia, Rol
-
 from pizarron import servicios as pizarron
 
-from . import servicios
+from . import prioridad, servicios
 from .models import Caso, EtapaTrabajo, Trabajo
 from .plazos import compromiso_vencido, es_habil, esta_demorada, no_llega
 
@@ -81,7 +80,9 @@ def _bloqueo(caso):
 
 def mis_cajas(membresia):
     """Las cajas cuya etapa en curso le toca a esta persona, lo urgente primero. Supervisión
-    no tiene cajas propias (ve todo en el tablero) y un trabajo terminado no es de nadie."""
+    no tiene cajas propias (ve todo en el tablero) y un trabajo terminado no es de nadie.
+    Con el plan del día (S14f): primero las que tomé, después las de mi rol que no tomó nadie y al
+    final las que tomó otro; dentro de cada grupo, el orden de siempre."""
     hoy, ahora = timezone.localdate(), timezone.now()
     etapas = (
         EtapaTrabajo.objects.filter(
@@ -90,7 +91,9 @@ def mis_cajas(membresia):
             estado=EtapaTrabajo.Estado.EN_CURSO,
             rol__in=membresia.roles,
         )
-        .select_related('trabajo__caso', 'trabajo__item__familia', 'compromiso_por__usuario')
+        .select_related(
+            'trabajo__caso__profesional', 'trabajo__item__familia', 'compromiso_por__usuario', 'asignada_a__usuario'
+        )
         .prefetch_related('trabajo__caso__trabajos__item__familia')
     )
     cajas = []
@@ -98,6 +101,8 @@ def mis_cajas(membresia):
         trabajo, caso = etapa.trabajo, etapa.trabajo.caso
         bloqueo = _bloqueo(caso)
         atrasado = caso.fecha_prometida is not None and caso.fecha_prometida < hoy
+        demorada = esta_demorada(etapa, ahora)
+        vencido = compromiso_vencido(etapa, ahora)
         cajas.append(
             {
                 'caso': caso.pk,
@@ -107,31 +112,52 @@ def mis_cajas(membresia):
                 'item': trabajo.item.nombre,
                 'material': trabajo.material,
                 'pieza': _piezas(trabajo),
+                'orden': etapa.orden,
+                'familia': trabajo.item.familia.nombre,
+                'color_familia': trabajo.item.familia.color,
                 'etapa': etapa.nombre,
                 'iniciada': etapa.iniciada_en is not None,
                 'fecha_prometida': caso.fecha_prometida,
                 'atrasado': atrasado,
                 'vence': etapa.vence,
-                'demorada': esta_demorada(etapa, ahora),
+                'demorada': demorada,
                 'bloqueo': bloqueo,
+                'urgente': caso.urgente,
+                'prioridad_odontologo': caso.profesional.prioridad,
                 **_compromiso(etapa),
-                'compromiso_vencido': compromiso_vencido(etapa, ahora),
+                'compromiso_vencido': vencido,
+                'asignada_a': _nombre(etapa.asignada_a) if etapa.asignada_a_id else None,
+                'es_mia': etapa.asignada_a_id == membresia.pk,
+                # Solo para ordenar: se quitan antes de devolver.
+                '_grupo': 0 if etapa.asignada_a_id == membresia.pk else 1 if etapa.asignada_a_id is None else 2,
+                '_nivel': prioridad.nivel(
+                    urgente=caso.urgente,
+                    cambio_sin_leer=bloqueo == 'cambio',
+                    # Pasarse de la hora que uno dijo es lo mismo que pasarse del vencimiento.
+                    demorada=demorada or vencido,
+                    no_llega=no_llega(etapa),
+                    atrasado=atrasado,
+                ),
             }
         )
-    # Frenadas (pausa o espera) al final: no se pueden trabajar. Después, el cambio sin leer
-    # (hay que leerlo antes de seguir), lo demorado, atrasado o que se pasó de la hora prometida,
-    # y por la hora que dijo (o el vencimiento) y la fecha; sin fecha, al final.
+    # El orden de qué hacer primero es uno solo (casos/prioridad.py): lo frenado (pausa o espera)
+    # al final, porque no se puede trabajar, y el resto por nivel y por la hora que dijo quien la
+    # tiene (o el vencimiento).
     cajas.sort(
         key=lambda c: (
-            c['bloqueo'] in ('pausa', 'espera'),
-            c['bloqueo'] != 'cambio',
-            not (c['atrasado'] or c['demorada'] or c['compromiso_vencido']),
-            c['fecha_prometida'] is None,
-            c['compromiso'] or c['vence'] or ahora,
-            c['fecha_prometida'] or hoy,
-            c['numero'],
+            c['_grupo'],
+            prioridad.clave(
+                c['_nivel'],
+                frenado=c['bloqueo'] in ('pausa', 'espera'),
+                cuando=c['compromiso'] or c['vence'],
+                fecha=c['fecha_prometida'],
+                numero=c['numero'],
+                prioridad_odontologo=c['prioridad_odontologo'],
+            ),
         )
     )
+    for c in cajas:
+        del c['_nivel'], c['_grupo']
     return cajas
 
 
@@ -148,7 +174,13 @@ def en_camino(membresia):
             estado=EtapaTrabajo.Estado.EN_CURSO,
         )
         .exclude(rol__in=roles)
-        .select_related('trabajo__caso', 'trabajo__item__familia', 'iniciada_por__usuario', 'compromiso_por__usuario')
+        .select_related(
+            'trabajo__caso',
+            'trabajo__item__familia',
+            'iniciada_por__usuario',
+            'compromiso_por__usuario',
+            'asignada_a__usuario',
+        )
         .prefetch_related('trabajo__etapas', 'trabajo__caso__trabajos__item__familia')
     )
     ahora = timezone.now()
@@ -169,15 +201,20 @@ def en_camino(membresia):
                 'etapa': etapa.nombre,
                 'sigue': siguiente.nombre,
                 'quien': etapa.iniciada_por.usuario.nombre_visible if etapa.iniciada_por_id else None,
+                # Quién la tomó en su plan del día (S14f), aunque todavía no la haya empezado.
+                'asignada_a': _nombre(etapa.asignada_a) if etapa.asignada_a_id else None,
                 'vence': etapa.vence,
                 'demorada': esta_demorada(etapa, ahora),
                 'bloqueo': _bloqueo(caso),
+                'urgente': caso.urgente,
                 **_compromiso(etapa),
             }
         )
-    # Por cuándo llega: la hora que dijo quien la tiene y, si no dijo, el vencimiento.
+    # Un urgente primero y, después, por cuándo llega: la hora que dijo quien la tiene y, si no
+    # dijo, el vencimiento.
     filas.sort(
         key=lambda f: (
+            prioridad.nivel(urgente=f['urgente']),
             f['compromiso'] is None,
             f['compromiso'] or f['vence'] or ahora,
             f['vence'] is None,
@@ -296,6 +333,8 @@ def despacho(laboratorio, fecha):
                 'trabajos': len(trabajos),
                 'estado': estado,
                 'bloqueo': _bloqueo(caso) if estado == 'falta' else None,
+                'urgente': caso.urgente,
+                'prioridad_odontologo': caso.profesional.prioridad,
                 **donde,
             }
         )
@@ -305,7 +344,15 @@ def despacho(laboratorio, fecha):
     claves = sorted(claves) + ([None] if None in grupos else [])
     for hora in claves:
         filas = grupos[hora]
-        filas.sort(key=lambda f: (orden_estado[f['estado']], not f['demorada'], f['codigo']))
+        filas.sort(
+            key=lambda f: (
+                orden_estado[f['estado']],
+                prioridad.nivel(urgente=f['urgente'], cambio_sin_leer=f['bloqueo'] == 'cambio', demorada=f['demorada']),
+                # Un mismo horario es un mismo vencimiento: desempata la prioridad del odontólogo.
+                prioridad.PESO_ODONTOLOGO.get(f['prioridad_odontologo'], 1),
+                f['codigo'],
+            )
+        )
         horarios.append(
             {
                 'hora': _hora(hora),
@@ -327,7 +374,142 @@ def hoy(laboratorio, fecha):
         'despachos': despacho(laboratorio, fecha)['horarios'],
         'notas': pizarron.notas_del_dia(laboratorio, fecha),
         'demoradas': demoradas,
+        'urgentes': urgentes(laboratorio),
     }
+
+
+def urgentes(laboratorio):
+    """Los urgentes abiertos, el último marcado primero: es lo que la tele muestra fijo arriba
+    ("dejan todo"). Dónde está cada uno, quién lo tiene y por qué es urgente."""
+    casos = (
+        _abiertos(laboratorio)
+        .filter(urgente=True)
+        .select_related('profesional', 'urgente_por__usuario')
+        .prefetch_related('trabajos__item__familia', 'trabajos__etapas__iniciada_por__usuario')
+        .order_by('-urgente_desde')
+    )
+    filas = []
+    for caso in casos:
+        trabajo = next((t for t in caso.trabajos.all() if t.etapa_actual is not None), None)
+        trabajo = trabajo or next(iter(caso.trabajos.all()), None)
+        actual = trabajo.etapa_actual if trabajo is not None else None
+        filas.append(
+            {
+                'caso': caso.pk,
+                'codigo': caso.codigo,
+                'item': trabajo.item.nombre if trabajo is not None else '',
+                'pieza': _piezas(trabajo) if trabajo is not None else '',
+                'profesional': caso.profesional.nombre_completo,
+                'etapa': actual.nombre if actual is not None else None,
+                'quien': actual.iniciada_por.usuario.nombre_visible if actual and actual.iniciada_por_id else None,
+                'fecha_prometida': caso.fecha_prometida,
+                'hora_despacho': _hora(caso.hora_despacho),
+                'bloqueo': _bloqueo(caso),
+                'motivo': caso.urgente_motivo,
+                'con_recargo': caso.urgente_con_recargo,
+                'desde': caso.urgente_desde,
+                'por': _nombre(caso.urgente_por),
+            }
+        )
+    return filas
+
+
+# --- Prioridades -------------------------------------------------------------------------------
+
+
+def prioridades(membresia):
+    """La cola de "qué hago primero" para todo el equipo (S14e): los casos que piden atención, cada
+    uno una vez, con su motivo más fuerte y los demás, en el orden de casos/prioridad.py. Lo que le
+    toca al rol de quien mira va marcado y, dentro de un mismo nivel, primero. Lo que va bien no
+    está: la cola es corta a propósito."""
+    laboratorio = membresia.laboratorio
+    ahora, hoy = timezone.now(), timezone.localdate()
+    roles = set(membresia.roles)
+    casos = (
+        _abiertos(laboratorio)
+        .select_related('profesional', 'urgente_por__usuario')
+        .prefetch_related(
+            'trabajos__item__familia',
+            'trabajos__etapas__iniciada_por__usuario',
+            'trabajos__etapas__compromiso_por__usuario',
+        )
+    )
+    filas = []
+    for caso in casos:
+        actuales = [(t, t.etapa_actual) for t in caso.trabajos.all()]
+        actuales = [(t, e) for t, e in actuales if e is not None]
+        demorada = any(esta_demorada(e, ahora) for _, e in actuales)
+        no_llega_ = any(no_llega(e) for _, e in actuales)
+        atrasado = caso.fecha_prometida is not None and caso.fecha_prometida < hoy
+        # Esperando: la revisión técnica todavía no la tomó nadie, o falta algo del odontólogo.
+        esperando = caso.en_espera or any(e.rol == Rol.REVISION and e.iniciada_en is None for _, e in actuales)
+        motivos = {
+            'urgente': caso.urgente,
+            'sin_leer': caso.cambio_pendiente_id is not None,
+            'demorada': demorada,
+            'no_llega': no_llega_,
+            'atrasado': atrasado,
+            'esperando': esperando,
+        }
+        activos = [nombre for nombre, es in motivos.items() if es]
+        if not activos:
+            continue
+        nivel = prioridad.nivel(
+            urgente=motivos['urgente'],
+            cambio_sin_leer=motivos['sin_leer'],
+            demorada=demorada,
+            no_llega=no_llega_,
+            atrasado=atrasado,
+            esperando=esperando,
+        )
+        # El trabajo que explica el motivo: el demorado o el que no llega; si no, el primero en curso.
+        foco = next(((t, e) for t, e in actuales if esta_demorada(e, ahora) or no_llega(e)), None)
+        foco = foco or (actuales[0] if actuales else None)
+        trabajo, etapa = foco if foco else (next(iter(caso.trabajos.all()), None), None)
+        le_toca = etapa is not None and etapa.rol in roles
+        filas.append(
+            {
+                'caso': caso.pk,
+                'codigo': caso.codigo,
+                'item': trabajo.item.nombre if trabajo is not None else '',
+                'pieza': _piezas(trabajo) if trabajo is not None else '',
+                'profesional': caso.profesional.nombre_completo,
+                'etapa': etapa.nombre if etapa is not None else None,
+                'rol': etapa.rol if etapa is not None else None,
+                'quien': etapa.iniciada_por.usuario.nombre_visible if etapa and etapa.iniciada_por_id else None,
+                'vence': etapa.vence if etapa is not None else None,
+                'fecha_prometida': caso.fecha_prometida,
+                'hora_despacho': _hora(caso.hora_despacho),
+                'bloqueo': _bloqueo(caso),
+                'urgente': caso.urgente,
+                'urgente_motivo': caso.urgente_motivo,
+                'urgente_con_recargo': caso.urgente_con_recargo,
+                'prioridad_odontologo': caso.profesional.prioridad,
+                'grupo': prioridad.NOMBRES[nivel],
+                'motivos': activos,
+                'le_toca': le_toca,
+                **(
+                    _compromiso(etapa)
+                    if etapa is not None
+                    else {'compromiso': None, 'compromiso_por': None, 'no_llega': False}
+                ),
+                '_clave': prioridad.clave(
+                    nivel,
+                    le_toca=le_toca,
+                    cuando=(etapa.compromiso or etapa.vence) if etapa is not None else None,
+                    fecha=caso.fecha_prometida,
+                    numero=caso.numero,
+                    prioridad_odontologo=caso.profesional.prioridad,
+                ),
+            }
+        )
+    filas.sort(key=lambda f: f['_clave'])
+    for fila in filas:
+        del fila['_clave']
+    totales = {nombre: 0 for nivel, nombre in prioridad.NOMBRES.items() if nivel != prioridad.Nivel.NORMAL}
+    for fila in filas:
+        totales[fila['grupo']] += 1
+    return {'hoy': hoy, 'casos': filas, 'totales': totales}
 
 
 # --- Tablero -----------------------------------------------------------------------------------
@@ -594,6 +776,7 @@ def _demoradas(laboratorio, ahora):
                 'fecha_prometida': caso.fecha_prometida,
                 'hora_despacho': _hora(caso.hora_despacho),
                 'bloqueo': _bloqueo(caso),
+                'urgente': caso.urgente,
                 'compromiso': etapa.compromiso,
                 'compromiso_por': _nombre(etapa.compromiso_por) if etapa.compromiso_por_id else None,
             }
@@ -602,8 +785,9 @@ def _demoradas(laboratorio, ahora):
 
 
 def _para_atender(atrasados, sin_leer, laboratorio, ahora, demoradas=None):
-    """Lo que Supervisión tiene que mirar ahora, por prioridad. Un mismo caso aparece una
-    vez, con el motivo más fuerte, y los otros motivos en `motivos`."""
+    """Lo que Supervisión tiene que mirar ahora, por prioridad (casos/prioridad.py): un urgente,
+    un cambio sin leer, lo demorado, lo que no llega, lo atrasado, lo que espera. Un mismo caso
+    aparece una vez, con el motivo más fuerte, y los otros motivos en `motivos`."""
     filas = {}
 
     def sumar(caso_id, tipo, fila):
@@ -612,11 +796,32 @@ def _para_atender(atrasados, sin_leer, laboratorio, ahora, demoradas=None):
         else:
             filas[caso_id] = {'tipo': tipo, 'motivos': [tipo], **fila}
 
-    for f in atrasados['casos']:
+    for f in urgentes(laboratorio):
         detalle = f'{f["item"]} {f["pieza"]}'.strip()
         detalle += f' en {f["etapa"]}' if f['etapa'] else ''
         detalle += f', {f["profesional"]}'
-        sumar(f['caso'], 'atrasado', {'caso': f['caso'], 'codigo': f['codigo'], 'detalle': detalle, 'dias': f['dias']})
+        if f['con_recargo']:
+            detalle += ' · con recargo'
+        if f['motivo']:
+            detalle += f' · {f["motivo"]}'
+        sumar(
+            f['caso'],
+            'urgente',
+            {'caso': f['caso'], 'codigo': f['codigo'], 'detalle': detalle, 'horas': int(_horas(f['desde'], ahora))},
+        )
+    for f in sin_leer['casos']:
+        campos = ', '.join(sorted({c['campo'] for c in f['cambios']})) or 'la ficha'
+        quienes = ', '.join(Rol(r).label for r in f['falta'])
+        sumar(
+            f['caso'],
+            'sin_leer',
+            {
+                'caso': f['caso'],
+                'codigo': f['codigo'],
+                'detalle': f'Cambió {campos}, falta {quienes}',
+                'horas': f['horas'],
+            },
+        )
     for f in (demoradas or {}).get('casos', []):
         if f['compromiso']:
             donde = f'{f["compromiso_por"] or "quien la tiene"} la termina {_cuando(f["compromiso"])}'
@@ -640,19 +845,11 @@ def _para_atender(atrasados, sin_leer, laboratorio, ahora, demoradas=None):
             'no_llega',
             {'caso': caso.pk, 'codigo': caso.codigo, 'detalle': detalle, 'horas': int(_horas(ahora, etapa.vence))},
         )
-    for f in sin_leer['casos']:
-        campos = ', '.join(sorted({c['campo'] for c in f['cambios']})) or 'la ficha'
-        quienes = ', '.join(Rol(r).label for r in f['falta'])
-        sumar(
-            f['caso'],
-            'sin_leer',
-            {
-                'caso': f['caso'],
-                'codigo': f['codigo'],
-                'detalle': f'Cambió {campos}, falta {quienes}',
-                'horas': f['horas'],
-            },
-        )
+    for f in atrasados['casos']:
+        detalle = f'{f["item"]} {f["pieza"]}'.strip()
+        detalle += f' en {f["etapa"]}' if f['etapa'] else ''
+        detalle += f', {f["profesional"]}'
+        sumar(f['caso'], 'atrasado', {'caso': f['caso'], 'codigo': f['codigo'], 'detalle': detalle, 'dias': f['dias']})
     esperando = (
         _abiertos(laboratorio)
         .filter(en_espera=True, espera_desde__lte=ahora - timedelta(hours=HORAS_DE_ESPERA))
@@ -694,7 +891,10 @@ def _para_atender(atrasados, sin_leer, laboratorio, ahora, demoradas=None):
                 'horas': int(_horas(evento.cuando, ahora)),
             },
         )
-    return list(filas.values())[:MAX_PARA_ATENDER]
+    # Cada motivo se sumó en orden de fuerza, así que ya viene ordenado; el sort estable deja
+    # explícito de dónde sale el orden y asegura que un urgente nunca quede fuera del tope.
+    ordenadas = sorted(filas.values(), key=lambda f: prioridad.nivel_de_motivo(f['tipo']))
+    return ordenadas[:MAX_PARA_ATENDER]
 
 
 def _piloto(laboratorio):

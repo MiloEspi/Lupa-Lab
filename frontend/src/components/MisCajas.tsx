@@ -19,6 +19,8 @@ import { Aviso } from '../ui/marco'
 import { ElegirHora } from './ElegirHora'
 import { ListaDeNotas } from './Pizarron'
 import { Card } from './ui/card'
+import { MarcaPrioridad } from './Odontologo'
+import { CintaUrgente } from './Urgente'
 
 type Caja = Esquemas['Caja']
 type EnCamino = Esquemas['EnCamino']
@@ -58,7 +60,12 @@ export function MisCajas() {
         <h2 id="mis-cajas-titulo" className="m-0 text-[19px] font-semibold">
           Mis cajas de hoy
         </h2>
-        {cajas.data && <span className="text-[14px] text-ink3">{lista.length}</span>}
+        <span className="flex items-baseline gap-3">
+          <Link to="/planes" className="text-[14px] font-medium text-acT">
+            Planes del equipo
+          </Link>
+          {cajas.data && <span className="text-[14px] text-ink3">{lista.length}</span>}
+        </span>
       </div>
       {cajas.error && <Aviso>{cajas.error.message}</Aviso>}
       {notas.length > 0 && (
@@ -75,18 +82,31 @@ export function MisCajas() {
           const m = marca(c)
           const frenada = c.bloqueo !== null
           return (
-            <li key={c.trabajo} className={cn('grid overflow-hidden rounded-[16px] border', c.bloqueo === 'cambio' ? 'border-wa bg-waS' : 'border-ln bg-sf')}>
+            <li
+              key={c.trabajo}
+              className={cn('grid overflow-hidden rounded-[16px] border', c.urgente ? 'border-2 border-ba bg-baS' : c.bloqueo === 'cambio' ? 'border-wa bg-waS' : 'border-ln bg-sf')}
+            >
+              {c.urgente && (
+                <div className="flex items-center justify-between gap-2 border-b border-ba px-3 py-1.5">
+                  <CintaUrgente />
+                  <span className="text-[13px] font-semibold text-ba">Primero</span>
+                </div>
+              )}
               <Link to={`/p/${c.caso}`} className="grid min-h-[64px] grid-cols-[auto_1fr_auto] items-center gap-3 p-3 text-ink no-underline hover:bg-sf2">
                 <span aria-hidden className="grid size-[46px] place-items-center rounded-[12px] bg-sf text-[17px] font-bold">
                   {c.pieza.split(',')[0] || '—'}
                 </span>
                 <span className="grid min-w-0 leading-snug">
-                  <strong className="font-semibold">{c.codigo}</strong>
+                  <strong className="font-semibold">
+                    {c.codigo} <MarcaPrioridad nivel={c.prioridad_odontologo} className="ml-1" />
+                  </strong>
                   <span className="truncate text-[14px] text-ink2">
                     {c.etapa}
                     {c.iniciada && ' · en mano'}
                     {c.material && `, ${c.material.toLowerCase()}`}
                   </span>
+                  {/* Plan del día (S14f): la tomó otro; si hay que hacerla, la reasigna Supervisión. */}
+                  {c.asignada_a && !c.es_mia && <span className="truncate text-[13px] font-medium text-wa">La tomó {c.asignada_a}</span>}
                 </span>
                 <span className="grid justify-items-end gap-1">
                   {m && <span className={cn('rounded-full px-2.5 py-1 text-[13px] font-semibold', m.clase)}>{m.texto}</span>}
@@ -100,7 +120,8 @@ export function MisCajas() {
                   <ElegirHora caso={c.caso} trabajo={c.trabajo} etapa={c.etapa} actual={c.compromiso} vence={c.vence} onCerrar={() => setEligiendo(null)} />
                 </div>
               ) : (
-                !frenada && (
+                !frenada &&
+                (!c.asignada_a || c.es_mia) && (
                   <button
                     type="button"
                     onClick={() => setEligiendo(c.trabajo)}
@@ -155,7 +176,7 @@ function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
       <ul className="m-0 grid list-none gap-1.5 p-0">
         {filas.map((f) => {
           const l = llegada(f)
-          const quien = f.compromiso_por ?? f.quien
+          const quien = f.asignada_a ?? f.compromiso_por ?? f.quien
           return (
             <li key={f.trabajo}>
               <Link
@@ -164,13 +185,14 @@ function VieneEnCamino({ filas }: { filas: EnCamino[] }) {
               >
                 <span className="grid min-w-0 leading-snug">
                   <span className="truncate">
+                    {f.urgente && <CintaUrgente className="mr-1.5 align-middle" />}
                     <strong className="font-semibold">{f.codigo}</strong>{' '}
                     <span className="text-ink2">
                       en {f.etapa}, después {f.sigue}
                     </span>
                   </span>
                   <span className="truncate text-[13px] text-ink3">
-                    {f.compromiso_por ? `Lo dijo ${f.compromiso_por}` : quien ? `La tiene ${quien}, sin hora` : 'Nadie la empezó todavía'}
+                    {f.compromiso && quien ? `Lo dijo ${quien}` : quien ? `La tiene ${quien}, sin hora` : 'Nadie la tomó todavía'}
                     {f.no_llega && f.vence && ` · vence ${momento(f.vence)}`}
                     {f.bloqueo && ' · frenada'}
                   </span>

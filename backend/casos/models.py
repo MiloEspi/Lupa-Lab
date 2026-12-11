@@ -69,6 +69,9 @@ class Caso(ModeloDeLaboratorio):
     llega_impresion = models.BooleanField(default=False)
     #: Cuánto tardó recepción en cargarlo: métrica del piloto (P12).
     segundos_carga = models.PositiveIntegerField(null=True, blank=True)
+    #: Alta rápida (S14e): entró con lo mínimo (odontólogo, trabajo, pieza, día) y falta el resto de
+    #: la ficha. No frena: Recepción la completa cuando llega la impresión (`rapida.completar_ficha`).
+    ficha_por_completar = models.BooleanField(default=False)
     #: La última versión que nadie confirmó todavía. Mientras haya una, el caso no avanza
     #: ("cambio sin confirmar" no es un estado: es una marca que frena en cualquier etapa).
     cambio_pendiente = models.ForeignKey(
@@ -87,6 +90,16 @@ class Caso(ModeloDeLaboratorio):
     pausado = models.BooleanField(default=False)
     pausa_desde = models.DateTimeField(null=True, blank=True)
     pausa_motivo = models.CharField(max_length=200, blank=True)
+    #: Urgente (S14e): el odontólogo pidió la pieza con prioridad, y paga un recargo. Es una marca
+    #: del caso, como la pausa, pero al revés: no frena, adelanta. Lupa Lab no maneja plata (D7):
+    #: `urgente_con_recargo` solo deja constancia; el cobro es del ERP.
+    urgente = models.BooleanField(default=False)
+    urgente_desde = models.DateTimeField(null=True, blank=True)
+    urgente_por = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
+    urgente_motivo = models.CharField(max_length=200, blank=True)
+    urgente_con_recargo = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-numero']
@@ -181,6 +194,15 @@ class EtapaTrabajo(models.Model):
         'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
     )
     compromiso_en = models.DateTimeField(null=True, blank=True)
+    #: Plan del día (S14f): quién la tomó. Tomar una etapa es comprometerse con una hora ("lista
+    #: para", en `compromiso`), también antes de que empiece; Supervisión asigna o reasigna.
+    asignada_a = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
+    asignada_por = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
+    asignada_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['orden']
@@ -196,6 +218,42 @@ class EtapaTrabajo(models.Model):
 
     def __str__(self):
         return f'{self.orden}. {self.nombre} ({self.get_estado_display()})'
+
+
+class CompromisoEtapa(models.Model):
+    """La historia de los compromisos de una etapa (S14f): cada vez que alguien la toma o cambia
+    la hora queda una fila. Sirve para comparar lo primero que se dijo con cuándo se terminó; la
+    etapa guarda solo el último. Si el trabajo vuelve a una etapa anterior, lo de esa vuelta deja de
+    estar vigente."""
+
+    etapa = models.ForeignKey(EtapaTrabajo, on_delete=models.CASCADE, related_name='compromisos')
+    #: Quién queda comprometido (puede no ser quien lo registró: Supervisión asigna).
+    membresia = models.ForeignKey('cuentas.Membresia', on_delete=models.PROTECT, related_name='+')
+    para = models.DateTimeField()
+    registrado_por = models.ForeignKey('cuentas.Membresia', on_delete=models.PROTECT, related_name='+')
+    creado = models.DateTimeField(auto_now_add=True)
+    vigente = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['creado']
+
+
+class ColaboradorEtapa(models.Model):
+    """Quien ayuda en una etapa que tiene otro (S14f): el Fresado lo hacen Juan y Mercedes. El
+    responsable sigue siendo uno (`asignada_a`): promete la hora y en él se mide el cumplimiento. Qué
+    hizo cada uno se cuenta en el comentario de la etapa. Lo suma el responsable o Supervisión."""
+
+    etapa = models.ForeignKey(EtapaTrabajo, on_delete=models.CASCADE, related_name='colaboraciones')
+    membresia = models.ForeignKey('cuentas.Membresia', on_delete=models.PROTECT, related_name='+')
+    sumado_por = models.ForeignKey('cuentas.Membresia', on_delete=models.PROTECT, related_name='+')
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado']
+        constraints = [models.UniqueConstraint(fields=['etapa', 'membresia'], name='colaborador_unico_por_etapa')]
+
+    def __str__(self):
+        return f'{self.membresia} en {self.etapa}'
 
 
 #: Lo que se puede cambiar de un trabajo con un cambio de ficha.
@@ -223,6 +281,8 @@ class RevisionFicha(ModeloBase):
     """
     Una versión de la ficha. Nunca se edita: un cambio crea la siguiente. La versión 1 es
     la del alta; cada cambio guarda la copia completa y, aparte, qué campos cambiaron.
+    Única excepción: en un alta rápida la versión 1 se termina de escribir al completar la ficha
+    (completar no es un cambio del odontólogo; mientras falte, no se registran cambios).
     """
 
     caso = models.ForeignKey(Caso, on_delete=models.CASCADE, related_name='fichas')

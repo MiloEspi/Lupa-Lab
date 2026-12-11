@@ -11,15 +11,21 @@ from catalogo.models import ItemCatalogo
 from cuentas.permisos import LaboratorioScopedMixin
 from directorio.models import Cliente, Profesional
 
-from . import servicios
+from . import donde, servicios
 from .models import CAMPOS_DE_FICHA, Caso, EtapaTrabajo, RevisionFicha, RevisionTecnica, Trabajo
 from .plazos import no_llega
 from .validadores import normalizar_color, validar_piezas
+from .views_donde import SemaforoSerializer
 
 #: Las horas viajan como "09:00": así se muestran y así se eligen.
 FORMATO_HORA = '%H:%M'
 
 # --- Lectura -----------------------------------------------------------------------------
+
+
+class AsignadaSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    nombre = serializers.CharField()
 
 
 class EtapaSerializer(serializers.ModelSerializer):
@@ -31,10 +37,26 @@ class EtapaSerializer(serializers.ModelSerializer):
     compromiso_por = serializers.CharField(source='compromiso_por.usuario.nombre_visible', default=None, read_only=True)
     #: El compromiso es posterior al vencimiento de la etapa.
     no_llega = serializers.SerializerMethodField()
+    #: Quién la tomó en su plan del día (S14f); el compromiso es "lista para".
+    asignada_a = serializers.SerializerMethodField()
+    #: Quienes ayudan al responsable (la hacen entre varios), en el orden en que se sumaron.
+    colaboradores = serializers.SerializerMethodField()
 
     @extend_schema_field(bool)
     def get_no_llega(self, etapa):
         return no_llega(etapa)
+
+    @extend_schema_field(AsignadaSerializer(allow_null=True))
+    def get_asignada_a(self, etapa):
+        if etapa.asignada_a_id is None:
+            return None
+        return {'id': etapa.asignada_a_id, 'nombre': etapa.asignada_a.usuario.nombre_visible}
+
+    @extend_schema_field(AsignadaSerializer(many=True))
+    def get_colaboradores(self, etapa):
+        return [
+            {'id': c.membresia_id, 'nombre': c.membresia.usuario.nombre_visible} for c in etapa.colaboraciones.all()
+        ]
 
     class Meta:
         model = EtapaTrabajo
@@ -55,6 +77,8 @@ class EtapaSerializer(serializers.ModelSerializer):
             'compromiso',
             'compromiso_por',
             'no_llega',
+            'asignada_a',
+            'colaboradores',
         ]
         read_only_fields = fields
 
@@ -149,6 +173,14 @@ class CasoSerializer(serializers.ModelSerializer):
     profesional = serializers.SerializerMethodField()
     trabajos = TrabajoSerializer(many=True, read_only=True)
     cambio_pendiente = serializers.SerializerMethodField()
+    #: Quién lo marcó como urgente (S14e); vacío si no lo es.
+    urgente_por = serializers.CharField(source='urgente_por.usuario.nombre_visible', default=None, read_only=True)
+    #: El estado en una frase y un color, arriba del caso (S14e): "Se demora en Fresado...".
+    semaforo = serializers.SerializerMethodField()
+
+    @extend_schema_field(SemaforoSerializer)
+    def get_semaforo(self, caso):
+        return donde.semaforo(caso)
 
     @extend_schema_field(CambioPendienteSerializer(allow_null=True))
     def get_cambio_pendiente(self, caso):
@@ -187,12 +219,19 @@ class CasoSerializer(serializers.ModelSerializer):
             'pausado',
             'pausa_desde',
             'pausa_motivo',
+            'urgente',
+            'urgente_desde',
+            'urgente_por',
+            'urgente_motivo',
+            'urgente_con_recargo',
             'orden_origen',
             'orden_numero',
             'orden_fecha',
             'orden_firmada',
             'llega_impresion',
             'segundos_carga',
+            'ficha_por_completar',
+            'semaforo',
             'trabajos',
         ]
         read_only_fields = fields
@@ -262,6 +301,9 @@ class CasoNuevoSerializer(serializers.Serializer):
     llega_impresion = serializers.BooleanField(required=False, default=False)
     segundos_carga = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=0)
     pasar_a_revision = serializers.BooleanField(required=False, default=False)
+    urgente = serializers.BooleanField(required=False, default=False)
+    urgente_motivo = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    urgente_con_recargo = serializers.BooleanField(required=False, default=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -305,15 +347,21 @@ class CancelarSerializer(serializers.Serializer):
 
 
 def _con_todo(queryset):
-    return queryset.select_related('cliente', 'profesional', 'cambio_pendiente__creada_por').prefetch_related(
+    return queryset.select_related(
+        # El laboratorio: el semáforo calcula la hora del despacho con su fin de jornada.
+        'laboratorio', 'cliente', 'profesional', 'cambio_pendiente__creada_por', 'urgente_por__usuario'
+    ).prefetch_related(
         Prefetch(
             'trabajos',
             queryset=Trabajo.objects.select_related('item__familia').prefetch_related(
                 Prefetch(
                     'etapas',
                     queryset=EtapaTrabajo.objects.select_related(
-                        'hecha_por__usuario', 'iniciada_por__usuario', 'compromiso_por__usuario'
-                    ),
+                        'hecha_por__usuario',
+                        'iniciada_por__usuario',
+                        'compromiso_por__usuario',
+                        'asignada_a__usuario',
+                    ).prefetch_related('colaboraciones__membresia__usuario'),
                 ),
             ),
         ),
@@ -366,6 +414,8 @@ class CasosView(LaboratorioScopedMixin, APIView):
             if digitos:
                 condicion |= Q(numero=int(digitos))
             casos = casos.filter(condicion)
+        # Los urgentes arriba, también en las listas (la bandeja de Revisión, el navegador de casos).
+        casos = casos.order_by('-urgente', '-numero')
         paginado = Paginado()
         pagina = paginado.paginate_queryset(_con_todo(casos), request, view=self)
         return paginado.get_paginated_response(CasoSerializer(pagina, many=True).data)
@@ -457,6 +507,32 @@ class PausarView(LaboratorioScopedMixin, APIView):
         datos = PausarSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         servicios.pausar(request, self.get_scoped_object(request, Caso, pk=pk), datos.validated_data['motivo'])
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
+class UrgenteSerializer(serializers.Serializer):
+    motivo = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    con_recargo = serializers.BooleanField(required=False, default=False)
+
+
+class UrgenteView(LaboratorioScopedMixin, APIView):
+    """Marca el caso como urgente (S14e): Recepción o Supervisión."""
+
+    @extend_schema(request=UrgenteSerializer, responses=CasoSerializer)
+    def post(self, request, pk):
+        datos = UrgenteSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        caso = self.get_scoped_object(request, Caso, pk=pk)
+        servicios.marcar_urgente(request, caso, **datos.validated_data)
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
+class QuitarUrgenteView(LaboratorioScopedMixin, APIView):
+    """Saca la marca de urgente: solo Supervisión."""
+
+    @extend_schema(request=None, responses=CasoSerializer)
+    def post(self, request, pk):
+        servicios.quitar_urgente(request, self.get_scoped_object(request, Caso, pk=pk))
         return Response(CasoSerializer(get_caso(self, request, pk)).data)
 
 

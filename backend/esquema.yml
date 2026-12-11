@@ -275,6 +275,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Yo'
           description: ''
+  /api/buscar:
+    get:
+      operationId: buscar_retrieve
+      description: 'El buscador de todas las pantallas (Ctrl+K): contesta en una línea
+        dónde está cada caso.'
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Número, paciente, odontólogo, clínica o pieza
+        required: true
+      tags:
+      - buscar
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Busqueda'
+          description: ''
   /api/casos:
     get:
       operationId: casos_retrieve
@@ -653,6 +676,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/Caso'
           description: ''
+  /api/casos/{id}/completar:
+    post:
+      operationId: casos_completar_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletarFichaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompletarFichaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompletarFichaRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
   /api/casos/{id}/despachar:
     post:
       operationId: casos_despachar_create
@@ -913,6 +973,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Caso'
           description: ''
+  /api/casos/{id}/reclamos:
+    get:
+      operationId: casos_reclamos_retrieve
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReclamosDelCaso'
+          description: ''
+    post:
+      operationId: casos_reclamos_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NuevoReclamoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NuevoReclamoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NuevoReclamoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reclamo'
+          description: ''
   /api/casos/{id}/revision:
     get:
       operationId: casos_revision_retrieve
@@ -1002,6 +1125,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/EstadoRevision'
           description: ''
+  /api/casos/{id}/tiempos:
+    get:
+      operationId: casos_tiempos_retrieve
+      description: 'La línea de tiempo del caso: cuánto esperó cada etapa en la fila
+        y cuánto se trabajó.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tiempos'
+          description: ''
   /api/casos/{id}/trabajos/{trabajo}/avanzar:
     post:
       operationId: casos_trabajos_avanzar_create
@@ -1064,6 +1210,169 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/CompromisoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/colaboradores:
+    post:
+      operationId: casos_trabajos_etapas_colaboradores_create
+      description: Sumar a alguien que hace la etapa junto con quien la tiene.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: orden
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: trabajo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColaboradorRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ColaboradorRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ColaboradorRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/colaboradores/{membresia}:
+    delete:
+      operationId: casos_trabajos_etapas_colaboradores_destroy
+      description: Sacar a un colaborador (o salirse).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: membresia
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: orden
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: trabajo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/soltar:
+    post:
+      operationId: casos_trabajos_etapas_soltar_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: orden
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: trabajo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/trabajos/{trabajo}/etapas/{orden}/tomar:
+    post:
+      operationId: casos_trabajos_etapas_tomar_create
+      description: Tomar una etapa para el plan del día, o (Supervisión) asignársela
+        a alguien.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: orden
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: trabajo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TomarRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TomarRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TomarRequest'
         required: true
       security:
       - cookieAuth: []
@@ -1190,6 +1499,61 @@ paths:
       - cookieAuth: []
       responses:
         '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/urgente:
+    post:
+      operationId: casos_urgente_create
+      description: 'Marca el caso como urgente (S14e): Recepción o Supervisión.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UrgenteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UrgenteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UrgenteRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
+  /api/casos/{id}/urgente/quitar:
+    post:
+      operationId: casos_urgente_quitar_create
+      description: 'Saca la marca de urgente: solo Supervisión.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
           content:
             application/json:
               schema:
@@ -1383,6 +1747,29 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/casos/{id}/vistazo:
+    get:
+      operationId: casos_vistazo_retrieve
+      description: 'Lo que se ve al pasar el mouse por una caja: para reconocer el
+        trabajo y decidir si tomarlo.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vistazo'
+          description: ''
   /api/casos/carga:
     get:
       operationId: casos_carga_list
@@ -1408,6 +1795,37 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CargaDia'
+          description: ''
+  /api/casos/rapida:
+    post:
+      operationId: casos_rapida_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AltaRapidaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AltaRapidaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AltaRapidaRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
           description: ''
   /api/catalogo:
     get:
@@ -2223,6 +2641,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConfigDelPizarron'
           description: ''
+  /api/laboratorio/reclamos:
+    get:
+      operationId: laboratorio_reclamos_retrieve
+      description: |-
+        Los motivos de reclamo del laboratorio. Los lee quien registra o mira reclamos; los cambia
+        Administración, como los tipos de nota del pizarrón.
+      tags:
+      - laboratorio
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Motivos'
+          description: ''
+    put:
+      operationId: laboratorio_reclamos_update
+      description: |-
+        Los motivos de reclamo del laboratorio. Los lee quien registra o mira reclamos; los cambia
+        Administración, como los tipos de nota del pizarrón.
+      tags:
+      - laboratorio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotivosRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MotivosRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MotivosRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Motivos'
+          description: ''
   /api/pizarron/notas:
     get:
       operationId: pizarron_notas_list
@@ -2376,6 +2839,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/NotaDelDia'
           description: ''
+  /api/planes:
+    get:
+      operationId: planes_retrieve
+      description: 'Los planes de todo el equipo: hoy y el próximo día hábil.'
+      tags:
+      - planes
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Planes'
+          description: ''
   /api/profesionales:
     get:
       operationId: profesionales_list
@@ -2504,6 +2982,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/Profesional'
           description: ''
+  /api/profesionales/{id}/interno:
+    get:
+      operationId: profesionales_interno_retrieve
+      description: 'La prioridad y la nota interna: para la tira del caso y de Revisión.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - profesionales
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interno'
+          description: ''
+  /api/profesionales/{id}/nota-interna:
+    post:
+      operationId: profesionales_nota_interna_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - profesionales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotaInternaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotaInternaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotaInternaRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interno'
+          description: ''
   /api/profesionales/{id}/perfil:
     get:
       operationId: profesionales_perfil_retrieve
@@ -2529,6 +3067,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Perfil'
+          description: ''
+  /api/profesionales/{id}/prioridad:
+    post:
+      operationId: profesionales_prioridad_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - profesionales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrioridadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrioridadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrioridadRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interno'
           description: ''
   /api/salud:
     get:
@@ -2611,6 +3187,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/MisCajas'
           description: ''
+  /api/vistas/para-tomar:
+    get:
+      operationId: vistas_para_tomar_retrieve
+      description: |-
+        Lo que puedo sumar a mi día, en Mis cajas: lo que ya está en mi rol, lo que llega dentro del
+        plan y, para verlo venir, lo que está más lejos.
+      tags:
+      - vistas
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParaTomar'
+          description: ''
+  /api/vistas/prioridades:
+    get:
+      operationId: vistas_prioridades_retrieve
+      description: La cola de "qué hago primero" para todo el equipo (S14e). Solo
+        lectura.
+      tags:
+      - vistas
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prioridades'
+          description: ''
   /api/vistas/tablero:
     get:
       operationId: vistas_tablero_retrieve
@@ -2678,6 +3287,46 @@ components:
       - id
       - nombre
       - tipo
+    AltaRapidaRequest:
+      type: object
+      properties:
+        profesional:
+          type: string
+          format: uuid
+        cliente:
+          type: string
+          format: uuid
+          nullable: true
+          description: Solo si el odontólogo trabaja con varias clínicas.
+        item:
+          type: string
+          format: uuid
+        piezas:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 2
+          description: 'FDI: ["36"]'
+          maxItems: 32
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          format: time
+          nullable: true
+        llega_impresion:
+          type: boolean
+          default: true
+        segundos_carga:
+          type: integer
+          minimum: 0
+          nullable: true
+      required:
+      - item
+      - profesional
     Archivo:
       type: object
       properties:
@@ -2759,6 +3408,17 @@ components:
       description: |-
         * `pendiente` - Subiendo
         * `listo` - Listo
+    Asignada:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+      required:
+      - id
+      - nombre
     Atrasado:
       type: object
       properties:
@@ -2820,6 +3480,15 @@ components:
         * `cambio` - cambio
         * `pausa` - pausa
         * `espera` - espera
+    Busqueda:
+      type: object
+      properties:
+        resultados:
+          type: array
+          items:
+            $ref: '#/components/schemas/Resultado'
+      required:
+      - resultados
     Caja:
       type: object
       description: 'La hora que dijo quien tiene la etapa (S14c): "lo termino a las
@@ -2850,6 +3519,12 @@ components:
           type: string
         pieza:
           type: string
+        orden:
+          type: integer
+        familia:
+          type: string
+        color_familia:
+          type: string
         etapa:
           type: string
         iniciada:
@@ -2873,24 +3548,40 @@ components:
           - $ref: '#/components/schemas/NullEnum'
         compromiso_vencido:
           type: boolean
+        asignada_a:
+          type: string
+          nullable: true
+        es_mia:
+          type: boolean
+        urgente:
+          type: boolean
+        prioridad_odontologo:
+          $ref: '#/components/schemas/NivelEnum'
       required:
+      - asignada_a
       - atrasado
       - bloqueo
       - caso
       - codigo
+      - color_familia
       - compromiso
       - compromiso_por
       - compromiso_vencido
       - demorada
+      - es_mia
       - etapa
+      - familia
       - fecha_prometida
       - iniciada
       - item
       - material
       - no_llega
       - numero
+      - orden
       - pieza
+      - prioridad_odontologo
       - trabajo
+      - urgente
       - vence
     CambiarPasswordRequest:
       type: object
@@ -3087,7 +3778,7 @@ components:
           nullable: true
         estado:
           allOf:
-          - $ref: '#/components/schemas/CasoEstadoEnum'
+          - $ref: '#/components/schemas/Estado72aEnum'
           readOnly: true
         observaciones:
           type: string
@@ -3126,6 +3817,23 @@ components:
         pausa_motivo:
           type: string
           readOnly: true
+        urgente:
+          type: boolean
+          readOnly: true
+        urgente_desde:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        urgente_por:
+          type: string
+          readOnly: true
+        urgente_motivo:
+          type: string
+          readOnly: true
+        urgente_con_recargo:
+          type: boolean
+          readOnly: true
         orden_origen:
           readOnly: true
           oneOf:
@@ -3149,6 +3857,13 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        ficha_por_completar:
+          type: boolean
+          readOnly: true
+        semaforo:
+          allOf:
+          - $ref: '#/components/schemas/Semaforo'
+          readOnly: true
         trabajos:
           type: array
           items:
@@ -3164,6 +3879,7 @@ components:
       - estado
       - fecha_ingreso
       - fecha_prometida
+      - ficha_por_completar
       - hora_despacho
       - id
       - llega_impresion
@@ -3180,18 +3896,25 @@ components:
       - pausado
       - profesional
       - segundos_carga
+      - semaforo
       - trabajos
+      - urgente
+      - urgente_con_recargo
+      - urgente_desde
+      - urgente_motivo
+      - urgente_por
       - version_ficha
-    CasoEstadoEnum:
-      enum:
-      - abierto
-      - entregado
-      - cancelado
-      type: string
-      description: |-
-        * `abierto` - Abierto
-        * `entregado` - Entregado
-        * `cancelado` - Cancelado
+    CasoEnlazado:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+      required:
+      - codigo
+      - id
     CasoNuevoRequest:
       type: object
       properties:
@@ -3246,6 +3969,16 @@ components:
           minimum: 0
           nullable: true
         pasar_a_revision:
+          type: boolean
+          default: false
+        urgente:
+          type: boolean
+          default: false
+        urgente_motivo:
+          type: string
+          default: ''
+          maxLength: 200
+        urgente_con_recargo:
           type: boolean
           default: false
       required:
@@ -3392,6 +4125,40 @@ components:
           maxLength: 160
       required:
       - razon_social
+    ColaboradorRequest:
+      type: object
+      properties:
+        membresia:
+          type: string
+          format: uuid
+          description: A quién se suma.
+      required:
+      - membresia
+    ColorEnum:
+      enum:
+      - bien
+      - atencion
+      - problema
+      - cerrado
+      type: string
+      description: |-
+        * `bien` - bien
+        * `atencion` - atencion
+        * `problema` - problema
+        * `cerrado` - cerrado
+    CompletarFichaRequest:
+      type: object
+      properties:
+        paciente:
+          type: string
+          description: Solo iniciales.
+          maxLength: 12
+        observaciones:
+          type: string
+        trabajos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrabajoACompletarRequest'
     CompromisoRequest:
       type: object
       properties:
@@ -3464,6 +4231,29 @@ components:
       - cancelados
       - entregados
       - total
+    Cumplimiento:
+      type: object
+      properties:
+        a_tiempo:
+          type: integer
+        tarde:
+          type: integer
+        no_llego:
+          type: integer
+      required:
+      - a_tiempo
+      - no_llego
+      - tarde
+    CumplimientoEnum:
+      enum:
+      - a_tiempo
+      - tarde
+      - no_llego
+      type: string
+      description: |-
+        * `a_tiempo` - a_tiempo
+        * `tarde` - tarde
+        * `no_llego` - no_llego
     DecisionEnum:
       enum:
       - aprobar
@@ -3520,6 +4310,8 @@ components:
         compromiso_por:
           type: string
           nullable: true
+        urgente:
+          type: boolean
       required:
       - bloqueo
       - caso
@@ -3535,6 +4327,7 @@ components:
       - profesional
       - quien
       - rol
+      - urgente
       - vence
     Demoradas:
       type: object
@@ -3663,6 +4456,9 @@ components:
         quien:
           type: string
           nullable: true
+        asignada_a:
+          type: string
+          nullable: true
         vence:
           type: string
           format: date-time
@@ -3674,7 +4470,10 @@ components:
           oneOf:
           - $ref: '#/components/schemas/BloqueoEnum'
           - $ref: '#/components/schemas/NullEnum'
+        urgente:
+          type: boolean
       required:
+      - asignada_a
       - bloqueo
       - caso
       - codigo
@@ -3688,6 +4487,7 @@ components:
       - quien
       - sigue
       - trabajo
+      - urgente
       - vence
     Entregas:
       type: object
@@ -3709,6 +4509,26 @@ components:
       required:
       - a_tiempo
       - entregados
+    Estado72aEnum:
+      enum:
+      - abierto
+      - entregado
+      - cancelado
+      type: string
+      description: |-
+        * `abierto` - Abierto
+        * `entregado` - Entregado
+        * `cancelado` - Cancelado
+    EstadoB33Enum:
+      enum:
+      - pendiente
+      - en_curso
+      - hecha
+      type: string
+      description: |-
+        * `pendiente` - Pendiente
+        * `en_curso` - En curso
+        * `hecha` - Hecha
     EstadoRevision:
       type: object
       properties:
@@ -3756,7 +4576,7 @@ components:
           readOnly: true
         estado:
           allOf:
-          - $ref: '#/components/schemas/EtapaEstadoEnum'
+          - $ref: '#/components/schemas/EstadoB33Enum'
           readOnly: true
         inicio:
           type: string
@@ -3800,7 +4620,19 @@ components:
         no_llega:
           type: boolean
           readOnly: true
+        asignada_a:
+          allOf:
+          - $ref: '#/components/schemas/Asignada'
+          nullable: true
+          readOnly: true
+        colaboradores:
+          type: array
+          items:
+            $ref: '#/components/schemas/Asignada'
+          readOnly: true
       required:
+      - asignada_a
+      - colaboradores
       - compromiso
       - compromiso_por
       - dias
@@ -3833,6 +4665,25 @@ components:
       - orden
       - rol
       - total
+    EtapaDeVistazo:
+      type: object
+      properties:
+        nombre:
+          type: string
+        estado:
+          type: string
+        quien:
+          type: string
+          nullable: true
+        compromiso:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - compromiso
+      - estado
+      - nombre
+      - quien
     EtapaDelTablero:
       type: object
       properties:
@@ -3851,16 +4702,6 @@ components:
       - espera
       - horas
       - nombre
-    EtapaEstadoEnum:
-      enum:
-      - pendiente
-      - en_curso
-      - hecha
-      type: string
-      description: |-
-        * `pendiente` - Pendiente
-        * `en_curso` - En curso
-        * `hecha` - Hecha
     Evento:
       type: object
       properties:
@@ -4026,6 +4867,10 @@ components:
           oneOf:
           - $ref: '#/components/schemas/BloqueoEnum'
           - $ref: '#/components/schemas/NullEnum'
+        urgente:
+          type: boolean
+        prioridad_odontologo:
+          $ref: '#/components/schemas/NivelEnum'
       required:
       - bloqueo
       - caso
@@ -4039,10 +4884,12 @@ components:
       - item
       - no_llega
       - pieza
+      - prioridad_odontologo
       - profesional
       - quien
       - rol
       - trabajos
+      - urgente
       - vence
     FilaDeDespachoEstadoEnum:
       enum:
@@ -4054,6 +4901,111 @@ components:
         * `listo` - listo
         * `falta` - falta
         * `despachado` - despachado
+    FilaDePrioridad:
+      type: object
+      description: 'La hora que dijo quien tiene la etapa (S14c): "lo termino a las
+        14".'
+      properties:
+        compromiso:
+          type: string
+          format: date-time
+          nullable: true
+        compromiso_por:
+          type: string
+          nullable: true
+        no_llega:
+          type: boolean
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        item:
+          type: string
+        pieza:
+          type: string
+        profesional:
+          type: string
+        etapa:
+          type: string
+          nullable: true
+        rol:
+          type: string
+          nullable: true
+        quien:
+          type: string
+          nullable: true
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          nullable: true
+        bloqueo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BloqueoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        urgente:
+          type: boolean
+        urgente_motivo:
+          type: string
+        urgente_con_recargo:
+          type: boolean
+        prioridad_odontologo:
+          $ref: '#/components/schemas/NivelEnum'
+        grupo:
+          $ref: '#/components/schemas/GrupoEnum'
+        motivos:
+          type: array
+          items:
+            $ref: '#/components/schemas/MotivosEnum'
+        le_toca:
+          type: boolean
+      required:
+      - bloqueo
+      - caso
+      - codigo
+      - compromiso
+      - compromiso_por
+      - etapa
+      - fecha_prometida
+      - grupo
+      - hora_despacho
+      - item
+      - le_toca
+      - motivos
+      - no_llega
+      - pieza
+      - prioridad_odontologo
+      - profesional
+      - quien
+      - rol
+      - urgente
+      - urgente_con_recargo
+      - urgente_motivo
+      - vence
+    GrupoEnum:
+      enum:
+      - urgente
+      - sin_leer
+      - demorada
+      - no_llega
+      - atrasado
+      - esperando
+      type: string
+      description: |-
+        * `urgente` - urgente
+        * `sin_leer` - sin_leer
+        * `demorada` - demorada
+        * `no_llega` - no_llega
+        * `atrasado` - atrasado
+        * `esperando` - esperando
     HechaRequest:
       type: object
       properties:
@@ -4139,11 +5091,16 @@ components:
             $ref: '#/components/schemas/NotaDelDia'
         demoradas:
           $ref: '#/components/schemas/Demoradas'
+        urgentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/UrgenteDeHoy'
       required:
       - demoradas
       - despachos
       - fecha
       - notas
+      - urgentes
     IngresarRequest:
       type: object
       properties:
@@ -4157,6 +5114,39 @@ components:
       required:
       - email
       - password
+    Interno:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        prioridad:
+          $ref: '#/components/schemas/NivelEnum'
+        prioridad_motivo:
+          type: string
+        prioridad_por:
+          type: string
+          nullable: true
+        prioridad_desde:
+          type: string
+          format: date-time
+          nullable: true
+        nota_interna:
+          type: string
+        nota_interna_por:
+          type: string
+          nullable: true
+        nota_interna_en:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - nota_interna
+      - nota_interna_en
+      - prioridad
+      - prioridad_desde
+      - prioridad_motivo
     Invitacion:
       type: object
       properties:
@@ -4289,6 +5279,72 @@ components:
       - id
       - nombre
       - plantilla_etapas
+    ItemDePlan:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        trabajo:
+          type: string
+          format: uuid
+        orden:
+          type: integer
+        codigo:
+          type: string
+        item:
+          type: string
+        familia:
+          type: string
+        color_familia:
+          type: string
+        pieza:
+          type: string
+        etapa:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoB33Enum'
+        para:
+          type: string
+          format: date-time
+          nullable: true
+        iniciada:
+          type: boolean
+        hecha:
+          type: string
+          format: date-time
+          nullable: true
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        no_llega:
+          type: boolean
+        urgente:
+          type: boolean
+        cumplimiento:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/CumplimientoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - caso
+      - codigo
+      - color_familia
+      - cumplimiento
+      - estado
+      - etapa
+      - familia
+      - hecha
+      - iniciada
+      - item
+      - no_llega
+      - orden
+      - para
+      - pieza
+      - trabajo
+      - urgente
+      - vence
     ItemRequest:
       type: object
       properties:
@@ -4595,6 +5651,88 @@ components:
       - en_camino
       - notas
       - terminadas_hoy
+    MotivoDeReclamo:
+      type: object
+      properties:
+        motivo:
+          type: string
+        cantidad:
+          type: integer
+      required:
+      - cantidad
+      - motivo
+    MotivoEnum:
+      enum:
+      - bien
+      - listo
+      - sin_leer
+      - pausa
+      - espera
+      - demorada
+      - no_llega
+      - atrasado
+      - entregado
+      - cancelado
+      type: string
+      description: |-
+        * `bien` - bien
+        * `listo` - listo
+        * `sin_leer` - sin_leer
+        * `pausa` - pausa
+        * `espera` - espera
+        * `demorada` - demorada
+        * `no_llega` - no_llega
+        * `atrasado` - atrasado
+        * `entregado` - entregado
+        * `cancelado` - cancelado
+    Motivos:
+      type: object
+      properties:
+        motivos:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 20
+      required:
+      - motivos
+    MotivosEnum:
+      enum:
+      - urgente
+      - sin_leer
+      - demorada
+      - no_llega
+      - atrasado
+      - esperando
+      type: string
+      description: |-
+        * `urgente` - urgente
+        * `sin_leer` - sin_leer
+        * `demorada` - demorada
+        * `no_llega` - no_llega
+        * `atrasado` - atrasado
+        * `esperando` - esperando
+    MotivosRequest:
+      type: object
+      properties:
+        motivos:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 20
+      required:
+      - motivos
+    NivelEnum:
+      enum:
+      - alta
+      - normal
+      - baja
+      type: string
+      description: |-
+        * `alta` - Alta
+        * `normal` - Normal
+        * `baja` - Baja
     Nota:
       type: object
       properties:
@@ -4783,6 +5921,30 @@ components:
       required:
       - texto
       - tipo
+    NotaInternaDelPerfil:
+      type: object
+      properties:
+        texto:
+          type: string
+        por:
+          type: string
+          nullable: true
+        en:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - en
+      - por
+      - texto
+    NotaInternaRequest:
+      type: object
+      properties:
+        texto:
+          type: string
+          maxLength: 2000
+      required:
+      - texto
     NotaRequest:
       type: object
       properties:
@@ -4809,6 +5971,26 @@ components:
       - x
       - y
       - z
+    NuevoReclamoRequest:
+      type: object
+      properties:
+        motivo:
+          type: string
+          minLength: 1
+          maxLength: 40
+        detalle:
+          type: string
+          default: ''
+          maxLength: 500
+        rehacer:
+          type: boolean
+          default: false
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - motivo
     NullEnum:
       enum:
       - null
@@ -4859,20 +6041,45 @@ components:
       - tipo
     ParaAtenderTipoEnum:
       enum:
-      - atrasado
+      - urgente
+      - sin_leer
       - demorada
       - no_llega
-      - sin_leer
+      - atrasado
       - espera
       - problema
       type: string
       description: |-
-        * `atrasado` - atrasado
+        * `urgente` - urgente
+        * `sin_leer` - sin_leer
         * `demorada` - demorada
         * `no_llega` - no_llega
-        * `sin_leer` - sin_leer
+        * `atrasado` - atrasado
         * `espera` - espera
         * `problema` - problema
+    ParaTomar:
+      type: object
+      properties:
+        hasta:
+          type: string
+          format: date-time
+        ya:
+          type: array
+          items:
+            $ref: '#/components/schemas/Caja'
+        llega:
+          type: array
+          items:
+            $ref: '#/components/schemas/Proxima'
+        lejos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Proxima'
+      required:
+      - hasta
+      - lejos
+      - llega
+      - ya
     Paso:
       type: object
       properties:
@@ -5174,6 +6381,10 @@ components:
       properties:
         profesional:
           $ref: '#/components/schemas/ProfesionalDelPerfil'
+        prioridad:
+          $ref: '#/components/schemas/PrioridadDelPerfil'
+        nota_interna:
+          $ref: '#/components/schemas/NotaInternaDelPerfil'
         casos:
           $ref: '#/components/schemas/CuentasDelPerfil'
         primer_pedido:
@@ -5216,8 +6427,7 @@ components:
           type: integer
           nullable: true
         reclamos:
-          type: integer
-          nullable: true
+          $ref: '#/components/schemas/ReclamosDelPerfil'
       required:
       - cambios
       - cancelados
@@ -5225,10 +6435,12 @@ components:
       - entregas_a_tiempo
       - facturado
       - impagos
+      - nota_interna
       - pedidos_de_revision
       - por_mes
       - por_tipo
       - primer_pedido
+      - prioridad
       - profesional
       - recientes
       - reclamos
@@ -5322,6 +6534,51 @@ components:
       - casos
       - entregas_a_tiempo
       - segundos_carga
+    PlanDePersona:
+      type: object
+      properties:
+        membresia:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        es_quien_mira:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemDePlan'
+        cumplimiento:
+          allOf:
+          - $ref: '#/components/schemas/Cumplimiento'
+          nullable: true
+      required:
+      - cumplimiento
+      - es_quien_mira
+      - items
+      - membresia
+      - nombre
+      - roles
+    Planes:
+      type: object
+      properties:
+        hasta:
+          type: string
+          format: date-time
+        con_cumplimiento:
+          type: boolean
+        personas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanDePersona'
+      required:
+      - con_cumplimiento
+      - hasta
+      - personas
     PlantillaChecklist:
       type: object
       properties:
@@ -5389,6 +6646,52 @@ components:
       required:
       - nombre
       - pasos
+    PrioridadDelPerfil:
+      type: object
+      properties:
+        nivel:
+          $ref: '#/components/schemas/NivelEnum'
+        motivo:
+          type: string
+        por:
+          type: string
+          nullable: true
+        desde:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - desde
+      - motivo
+      - nivel
+      - por
+    PrioridadRequest:
+      type: object
+      properties:
+        prioridad:
+          $ref: '#/components/schemas/NivelEnum'
+        motivo:
+          type: string
+          default: ''
+          maxLength: 200
+      required:
+      - prioridad
+    Prioridades:
+      type: object
+      properties:
+        hoy:
+          type: string
+          format: date
+        casos:
+          type: array
+          items:
+            $ref: '#/components/schemas/FilaDePrioridad'
+        totales:
+          $ref: '#/components/schemas/TotalesDePrioridad'
+      required:
+      - casos
+      - hoy
+      - totales
     ProblemaRequest:
       type: object
       properties:
@@ -5504,6 +6807,66 @@ components:
       required:
       - apellido
       - nombre
+    Proxima:
+      type: object
+      description: 'Una etapa de mi rol que todavía no empezó: la que llega dentro
+        del plan o la que está lejos.'
+      properties:
+        caso:
+          type: string
+          format: uuid
+        trabajo:
+          type: string
+          format: uuid
+        orden:
+          type: integer
+        codigo:
+          type: string
+        item:
+          type: string
+        familia:
+          type: string
+        color_familia:
+          type: string
+        pieza:
+          type: string
+        etapa:
+          type: string
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        urgente:
+          type: boolean
+        desde:
+          type: string
+          format: date-time
+          nullable: true
+        anterior:
+          type: string
+          nullable: true
+        de:
+          type: string
+          nullable: true
+        esta_en:
+          type: string
+          nullable: true
+      required:
+      - anterior
+      - caso
+      - codigo
+      - color_familia
+      - de
+      - desde
+      - esta_en
+      - etapa
+      - familia
+      - item
+      - orden
+      - pieza
+      - trabajo
+      - urgente
+      - vence
     RecienteDelPerfil:
       type: object
       properties:
@@ -5529,6 +6892,96 @@ components:
       - etapa
       - fecha_ingreso
       - item
+    Reclamo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        motivo:
+          type: string
+          readOnly: true
+        detalle:
+          type: string
+          readOnly: true
+        registrado_por:
+          type: string
+        creado:
+          type: string
+          format: date-time
+          readOnly: true
+        caso_rehecho:
+          allOf:
+          - $ref: '#/components/schemas/CasoEnlazado'
+          nullable: true
+      required:
+      - caso_rehecho
+      - creado
+      - detalle
+      - id
+      - motivo
+      - registrado_por
+    ReclamoDelPerfil:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+        detalle:
+          type: string
+        rehecho:
+          type: string
+          nullable: true
+          description: Código del caso que lo rehace
+      required:
+      - caso
+      - codigo
+      - detalle
+      - fecha
+      - motivo
+      - rehecho
+    ReclamosDelCaso:
+      type: object
+      properties:
+        reclamos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reclamo'
+        rehace:
+          allOf:
+          - $ref: '#/components/schemas/Rehace'
+          nullable: true
+      required:
+      - reclamos
+      - rehace
+    ReclamosDelPerfil:
+      type: object
+      properties:
+        total:
+          type: integer
+        rehechos:
+          type: integer
+        por_motivo:
+          type: array
+          items:
+            $ref: '#/components/schemas/MotivoDeReclamo'
+        recientes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReclamoDelPerfil'
+      required:
+      - por_motivo
+      - recientes
+      - rehechos
+      - total
     RecuperarRequest:
       type: object
       properties:
@@ -5538,6 +6991,23 @@ components:
           minLength: 1
       required:
       - email
+    Rehace:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        motivo:
+          type: string
+        detalle:
+          type: string
+      required:
+      - caso
+      - codigo
+      - detalle
+      - motivo
     Respuesta:
       type: object
       properties:
@@ -5616,6 +7086,35 @@ components:
       - password
       - token
       - uid
+    Resultado:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        linea:
+          type: string
+        semaforo:
+          $ref: '#/components/schemas/Semaforo'
+        estado:
+          $ref: '#/components/schemas/Estado72aEnum'
+        paciente:
+          type: string
+        profesional:
+          type: string
+        urgente:
+          type: boolean
+      required:
+      - caso
+      - codigo
+      - estado
+      - linea
+      - paciente
+      - profesional
+      - semaforo
+      - urgente
     RevisarRequest:
       type: object
       properties:
@@ -5720,6 +7219,19 @@ components:
           type: string
       required:
       - estado
+    Semaforo:
+      type: object
+      properties:
+        color:
+          $ref: '#/components/schemas/ColorEnum'
+        motivo:
+          $ref: '#/components/schemas/MotivoEnum'
+        frase:
+          type: string
+      required:
+      - color
+      - frase
+      - motivo
     Sesion:
       type: object
       properties:
@@ -5862,6 +7374,100 @@ components:
       - item
       - pieza
       - trabajo
+    TiempoDeEtapa:
+      type: object
+      properties:
+        orden:
+          type: integer
+        nombre:
+          type: string
+        rol:
+          type: string
+        estado:
+          $ref: '#/components/schemas/EstadoB33Enum'
+        llego:
+          type: string
+          format: date-time
+          nullable: true
+        iniciada:
+          type: string
+          format: date-time
+          nullable: true
+        fin:
+          type: string
+          format: date-time
+          nullable: true
+        quien:
+          type: string
+          nullable: true
+        vence:
+          type: string
+          format: date-time
+          nullable: true
+        tarde:
+          type: boolean
+        espera_min:
+          type: integer
+          nullable: true
+        trabajo_min:
+          type: integer
+          nullable: true
+        total_min:
+          type: integer
+          nullable: true
+      required:
+      - espera_min
+      - estado
+      - fin
+      - iniciada
+      - llego
+      - nombre
+      - orden
+      - quien
+      - rol
+      - tarde
+      - total_min
+      - trabajo_min
+      - vence
+    Tiempos:
+      type: object
+      properties:
+        ahora:
+          type: string
+          format: date-time
+        trabajos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiemposDeTrabajo'
+      required:
+      - ahora
+      - trabajos
+    TiemposDeTrabajo:
+      type: object
+      properties:
+        trabajo:
+          type: string
+          format: uuid
+        item:
+          type: string
+        etapas:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiempoDeEtapa'
+        espera_min:
+          type: integer
+        trabajo_min:
+          type: integer
+        mayor_espera:
+          type: string
+          nullable: true
+      required:
+      - espera_min
+      - etapas
+      - item
+      - mayor_espera
+      - trabajo
+      - trabajo_min
     TipoArchivo:
       enum:
       - escaneo
@@ -5910,6 +7516,43 @@ components:
       description: |-
         * `equipo` - Equipo del laboratorio
         * `odontologo` - Odontólogo
+    TomarRequest:
+      type: object
+      properties:
+        para:
+          type: string
+          format: date-time
+          description: Para cuándo la tiene lista ("lista para").
+        membresia:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'Solo Supervisión: a quién se la asigna. Vacío: la toma quien
+            la pide.'
+      required:
+      - para
+    TotalesDePrioridad:
+      type: object
+      properties:
+        urgente:
+          type: integer
+        sin_leer:
+          type: integer
+        demorada:
+          type: integer
+        no_llega:
+          type: integer
+        atrasado:
+          type: integer
+        esperando:
+          type: integer
+      required:
+      - atrasado
+      - demorada
+      - esperando
+      - no_llega
+      - sin_leer
+      - urgente
     Trabajo:
       type: object
       properties:
@@ -5993,6 +7636,65 @@ components:
       - piezas
       - soporte
       - terminado
+    TrabajoACompletarRequest:
+      type: object
+      properties:
+        trabajo:
+          type: string
+          format: uuid
+        piezas: {}
+        material:
+          type: string
+          maxLength: 60
+        color:
+          type: string
+          maxLength: 10
+        soporte:
+          oneOf:
+          - $ref: '#/components/schemas/SoporteEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        implante_marca:
+          type: string
+          maxLength: 60
+        implante_diametro:
+          type: string
+          maxLength: 20
+        implante_conexion:
+          type: string
+          maxLength: 40
+        observaciones:
+          type: string
+      required:
+      - trabajo
+    TrabajoDeVistazo:
+      type: object
+      properties:
+        familia:
+          type: string
+        color_familia:
+          type: string
+        item:
+          type: string
+        material:
+          type: string
+        color:
+          type: string
+        piezas:
+          type: array
+          items:
+            type: string
+        etapas:
+          type: array
+          items:
+            $ref: '#/components/schemas/EtapaDeVistazo'
+      required:
+      - color
+      - color_familia
+      - etapas
+      - familia
+      - item
+      - material
+      - piezas
     TrabajoNuevoRequest:
       type: object
       properties:
@@ -6030,6 +7732,88 @@ components:
           default: ''
       required:
       - item
+    UltimoMensaje:
+      type: object
+      properties:
+        texto:
+          type: string
+        autor:
+          type: string
+          nullable: true
+        creado:
+          type: string
+          format: date-time
+      required:
+      - autor
+      - creado
+      - texto
+    UrgenteDeHoy:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        item:
+          type: string
+        pieza:
+          type: string
+        profesional:
+          type: string
+        etapa:
+          type: string
+          nullable: true
+        quien:
+          type: string
+          nullable: true
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          nullable: true
+        bloqueo:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BloqueoEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        motivo:
+          type: string
+        con_recargo:
+          type: boolean
+        desde:
+          type: string
+          format: date-time
+        por:
+          type: string
+          nullable: true
+      required:
+      - bloqueo
+      - caso
+      - codigo
+      - con_recargo
+      - desde
+      - etapa
+      - fecha_prometida
+      - hora_despacho
+      - item
+      - motivo
+      - pieza
+      - por
+      - profesional
+      - quien
+    UrgenteRequest:
+      type: object
+      properties:
+        motivo:
+          type: string
+          default: ''
+          maxLength: 200
+        con_recargo:
+          type: boolean
+          default: false
     Usuario:
       type: object
       properties:
@@ -6142,6 +7926,68 @@ components:
       description: |-
         * `equipo` - Solo el equipo
         * `odontologo` - También el odontólogo
+    Vistazo:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        paciente:
+          type: string
+        odontologo:
+          type: string
+        prioridad_odontologo:
+          type: string
+        clinica:
+          type: string
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          format: time
+          nullable: true
+        urgente:
+          type: boolean
+        observaciones:
+          type: string
+        cambios:
+          type: integer
+        llega_impresion:
+          type: boolean
+        tiene_escaneo:
+          type: boolean
+        foto:
+          type: string
+          nullable: true
+        ultimo_mensaje:
+          allOf:
+          - $ref: '#/components/schemas/UltimoMensaje'
+          nullable: true
+        trabajos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrabajoDeVistazo'
+      required:
+      - cambios
+      - caso
+      - clinica
+      - codigo
+      - fecha_prometida
+      - foto
+      - hora_despacho
+      - llega_impresion
+      - observaciones
+      - odontologo
+      - paciente
+      - prioridad_odontologo
+      - tiene_escaneo
+      - trabajos
+      - ultimo_mensaje
+      - urgente
     Yo:
       type: object
       properties:

@@ -5,25 +5,34 @@
  * terminar una etapa) se hace acá con dos acciones chicas.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, CalendarClock, Camera, Check, MessageCircle, Pause, PenLine, Phone, Play, Printer, X } from 'lucide-react'
+import { CalendarClock, Camera, FileText, MessageCircle, Pause, PenLine, Phone, Play, Printer, Siren, X } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
 import { CabeceraCaso, type DatosCabecera } from '../components/CabeceraCaso'
 import { CajaMensaje, TextoConMenciones } from '../components/CajaMensaje'
+import { EsperasCaso, SemaforoCaso } from '../components/DondeEsta'
+import { FichaPorCompletar } from '../components/FichaPorCompletar'
+import { NotaDelEquipo, ReclamosCaso } from '../components/Odontologo'
 import { BotonPedido, FichaPedido } from '../components/FichaPedido'
 import { NavegadorCasos } from '../components/NavegadorCasos'
 import { PanelEscaneo } from '../components/PanelEscaneo'
-import { PlazosCaso } from '../components/PlazosCaso'
+import { CambiarDespacho } from '../components/PlazosCaso'
+import { PanelEtapaActual, type EnvioEtapa } from '../components/PanelEtapaActual'
 import { ProcesoCaso, type EtapaProceso } from '../components/ProcesoCaso'
+import { QuienYCuando } from '../components/QuienYCuando'
 import { RegistrarCambio } from '../components/RegistrarCambio'
+import { BannerUrgente, MarcarUrgente } from '../components/Urgente'
 import { DetalleEtapa, RecorridoCaso, type ComentarioEtapa, type EtapaRecorrido } from '../components/RecorridoCaso'
 import { Avatar, Foto, type FotoData } from '../components/ui/avatar-foto'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { Herramienta } from '../components/ui/herramienta'
 import { Lightbox } from '../components/ui/lightbox'
+import { ArchivoConVista } from '../components/VisorArchivo'
 import { Segmented } from '../components/ui/segmented'
+import { describirCambios } from '../lib/cambios'
 import { coloresDeFamilia, despachoTexto, estadoCaso, habilesHasta, indiceEtapa, momento, NOMBRE_ROL, piezasDe, TONOS_VITA, type Caso as CasoApi } from '../lib/casos'
 import { cuando, urlContenido, useEscaneo } from '../lib/escaneo'
 import { esImagen } from '../lib/fotos'
@@ -47,6 +56,22 @@ const iniciales = (nombre: string) =>
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join('')
+
+/** La fecha de la tarjeta de una etapa que falta: para cuándo está lista; si nadie lo dijo, la fecha límite. */
+function fechaDeTarjeta(e: Esquemas['Etapa']): EtapaProceso['fecha'] {
+  if (e.estado === 'hecha' || e.en_consultorio) return undefined
+  if (e.compromiso) return { texto: `lista ${momento(e.compromiso)}`, tono: e.no_llega ? 'atencion' : undefined }
+  if (!e.vence) return undefined
+  const vencida = e.estado === 'en_curso' && new Date(e.vence).getTime() < Date.now()
+  return { texto: `${vencida ? 'venció' : 'límite'} ${momento(e.vence)}`, tono: vencida ? 'problema' : undefined }
+}
+
+/** Cuánto llevó una etapa hecha, o desde cuándo está la que está en curso. */
+function tiempoDe(e?: Esquemas['Etapa']) {
+  if (!e) return ''
+  if (e.estado === 'hecha') return [e.fin ? cuando(e.fin) : '', duracion(e.inicio, e.fin)].filter(Boolean).join(' · ')
+  return e.estado === 'en_curso' && e.inicio ? `desde ${cuando(e.inicio)}` : ''
+}
 
 function duracion(desde?: string | null, hasta?: string | null) {
   if (!desde || !hasta) return ''
@@ -102,6 +127,27 @@ function SelectorVista({ vista, onCambiar }: { vista: VistaRecorrido; onCambiar:
         </button>
       ))}
     </span>
+  )
+}
+
+/** Archivos que no son fotos (PDF, escaneos) adjuntos a un mensaje: un chip; el PDF se ve ahí mismo y el resto se descarga. */
+function ArchivosAdjuntos({ caso, adjuntos }: { caso: string; adjuntos: readonly { id: string; nombre: string; tipo?: string }[] }) {
+  const otros = adjuntos.filter((a) => a.tipo !== 'foto')
+  if (otros.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {otros.map((a) => (
+        <ArchivoConVista
+          key={a.id}
+          nombre={a.nombre}
+          url={urlContenido(caso, a.id)}
+          className="inline-flex min-h-10 items-center gap-2 rounded-[12px] border border-ln bg-sf2 px-3 text-[14px] font-medium hover:bg-acS"
+        >
+          <FileText aria-hidden className="size-4 text-acT" />
+          <span className="max-w-[240px] truncate">{a.nombre}</span>
+        </ArchivoConVista>
+      ))}
+    </div>
   )
 }
 
@@ -181,7 +227,8 @@ export function CasoDetalle() {
   const [confirmado, setConfirmado] = useState<string | null>(null)
   const [cambiando, setCambiando] = useState(false)
   const [pausando, setPausando] = useState(false)
-  const [viendoPlazos, setViendoPlazos] = useState(false)
+  const [marcandoUrgente, setMarcandoUrgente] = useState(false)
+  const [cambiandoDespacho, setCambiandoDespacho] = useState(false)
   const cerrarFoto = useCallback(() => setGrande(null), [])
   const [pedidoAbierto, setPedidoAbierto] = useState(false)
   const cerrarPedido = useCallback(() => setPedidoAbierto(false), [])
@@ -214,9 +261,11 @@ export function CasoDetalle() {
 
   /** Publica en la conversación; las fotos se suben primero y van como adjuntos. */
   const publicarMensaje = useMutation({
-    mutationFn: async (m: { texto: string; tipo?: Vis; nota?: string; respuesta_a?: string; etapa_orden?: number; fotos?: File[]; menciones?: string[] }) => {
+    mutationFn: async (m: { texto: string; tipo?: Vis; nota?: string; respuesta_a?: string; etapa_orden?: number; fotos?: File[]; archivos?: File[]; menciones?: string[] }) => {
       const subidas = []
       for (const f of m.fotos ?? []) subidas.push((await subirArchivo(id, f, { tipo: 'foto', categoria: 'Avance' })).id)
+      // PDF y otros archivos sueltos: viajan con el mensaje como cualquier adjunto.
+      for (const f of m.archivos ?? []) subidas.push((await subirArchivo(id, f, { tipo: 'otro', categoria: 'Avance' })).id)
       return pedir(
         api.POST('/api/casos/{id}/mensajes', {
           params: { path: { id } },
@@ -269,7 +318,7 @@ export function CasoDetalle() {
     const sueltas = (archivos.data ?? []).filter((a) => a.tipo === 'foto' && a.etapa === e.nombre && !adjuntosEnMensajes.has(a.id))
     return {
       nombre: e.nombre,
-      quien: e.hecha_por ?? (e.en_consultorio ? 'En el consultorio' : NOMBRE_ROL[e.rol] ?? e.rol),
+      quien: e.hecha_por ?? e.asignada_a?.nombre ?? (e.en_consultorio ? 'En el consultorio' : (NOMBRE_ROL[e.rol] ?? e.rol)),
       cuando: hecha && e.fin ? cuando(e.fin) : enCurso ? (frenado ? 'frenado' : 'en curso') : 'pendiente',
       texto: hecha ? 'Hecha.' : enCurso ? (frenado ? (c.pausado ? `Pausado: ${c.pausa_motivo}.` : c.en_espera ? 'En espera: Revisión técnica le pidió algo al odontólogo.' : 'Frenado: hay un cambio de ficha sin confirmar.') : 'En curso.') : 'Pendiente.',
       meta: [
@@ -291,18 +340,38 @@ export function CasoDetalle() {
   )
   const notasEtapa = E.map((e) => notas.filter((n) => n.etapa === e.nombre).length)
   // Lo que se cuenta en cada etapa del tablero: comentarios del equipo, fotos, notas del escaneo y cambios de ficha.
-  const proceso: EtapaProceso[] = E.map((e, i) => ({
-    nombre: e.nombre,
-    quien: e.quien,
-    cuando: e.cuando,
-    meta: e.meta,
-    comentarios: comentarios[i]?.length ?? 0,
-    fotos: e.fotos.length,
-    notas: notasEtapa[i] ?? 0,
-    cambios: lista.filter((m) => m.etapa_orden === i && m.version_ficha).length,
-  }))
+  const proceso: EtapaProceso[] = E.map((e, i) => {
+    const et = t.etapas[i]
+    // Las caras: quien la hizo o la tiene, y quienes colaboran. El nombre va con "+1" si son varios.
+    const personas = [et.estado === 'hecha' ? et.hecha_por : et.asignada_a?.nombre, ...et.colaboradores.map((x) => x.nombre)].filter((n): n is string => !!n)
+    return {
+      nombre: e.nombre,
+      quien: personas.length > 1 ? `${e.quien} +${personas.length - 1}` : e.quien,
+      personas,
+      fecha: fechaDeTarjeta(et),
+      cuando: e.cuando,
+      meta: e.meta,
+      comentarios: comentarios[i]?.length ?? 0,
+      fotos: e.fotos.length,
+      notas: notasEtapa[i] ?? 0,
+      cambios: lista.filter((m) => m.etapa_orden === i && m.version_ficha).length,
+    }
+  })
   const comentarEtapa = (etapa: number, txt: string) => publicarMensaje.mutate({ texto: txt, etapa_orden: etapa })
   const subirFotoEtapa = (etapa: number, f: File) => publicarMensaje.mutate({ texto: 'Foto del avance', etapa_orden: etapa, fotos: [f] })
+  /** Los archivos que no son fotos (PDF, escaneos) que se adjuntaron en cada etapa. */
+  const archivosDe = (etapa: number) =>
+    lista
+      .filter((m) => m.etapa_orden === etapa)
+      .flatMap((m) => [...m.adjuntos, ...m.respuestas.flatMap((r) => r.adjuntos)])
+      .filter((a) => a.tipo !== 'foto')
+      .map((a) => ({ id: a.id, nombre: a.nombre, href: urlContenido(id, a.id) }))
+  /** El panel de la etapa en curso: lo escrito queda como mensaje de esa etapa y, si se pidió, se avanza. */
+  const enviarEtapa = async (m: EnvioEtapa, terminar: boolean) => {
+    const texto = m.texto.trim() || (m.fotos.length ? 'Foto del avance' : m.archivos.length ? 'Archivo del avance' : '')
+    if (texto) await publicarMensaje.mutateAsync({ texto, etapa_orden: actual, fotos: m.fotos, archivos: m.archivos })
+    if (terminar && t) await avanzar.mutateAsync(t.id)
+  }
 
   const miId = yo?.membresia_activa?.id
   const visibles = lista.filter((m) => pasa(m, filtro, miId))
@@ -353,6 +422,10 @@ export function CasoDetalle() {
   const puedeMarcarLlegada = c.en_espera && c.estado === 'abierto' && !!yo && (yo.permisos.includes('revisar') || yo.permisos.includes('registrar_cambio'))
   const puedeCambiar = !!yo?.permisos.includes('registrar_cambio') && c.estado === 'abierto'
   const puedePausar = !!yo?.permisos.includes('pausar_caso') && c.estado === 'abierto'
+  // El despacho lo mueve Supervisión (cambiar_fecha); las fechas de cada etapa, en el detalle de la etapa.
+  const puedeMoverDespacho = !!yo?.permisos.includes('cambiar_fecha') && c.estado === 'abierto'
+  const puedeMarcarUrgente = !!yo?.permisos.includes('marcar_urgente') && c.estado === 'abierto' && !c.urgente
+  const puedeQuitarUrgente = !!yo?.permisos.includes('quitar_urgente') && c.estado === 'abierto'
 
   const conversacion = (
     <Card id="conversacion-caso" className="grid scroll-mt-4 gap-3.5 p-5" aria-label="Conversación del caso" role="region">
@@ -485,6 +558,7 @@ export function CasoDetalle() {
                     })}
                   </div>
                 )}
+                <ArchivosAdjuntos caso={id} adjuntos={m.adjuntos} />
                 <div className="flex flex-wrap items-center gap-x-3">
                   <Button variant="ghost" className="min-h-9 px-1 text-[14px] text-ink2 hover:bg-transparent hover:text-acT" aria-expanded={respondiendo === m.id} onClick={() => setRespondiendo(respondiendo === m.id ? null : m.id)}>
                     Responder
@@ -518,6 +592,7 @@ export function CasoDetalle() {
                           })}
                         </div>
                       )}
+                      <ArchivosAdjuntos caso={id} adjuntos={r.adjuntos} />
                     </div>
                   </li>
                 ))}
@@ -555,43 +630,59 @@ export function CasoDetalle() {
     </section>
   )
 
+  // Herramientas del caso, cada una con su color e ícono para reconocerlas de un vistazo.
+  // Terminar la etapa no está acá: vive en el panel de la etapa en curso, con su comentario y fotos.
   const acciones = (
     <>
-      {enRevision && c.estado === 'abierto' && (
-        <Button variant="ink" className="min-h-11 px-3.5 text-[14px]" asChild>
-          <Link to={`/revision/${c.id}`}>
-            Ir a la revisión técnica
-            <ArrowRight aria-hidden className="size-4" />
-          </Link>
-        </Button>
-      )}
       {puedeCambiar && (
-        <Button variant="secondary" className="min-h-11 px-3.5 text-[14px]" aria-expanded={cambiando} onClick={() => setCambiando(!cambiando)}>
+        <Herramienta tono="violeta" aria-expanded={cambiando} onClick={() => setCambiando(!cambiando)}>
           <PenLine aria-hidden className="size-4" /> Registrar cambio
-        </Button>
-      )}
-      {/* La revisión técnica no se termina con un botón: se cierra con el checklist (la cabecera lleva a Revisión). */}
-      {puedeAvanzar && t && !enRevision && (
-        <Button variant="ink" className="min-h-11 px-3.5 text-[14px]" disabled={avanzar.isPending} onClick={() => avanzar.mutate(t.id)}>
-          <Check aria-hidden className="size-4" /> Terminar {etapaActual?.nombre}
-        </Button>
+        </Herramienta>
       )}
       {puedePausar && !c.pausado && (
-        <Button variant="secondary" className="min-h-11 px-3.5 text-[14px]" aria-expanded={pausando} onClick={() => setPausando(!pausando)}>
+        <Herramienta tono="ambar" aria-expanded={pausando} onClick={() => setPausando(!pausando)}>
           <Pause aria-hidden className="size-4" /> Pausar
-        </Button>
+        </Herramienta>
       )}
-      <Button variant="secondary" className="min-h-11 px-3.5 text-[14px]" aria-expanded={viendoPlazos} onClick={() => setViendoPlazos(!viendoPlazos)}>
-        <CalendarClock aria-hidden className="size-4" /> Plazos
-      </Button>
-      <Button asChild variant="secondary" className="min-h-11 px-3.5 text-[14px]">
+      {puedeMarcarUrgente && (
+        <Herramienta tono="rojo" aria-expanded={marcandoUrgente} onClick={() => setMarcandoUrgente(!marcandoUrgente)}>
+          <Siren aria-hidden className="size-4" /> Urgente
+        </Herramienta>
+      )}
+      {puedeMoverDespacho && (
+        <Herramienta tono="azul" aria-expanded={cambiandoDespacho} onClick={() => setCambiandoDespacho(!cambiandoDespacho)}>
+          <CalendarClock aria-hidden className="size-4" /> Despacho
+        </Herramienta>
+      )}
+      <Herramienta tono="agua" asChild>
         <Link to={`/casos/${c.id}/etiqueta`}>
           <Printer aria-hidden className="size-4" /> Etiqueta
         </Link>
-      </Button>
+      </Herramienta>
       <SelectorVista vista={vista} onCambiar={cambiarVista} />
     </>
   )
+
+  // La etapa en curso, con su comentario, fotos y "Terminar". En la revisión técnica se cierra con el checklist.
+  const panelActual =
+    etapaActual && c.estado === 'abierto' && E[actual] ? (
+      <PanelEtapaActual
+        key={`${t?.id}-${actual}`}
+        etapa={etapaActual.nombre}
+        posicion={`Etapa ${actual + 1} de ${E.length}`}
+        modo={enRevision ? 'revision' : puedeAvanzar ? 'terminar' : 'comentar'}
+        hrefRevision={`/revision/${c.id}`}
+        desplegado={sel === actual}
+        otraEtapa={sel !== null && sel !== actual}
+        onCerrar={() => setSel(null)}
+        comentarios={comentarios[actual] ?? []}
+        fotos={E[actual].fotos}
+        archivos={archivosDe(actual)}
+        notas={notasEtapa[actual] ?? 0}
+        onAbrirFoto={setGrande}
+        onEnviar={enviarEtapa}
+      />
+    ) : null
 
   return (
     <>
@@ -606,34 +697,63 @@ export function CasoDetalle() {
           </div>
         )}
       </div>
+      {/* Qué le pasa al caso, en una frase (S14e): lo primero que se lee. */}
+      <SemaforoCaso semaforo={c.semaforo} />
+      <NotaDelEquipo profesional={c.profesional.id} nombre={c.profesional.nombre} />
+      <ReclamosCaso caso={c} />
+      <FichaPorCompletar key={`${c.id}-${c.ficha_por_completar}`} caso={c} />
       {cambiando && t && <RegistrarCambio caso={c} trabajo={t} onListo={() => (setCambiando(false), setConfirmado(null), refrescar())} onCerrar={() => setCambiando(false)} />}
       {avanzar.error && <Aviso>{avanzar.error.message}</Aviso>}
-      {viendoPlazos && <PlazosCaso caso={c} editable={!!yo?.permisos.includes('cambiar_fecha')} onListo={refrescar} onCerrar={() => setViendoPlazos(false)} />}
       {pausando && !c.pausado && <PausarCaso casoId={c.id} onListo={() => (setPausando(false), refrescar())} onCerrar={() => setPausando(false)} />}
+      {c.urgente && <BannerUrgente caso={c} puedeQuitar={puedeQuitarUrgente} onListo={refrescar} />}
+      {marcandoUrgente && !c.urgente && <MarcarUrgente casoId={c.id} onListo={() => (setMarcandoUrgente(false), refrescar())} onCerrar={() => setMarcandoUrgente(false)} />}
+      {cambiandoDespacho && puedeMoverDespacho && <CambiarDespacho caso={c} onListo={refrescar} onCerrar={() => setCambiandoDespacho(false)} />}
 
       {vista === 'franja' ? (
-        <ProcesoCaso etapas={proceso} actual={actual} frenado={frenado} responsable={etapaActual ? NOMBRE_ROL[etapaActual.rol] ?? etapaActual.rol : 'Recepción'} seleccionada={sel} onElegir={(i) => setSel(sel === i ? null : i)} acciones={acciones}>
+        <ProcesoCaso etapas={proceso} actual={actual} frenado={frenado} responsable={etapaActual ? NOMBRE_ROL[etapaActual.rol] ?? etapaActual.rol : 'Recepción'} seleccionada={sel} onElegir={(i) => setSel(sel === i ? null : i)} acciones={acciones} panelActual={panelActual}>
           {sel !== null && E[sel] && (
             <div role="region" aria-label={`Etapa ${E[sel].nombre}`} className="grid gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink2 uppercase">
-                    Etapa {sel + 1}/{E.length} · {sel < actual ? 'hecha' : sel === actual ? (frenado ? 'frenada' : 'en curso') : 'pendiente'}
-                  </span>
-                  <h3 className="m-0 text-[19px] font-semibold">{E[sel].nombre}</h3>
-                  <span className="text-[13.5px] text-ink2">{[E[sel].quien, E[sel].cuando, E[sel].meta].filter(Boolean).join(' · ')}</span>
+              {/* En la etapa en curso el encabezado (y la X) los pone su panel, que va justo debajo. */}
+              {!(sel === actual && panelActual) && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink2 uppercase">
+                      Etapa {sel + 1}/{E.length} · {sel < actual ? 'hecha' : sel === actual ? (frenado ? 'frenada' : 'en curso') : 'pendiente'}
+                    </span>
+                    <h3 className="m-0 text-[19px] font-semibold">{E[sel].nombre}</h3>
+                    {/* Quién y las fechas van en los bloques de abajo: acá, solo cuánto llevó o desde cuándo está. */}
+                    <span className="text-[13.5px] text-ink2">{tiempoDe(t.etapas[sel])}</span>
+                  </div>
+                  <button type="button" aria-label="Cerrar la etapa" onClick={() => setSel(null)} className="grid size-11 place-items-center rounded-[12px] text-ink2 transition hover:bg-sf2 hover:text-ink">
+                    <X aria-hidden className="size-5" />
+                  </button>
                 </div>
-                <button type="button" aria-label="Cerrar la etapa" onClick={() => setSel(null)} className="grid size-11 place-items-center rounded-[12px] text-ink2 transition hover:bg-sf2 hover:text-ink">
-                  <X aria-hidden className="size-5" />
-                </button>
-              </div>
-              <DetalleEtapa e={E[sel]} pendiente={sel > actual} comentarios={comentarios[sel] ?? []} notas={notasEtapa[sel] ?? 0} onFoto={(f) => subirFotoEtapa(sel, f)} onComentar={(txt) => comentarEtapa(sel, txt)} onAbrirFoto={setGrande} ancho />
+              )}
+              {t?.etapas[sel] && <QuienYCuando caso={c} t={t} e={t.etapas[sel]} />}
+              {/* La etapa en curso se comenta y se termina en su panel, que va justo debajo. */}
+              {!(sel === actual && panelActual) && (
+                <DetalleEtapa
+                  e={E[sel]}
+                  pendiente={sel > actual}
+                  comentarios={comentarios[sel] ?? []}
+                  notas={notasEtapa[sel] ?? 0}
+                  onFoto={(f) => subirFotoEtapa(sel, f)}
+                  onComentar={(txt) => comentarEtapa(sel, txt)}
+                  onAbrirFoto={setGrande}
+                  ancho
+                />
+              )}
             </div>
           )}
         </ProcesoCaso>
       ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">{acciones}</div>
+        <>
+          <div className="flex flex-wrap items-center justify-end gap-2">{acciones}</div>
+          {panelActual}
+        </>
       )}
+
+      <EsperasCaso casoId={c.id} />
 
       {c.pausado && (
         <section aria-label="Caso pausado" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-ficha border border-wa bg-waS px-4 py-3">
@@ -677,7 +797,7 @@ export function CasoDetalle() {
         <section aria-label="Cambio sin confirmar" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-ficha border border-wa bg-waS px-4 py-3">
           <div className="grid min-w-0 flex-[999_1_340px] gap-0.5">
             <strong className="text-[16px] font-semibold text-wa">
-              Cambio sin confirmar: {pendiente.cambios.map((d) => `${d.campo} ${String(d.antes || '—')} a ${String(d.despues || '—')}`).join(', ')}, versión {pendiente.version} de la ficha
+              Cambio sin confirmar: {describirCambios(pendiente.cambios)}, versión {pendiente.version} de la ficha
             </strong>
             <span className="text-[14px]">
               {pendiente.motivo} Lo registró {pendiente.registrado_por} {cuando(pendiente.creado)}. El caso no avanza hasta que {pendiente.confirma.map((r) => NOMBRE_ROL[r] ?? r).join(' o ')} confirme que lo leyó.
@@ -729,7 +849,17 @@ export function CasoDetalle() {
                   </div>
                   <span className="text-[13.5px] text-ink3">Abrí una etapa para ver sus comentarios, las notas del escaneo y las fotos.</span>
                 </div>
-                <RecorridoCaso etapas={E} actual={actual} frenada={frenado} comentarios={comentarios} notas={notasEtapa} onFoto={subirFotoEtapa} onComentar={comentarEtapa} onAbrirFoto={setGrande} />
+                <RecorridoCaso
+                  etapas={E}
+                  actual={actual}
+                  frenada={frenado}
+                  comentarios={comentarios}
+                  notas={notasEtapa}
+                  onFoto={subirFotoEtapa}
+                  onComentar={comentarEtapa}
+                  onAbrirFoto={setGrande}
+                  ruta={(i) => t?.etapas[i] && <QuienYCuando caso={c} t={t} e={t.etapas[i]} />}
+                />
               </Card>
             </div>
           </div>

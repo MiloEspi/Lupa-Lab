@@ -106,6 +106,10 @@ const VACIO = {
   hora: null as string | null,
   archivos: [] as ArchivoCargado[],
   llegaImpresion: false,
+  /** Pedido urgente (S14e): pasa al principio de todo; el recargo queda anotado, el cobro es del ERP. */
+  urgente: false,
+  urgenteRecargo: true,
+  urgenteMotivo: '',
   orden: null as 'papel' | 'caja' | 'digital' | null,
   numeroOrden: '',
   fechaOrden: '',
@@ -442,6 +446,9 @@ export function NuevoCaso() {
             orden_fecha: p.fechaOrden || null,
             orden_firmada: p.ordenFirma,
             llega_impresion: p.llegaImpresion,
+            urgente: p.urgente,
+            urgente_con_recargo: p.urgente && p.urgenteRecargo,
+            urgente_motivo: p.urgente ? p.urgenteMotivo.trim() : '',
             segundos_carga: segundosCarga,
             pasar_a_revision: true,
             trabajos: [
@@ -921,7 +928,7 @@ export function NuevoCaso() {
                       {cargaDia}/{capacidad}
                       {sugerida?.clave === d.clave && ' · sugerida'}
                       {lleno && ' · lleno'}
-                      {antes && ' · urgente'}
+                      {antes && ' · antes del plazo'}
                     </span>
                   </button>
                 )
@@ -949,6 +956,24 @@ export function NuevoCaso() {
                 {!p.fecha && <span className="text-[13px] text-ink3">Elegí primero el día.</span>}
               </div>
             )}
+            <div className={cn('grid gap-2.5 rounded-[14px] border p-3.5', p.urgente ? 'border-2 border-ba bg-baS' : 'border-ln bg-sf2')}>
+              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-[15px] font-semibold">
+                <input type="checkbox" className="size-5 accent-ba" checked={p.urgente} onChange={(e) => set('urgente', e.target.checked)} />
+                Pedido urgente: el laboratorio lo hace antes que todo
+              </label>
+              {p.urgente && (
+                <>
+                  <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-[15px]">
+                    <input type="checkbox" className="size-5 accent-ba" checked={p.urgenteRecargo} onChange={(e) => set('urgenteRecargo', e.target.checked)} />
+                    Con recargo <span className="text-[13px] text-ink3">(queda anotado; el cobro lo hace el ERP)</span>
+                  </label>
+                  <label className="grid gap-1.5 text-[14px] font-semibold">
+                    Motivo (opcional)
+                    <input value={p.urgenteMotivo} maxLength={200} onChange={(e) => set('urgenteMotivo', e.target.value)} placeholder="Para cuándo lo necesita y por qué" className="campo min-h-11 px-3.5 text-[15px] font-normal" />
+                  </label>
+                </>
+              )}
+            </div>
             {fechaSel && fechaSel.habiles < minimo && (
               <p role="status" className="m-0 flex items-start gap-2 rounded-[14px] bg-waS p-3 text-[14px]">
                 <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-wa" />

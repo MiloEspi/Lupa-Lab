@@ -12,6 +12,7 @@ import { api, pedir, type Esquemas } from '../api/cliente'
 import { AnotarEnElPizarron, ListaDeNotas } from '../components/Pizarron'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { CintaUrgente, ListaDeUrgentes } from '../components/Urgente'
 import { fechaCorta, isoLocal, momento, NOMBRE_ROL, otroDiaHabil } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
@@ -37,9 +38,10 @@ function DespachoDelHorario({ h }: { h: Horario }) {
             <li key={f.caso}>
               <Link
                 to={`/casos/${f.caso}`}
-                className={cn('grid min-h-11 grid-cols-[1fr_auto] items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-ink no-underline hover:bg-sf', f.demorada || f.bloqueo ? 'bg-baS/50' : 'bg-sf2')}
+                className={cn('grid min-h-11 grid-cols-[1fr_auto] items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-ink no-underline hover:bg-sf', f.urgente || f.demorada || f.bloqueo ? 'bg-baS/50' : 'bg-sf2')}
               >
                 <span className="truncate">
+                  {f.urgente && <CintaUrgente className="mr-1.5 align-middle" />}
                   <strong className="font-semibold">{f.codigo}</strong> <span className="text-ink2">{f.profesional}</span>
                 </span>
                 <span className={cn('text-right text-[13px]', f.demorada ? 'font-semibold text-ba' : 'text-ink3')}>
@@ -63,6 +65,7 @@ function Demoradas({ filas, total }: { filas: Demorada[]; total: number }) {
         <li key={`${d.caso}-${d.etapa}`}>
           <Link to={`/casos/${d.caso}`} className="grid min-h-11 grid-cols-[1fr_auto] items-center gap-2 rounded-[10px] bg-baS/50 px-2.5 py-1.5 text-ink no-underline hover:bg-baS">
             <span className="truncate">
+              {d.urgente && <CintaUrgente className="mr-1.5 align-middle" />}
               <strong className="font-semibold">{d.codigo}</strong> <span className="text-ink2">en {d.etapa}</span>
             </span>
             <span className="text-right text-[13px] font-semibold text-ba">
@@ -126,6 +129,14 @@ export function HoyPantalla() {
       </header>
       {q.error && <Aviso>{q.error.message}</Aviso>}
       {!datos && !q.error && <p className="m-0 text-ink3">Cargando el día…</p>}
+      {datos && datos.urgentes.length > 0 && (
+        <Card className="grid gap-3 border-2 border-ba p-5" aria-labelledby="hoy-urgentes">
+          <h2 id="hoy-urgentes" className="m-0 flex items-baseline justify-between text-[20px] font-semibold text-ba">
+            Urgentes <span className="text-[14px] font-normal text-ink2">{datos.urgentes.length} · se hacen antes que todo lo demás</span>
+          </h2>
+          <ListaDeUrgentes filas={datos.urgentes} />
+        </Card>
+      )}
       {datos && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-4.5">
           <Card className="grid content-start gap-3 p-5" aria-labelledby="hoy-despachos">

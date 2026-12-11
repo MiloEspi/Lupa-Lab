@@ -16,6 +16,7 @@ from cuentas.permisos import Accion, exigir, puede, puede_avanzar_etapa, puede_c
 
 from .models import (
     Caso,
+    CompromisoEtapa,
     ConfirmacionLectura,
     ContadorCasos,
     EtapaTrabajo,
@@ -24,6 +25,7 @@ from .models import (
     Trabajo,
     foto_de_trabajos,
 )
+from .plan import anotar_compromiso, exigir_libre_o_mia
 from .plazos import calcular_vencimientos, no_llega
 
 
@@ -70,9 +72,20 @@ def _copiar_ruta(trabajo):
 
 
 @transaction.atomic
-def crear_caso(request, *, trabajos, pasar_a_revision=False, **datos):
+def crear_caso(
+    request, *, trabajos, pasar_a_revision=False, urgente=False, urgente_motivo='', urgente_con_recargo=False, **datos
+):
     membresia = request.membresia
     exigir(membresia, Accion.CREAR_CASO, 'Tu rol no puede crear casos.')
+    if urgente:
+        exigir(membresia, Accion.MARCAR_URGENTE, 'Tu rol no puede marcar casos como urgentes.')
+        datos.update(
+            urgente=True,
+            urgente_desde=timezone.now(),
+            urgente_por=membresia,
+            urgente_motivo=urgente_motivo.strip()[:200],
+            urgente_con_recargo=urgente_con_recargo,
+        )
     caso = Caso.objects.create(
         laboratorio=membresia.laboratorio,
         numero=siguiente_numero(membresia.laboratorio),
@@ -84,7 +97,12 @@ def crear_caso(request, *, trabajos, pasar_a_revision=False, **datos):
         _copiar_ruta(trabajo)
     calcular_vencimientos(caso)
     RevisionFicha.objects.create(caso=caso, version=1, trabajos=foto_de_trabajos(caso), creada_por=request.user)
-    registrar(request, 'caso_creado', caso, despues={'numero': caso.numero, 'trabajos': len(trabajos)})
+    despues = {'numero': caso.numero, 'trabajos': len(trabajos)}
+    if caso.ficha_por_completar:
+        despues['rapida'] = True
+    registrar(request, 'caso_creado', caso, despues=despues)
+    if urgente:
+        _dejar_constancia_de_urgente(request, caso)
     if pasar_a_revision:
         # "Crear caso y pasar a revisión": quien lo carga completa la etapa de Recepción.
         for trabajo in caso.trabajos.all():
@@ -164,9 +182,21 @@ def iniciar_etapa(request, trabajo):
         # No se pisa: si dos personas escanean la misma caja, queda la primera.
         quien = actual.iniciada_por.usuario.nombre_visible if actual.iniciada_por_id else 'alguien'
         raise ValidationError({'detail': f'"{actual.nombre}" ya la inició {quien}.'})
-    actual.iniciada_en, actual.iniciada_por = timezone.now(), request.membresia
-    actual.save(update_fields=['iniciada_en', 'iniciada_por'])
-    registrar(request, 'etapa_iniciada', caso, despues={'trabajo': str(trabajo.pk), 'etapa': actual.nombre})
+    ahora, yo = timezone.now(), request.membresia
+    actual.iniciada_en, actual.iniciada_por = ahora, yo
+    campos = ['iniciada_en', 'iniciada_por']
+    despues = {'trabajo': str(trabajo.pk), 'etapa': actual.nombre}
+    # Plan del día (S14f): la tiene quien la trabaja. Si la había tomado otro no se frena (la
+    # pantalla avisa antes); queda constancia de quién la tenía. Un colaborador la inicia sin
+    # quedársela: el responsable sigue siendo quien la tomó.
+    colabora = actual.colaboraciones.filter(membresia=yo).exists()
+    if actual.asignada_a_id != yo.pk and not colabora:
+        if actual.asignada_a_id is not None:
+            despues['la_habia_tomado'] = actual.asignada_a.usuario.nombre_visible
+        actual.asignada_a, actual.asignada_por, actual.asignada_en = yo, yo, ahora
+        campos += ['asignada_a', 'asignada_por', 'asignada_en']
+    actual.save(update_fields=campos)
+    registrar(request, 'etapa_iniciada', caso, despues=despues)
     return trabajo
 
 
@@ -194,16 +224,19 @@ def comprometer(request, trabajo, hora):
         raise ValidationError({'detail': 'Este trabajo ya pasó por todas sus etapas.'})
     if not puede_avanzar_etapa(request.membresia, actual):
         raise PermissionDenied(f'"{actual.nombre}" la hace {actual.get_rol_display()}.')
+    exigir_libre_o_mia(request.membresia, actual)
     ahora = timezone.now()
     if hora is not None and hora <= ahora:
         raise ValidationError({'hora': ['Esa hora ya pasó.']})
     if hora is not None and hora > ahora + timedelta(days=DIAS_MAXIMOS_DE_COMPROMISO):
         raise ValidationError({'hora': [f'Elegí una hora dentro de los próximos {DIAS_MAXIMOS_DE_COMPROMISO} días.']})
     antes = actual.compromiso
-    actual.compromiso = hora
-    actual.compromiso_por = request.membresia if hora else None
-    actual.compromiso_en = ahora if hora else None
-    actual.save(update_fields=['compromiso', 'compromiso_por', 'compromiso_en'])
+    if hora is not None:
+        # Decir a qué hora la termina es tomarla (S14f): queda a su nombre y en la historia.
+        anotar_compromiso(actual, request.membresia, hora, request.membresia, ahora)
+    else:
+        actual.compromiso, actual.compromiso_por, actual.compromiso_en = None, None, None
+        actual.save(update_fields=['compromiso', 'compromiso_por', 'compromiso_en'])
     registrar(
         request,
         'compromiso_fijado',
@@ -400,6 +433,78 @@ def reanudar(request, caso):
     return caso
 
 
+def _dejar_constancia_de_urgente(request, caso):
+    """El aviso en la conversación y la auditoría de una marca de urgente, venga del alta o de después."""
+    from hilo.servicios import mensaje_de_sistema
+
+    recargo = ' con recargo' if caso.urgente_con_recargo else ''
+    motivo = f': {caso.urgente_motivo}' if caso.urgente_motivo else ''
+    mensaje_de_sistema(caso, f'{request.membresia.usuario.nombre_visible} marcó el caso como urgente{recargo}{motivo}.')
+    registrar(
+        request,
+        'caso_urgente_marcado',
+        caso,
+        despues={'motivo': caso.urgente_motivo, 'con_recargo': caso.urgente_con_recargo},
+    )
+
+
+@transaction.atomic
+def marcar_urgente(request, caso, motivo='', con_recargo=False):
+    """El odontólogo pidió la pieza con prioridad (y paga un recargo): el caso pasa al principio de
+    todo. No frena nada ni acorta los plazos solos: cuánto se adelanta lo decide el laboratorio y,
+    mientras tanto, Supervisión fija el despacho a mano. El motivo es opcional (por teléfono
+    no siempre se cuenta) pero queda en la conversación y en la auditoría. El recargo es solo una
+    constancia: el cobro es del ERP (D7)."""
+    exigir(request.membresia, Accion.MARCAR_URGENTE, 'Tu rol no puede marcar casos como urgentes.')
+    caso = Caso.objects.select_for_update().get(pk=caso.pk)
+    _exigir_abierto(caso)
+    if caso.urgente:
+        raise ValidationError({'detail': 'El caso ya es urgente.'})
+    caso.urgente, caso.urgente_desde, caso.urgente_por = True, timezone.now(), request.membresia
+    caso.urgente_motivo, caso.urgente_con_recargo = motivo.strip()[:200], con_recargo
+    caso.save(
+        update_fields=[
+            'urgente',
+            'urgente_desde',
+            'urgente_por',
+            'urgente_motivo',
+            'urgente_con_recargo',
+            'actualizado',
+        ]
+    )
+    _dejar_constancia_de_urgente(request, caso)
+    return caso
+
+
+@transaction.atomic
+def quitar_urgente(request, caso):
+    """Solo Supervisión: es quien reordena el taller, y una marca que cualquiera saca deja de ser
+    confiable. Queda en la conversación y en la auditoría con lo que había."""
+    exigir(request.membresia, Accion.QUITAR_URGENTE, 'La marca de urgente la saca Supervisión.')
+    caso = Caso.objects.select_for_update().get(pk=caso.pk)
+    _exigir_abierto(caso)
+    if not caso.urgente:
+        raise ValidationError({'detail': 'El caso no es urgente.'})
+    antes = {'motivo': caso.urgente_motivo, 'con_recargo': caso.urgente_con_recargo}
+    caso.urgente, caso.urgente_desde, caso.urgente_por = False, None, None
+    caso.urgente_motivo, caso.urgente_con_recargo = '', False
+    caso.save(
+        update_fields=[
+            'urgente',
+            'urgente_desde',
+            'urgente_por',
+            'urgente_motivo',
+            'urgente_con_recargo',
+            'actualizado',
+        ]
+    )
+    from hilo.servicios import mensaje_de_sistema
+
+    mensaje_de_sistema(caso, f'{request.membresia.usuario.nombre_visible} sacó la marca de urgente.')
+    registrar(request, 'caso_urgente_quitado', caso, antes=antes)
+    return caso
+
+
 def roles_que_confirman(revision) -> list[str]:
     """Los roles de la etapa actual de cada trabajo que cambió. Un trabajo que ya terminó
     sus etapas está en manos de Recepción (lo entrega)."""
@@ -422,6 +527,10 @@ def registrar_cambio(request, caso, trabajo, cambios, motivo):
     exigir(request.membresia, Accion.REGISTRAR_CAMBIO, 'Tu rol no puede registrar cambios.')
     caso = Caso.objects.select_for_update().get(pk=caso.pk)
     _exigir_abierto(caso)
+    if caso.ficha_por_completar:
+        # La versión 1 de un alta rápida todavía se está escribiendo: lo que pide el odontólogo
+        # entra al completarla, no como un cambio que frena y cuenta en su perfil.
+        raise ValidationError({'detail': 'Primero completá la ficha del alta rápida: lo que pide el odontólogo va ahí.'})
     if not motivo.strip():
         raise ValidationError({'motivo': ['Contá qué pidió el odontólogo y por dónde llegó.']})
     diferencias = [
@@ -516,10 +625,16 @@ def _volver(caso, trabajo_id, orden):
         if etapa.orden >= destino.orden:
             etapa.estado, etapa.inicio, etapa.fin, etapa.hecha_por = EtapaTrabajo.Estado.PENDIENTE, None, None, None
             etapa.iniciada_en, etapa.iniciada_por = None, None
-            # La hora que alguien prometió era para la vuelta anterior: ya no vale.
+            # La hora que alguien prometió, y quién la tenía, eran de la vuelta anterior: ya no valen.
             etapa.compromiso, etapa.compromiso_por, etapa.compromiso_en = None, None, None
+            etapa.asignada_a, etapa.asignada_por, etapa.asignada_en = None, None, None
+            CompromisoEtapa.objects.filter(etapa=etapa).update(vigente=False)
+            etapa.colaboraciones.all().delete()
             etapa.save(
                 update_fields=[
+                    'asignada_a',
+                    'asignada_por',
+                    'asignada_en',
                     'estado',
                     'inicio',
                     'fin',

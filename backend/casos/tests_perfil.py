@@ -126,7 +126,8 @@ def test_lo_que_todavia_no_se_guarda_viene_sin_datos(recepcion, pedir, cliente_y
     p = _perfil(recepcion, profesional)
     assert p['facturado'] is None
     assert p['impagos'] is None
-    assert p['reclamos'] is None
+    # Los reclamos se registran desde S14e (reclamos/tests.py): sin ninguno, es cero de verdad.
+    assert p['reclamos']['total'] == 0
 
 
 def test_el_perfil_es_solo_de_ese_profesional(recepcion, pedir, cliente_y_profesional, laboratorio):

@@ -1,5 +1,5 @@
 import { Camera, Check, ChevronDown, MapPin, MessageSquare, Pause, Send } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
 import { esImagen } from '../lib/fotos'
 import { Avatar, Foto, type FotoData } from './ui/avatar-foto'
@@ -20,6 +20,8 @@ type Props = {
   onFoto: (etapa: number, f: File) => void
   onComentar: (etapa: number, texto: string) => void
   onAbrirFoto: (f: FotoData) => void
+  /** Quién y cuándo de cada etapa (responsable, lista para, fecha límite), arriba de su detalle. */
+  ruta?: (etapa: number) => ReactNode
 }
 
 /**
@@ -27,7 +29,7 @@ type Props = {
  * lo que pasó ahí: el resumen, los comentarios del equipo, cuántas notas hay en el escaneo y las fotos del
  * avance (se pueden subir). La etapa en curso arranca abierta. Es la historia del caso en un solo lugar.
  */
-export function RecorridoCaso({ etapas, actual, frenada, comentarios, notas, onFoto, onComentar, onAbrirFoto }: Props) {
+export function RecorridoCaso({ etapas, actual, frenada, comentarios, notas, onFoto, onComentar, onAbrirFoto, ruta }: Props) {
   const [abiertas, setAbiertas] = useState<number[]>([actual])
   const alternar = (i: number) => setAbiertas((a) => (a.includes(i) ? a.filter((x) => x !== i) : [...a, i]))
   return (
@@ -47,6 +49,7 @@ export function RecorridoCaso({ etapas, actual, frenada, comentarios, notas, onF
           onFoto={(f) => onFoto(i, f)}
           onComentar={(t) => onComentar(i, t)}
           onAbrirFoto={onAbrirFoto}
+          ruta={ruta?.(i)}
         />
       ))}
     </ol>
@@ -77,6 +80,7 @@ function ItemEtapa({
   onFoto,
   onComentar,
   onAbrirFoto,
+  ruta,
 }: {
   e: EtapaRecorrido
   i: number
@@ -90,6 +94,7 @@ function ItemEtapa({
   onFoto: (f: File) => void
   onComentar: (texto: string) => void
   onAbrirFoto: (f: FotoData) => void
+  ruta?: ReactNode
 }) {
   const id = useId()
   const hecha = i < actual
@@ -139,6 +144,7 @@ function ItemEtapa({
           </span>
         </button>
 
+        {abierta && ruta && <div className="mt-1.5">{ruta}</div>}
         {abierta && (
           <DetalleEtapa id={id} e={e} pendiente={pendiente} comentarios={comentarios} notas={notas} onFoto={onFoto} onComentar={onComentar} onAbrirFoto={onAbrirFoto} className="mt-1.5" />
         )}

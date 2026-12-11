@@ -383,6 +383,13 @@ export function CajaProduccion() {
           )}
           {abierto && esDeEtapa && !enRevision && (
             <div className="grid gap-2.5">
+              {/* Plan del día (S14f): si la tomó otro se avisa, pero no se frena; al iniciarla pasa a tu nombre. */}
+              {!etapa?.iniciada && etapa?.asignada_a && etapa.asignada_a.id !== yo?.membresia_activa?.id && (
+                <p role="status" className="m-0 rounded-xl bg-waS px-3.5 py-2.5 text-[15px] font-medium text-wa">
+                  La tomó {etapa.asignada_a.nombre}
+                  {etapa.compromiso ? `, lista para ${momento(etapa.compromiso)}` : ''}. Si la empezás vos, pasa a tu nombre.
+                </p>
+              )}
               {!etapa?.iniciada && (
                 <Button size="lg" className="min-h-[64px] text-[19px]" disabled={frenado || trabado} onClick={() => iniciar.mutate()}>
                   <Play aria-hidden className="size-5" /> Iniciar {actual.nombre}

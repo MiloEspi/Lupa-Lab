@@ -359,7 +359,7 @@ def test_carga_por_rol_separa_lo_iniciado_de_lo_que_espera(equipo, crear):
     assert roles['produccion']['nombre'] == 'Producción'
 
 
-def test_para_atender_ordena_atrasados_cambios_espera_y_problemas(equipo, crear):
+def test_para_atender_ordena_cambios_atrasados_espera_y_problemas(equipo, crear):
     atrasado = crear('Fresado', dias=-1)
     con_cambio = crear('Fresado', dias=5)
     equipo['recepcion'].post(
@@ -381,8 +381,9 @@ def test_para_atender_ordena_atrasados_cambios_espera_y_problemas(equipo, crear)
     crear('Fresado', dias=8)  # sin nada raro: no aparece
     filas = _tablero(equipo['supervision'])['para_atender']
     assert [(f['tipo'], f['caso']) for f in filas] == [
-        ('atrasado', atrasado['id']),
+        # Un cambio sin leer va antes que lo atrasado (casos/prioridad.py): hay que leerlo para seguir.
         ('sin_leer', con_cambio['id']),
+        ('atrasado', atrasado['id']),
         ('problema', problema['id']),
     ]
     assert filas[2]['detalle'] == 'Se astilló un borde'

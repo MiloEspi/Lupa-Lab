@@ -36,6 +36,11 @@ class Cliente(ModeloDeLaboratorio):
 
 
 class Profesional(ModeloDeLaboratorio):
+    class Prioridad(models.TextChoices):
+        ALTA = 'alta', 'Alta'
+        NORMAL = 'normal', 'Normal'
+        BAJA = 'baja', 'Baja'
+
     nombre = models.CharField(max_length=80)
     apellido = models.CharField(max_length=80)
     matricula = models.CharField('matrícula', max_length=30, blank=True)
@@ -45,6 +50,22 @@ class Profesional(ModeloDeLaboratorio):
     clientes = models.ManyToManyField(Cliente, related_name='profesionales', blank=True)
     notas = models.TextField(blank=True)
     activo = models.BooleanField(default=True)
+    #: Lo decide Supervisión (S14e): desempata dentro de un mismo vencimiento (casos/prioridad.py).
+    #: Es del laboratorio, nunca la ve el odontólogo.
+    prioridad = models.CharField(max_length=10, choices=Prioridad.choices, default=Prioridad.NORMAL)
+    prioridad_motivo = models.CharField(max_length=200, blank=True)
+    prioridad_por = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
+    prioridad_desde = models.DateTimeField(null=True, blank=True)
+    #: Lo que el equipo tiene que saber de este odontólogo ("siempre pide A2 y después cambia a
+    #: A3"). Se lee en el caso y en Revisión; no va en el directorio, que es de contacto, y nunca la
+    #: ve el odontólogo.
+    nota_interna = models.TextField(blank=True)
+    nota_interna_por = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
+    nota_interna_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['apellido', 'nombre']

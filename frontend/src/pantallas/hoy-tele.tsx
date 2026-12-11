@@ -9,6 +9,7 @@ import { api, pedir, type Esquemas } from '../api/cliente'
 import { momento, NOMBRE_ROL } from '../lib/casos'
 import { paraQuien } from '../lib/pizarron'
 import { cn } from '../lib/utils'
+import { ListaDeUrgentes } from '../components/Urgente'
 
 type Nota = Esquemas['NotaDelDia']
 
@@ -69,17 +70,25 @@ export function HoyTele() {
   const datos = q.data
   const despachos = (datos?.despachos ?? []).filter((h) => h.casos.some((c) => c.estado !== 'despachado'))
   const demoradas = datos?.demoradas.casos ?? []
+  const urgentes = datos?.urgentes ?? []
   // En la tele solo lo que falta hacer: lo hecho ya no hace falta mirarlo.
   const porHacer = (datos?.notas ?? []).filter((n) => !n.hecha)
 
   return (
-    <main className="grid h-dvh grid-rows-[auto_minmax(0,1fr)] gap-5 bg-bg p-6 text-ink">
+    <main className={cn('grid h-dvh gap-5 bg-bg p-6 text-ink', urgentes.length > 0 ? 'grid-rows-[auto_auto_minmax(0,1fr)]' : 'grid-rows-[auto_minmax(0,1fr)]')}>
       <header className="flex items-end justify-between">
         <h1 className="m-0 text-[48px] leading-none font-bold">{fechaDelDia(ahora)}</h1>
         <p className="m-0 text-[64px] leading-none font-bold tabular-nums" aria-live="off">
           {ahora.getHours().toString().padStart(2, '0')}:{ahora.getMinutes().toString().padStart(2, '0')}
         </p>
       </header>
+      {urgentes.length > 0 && (
+        // Un urgente nuevo ocupa este lugar fijo arriba: "dejan todo". No se desplaza ni se desvanece.
+        <section aria-label="Urgentes" className="grid gap-3">
+          <ListaDeUrgentes filas={urgentes.slice(0, 3)} tele />
+          {urgentes.length > 3 && <p className="m-0 text-[26px] font-semibold text-ba">y {urgentes.length - 3} urgentes más</p>}
+        </section>
+      )}
       {!datos ? (
         <p className="m-0 text-[32px] text-ink2">{q.error ? 'No hay conexión. Vuelvo a intentar…' : 'Cargando el día…'}</p>
       ) : (
@@ -96,6 +105,7 @@ export function HoyTele() {
                   </p>
                   {faltan.slice(0, 4).map((f) => (
                     <p key={f.caso} className="m-0 truncate text-[24px] text-ink2">
+                      {f.urgente && <strong className="mr-2 text-ba">URGENTE</strong>}
                       <strong className="text-ink">{f.codigo}</strong> en {f.etapa}
                       {f.compromiso ? `, ${momento(f.compromiso)}` : ''}
                     </p>
@@ -117,6 +127,7 @@ export function HoyTele() {
             <ul className={DESVANECE}>
               {demoradas.map((d) => (
                 <li key={`${d.caso}-${d.etapa}`} className="rounded-[18px] bg-baS px-4 py-3 text-[28px] leading-tight">
+                  {d.urgente && <strong className="mr-2 text-ba">URGENTE</strong>}
                   <strong className="font-bold">{d.codigo}</strong> en {d.etapa}
                   <span className="block text-[22px] font-semibold text-ba">
                     venció {momento(d.vence)}

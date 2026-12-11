@@ -12,6 +12,8 @@ import { api, pedir, type Esquemas } from '../api/cliente'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { MarcaPrioridad } from '../components/Odontologo'
+import { CintaUrgente } from '../components/Urgente'
 import { momento, fechaCorta, isoLocal, NOMBRE_ROL, otroDiaHabil } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
@@ -32,12 +34,13 @@ function FilaFalta({ f }: { f: Fila }) {
         to={`/casos/${f.caso}`}
         className={cn(
           'grid min-h-[56px] grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] border px-3.5 py-2.5 text-ink no-underline hover:bg-sf',
-          f.demorada || f.bloqueo ? 'border-ba/40 bg-baS/40' : 'border-ln bg-sf2',
+          f.urgente ? 'border-2 border-ba bg-baS/60' : f.demorada || f.bloqueo ? 'border-ba/40 bg-baS/40' : 'border-ln bg-sf2',
         )}
       >
         <span className="grid min-w-0 leading-snug">
           <strong className="font-semibold">
-            {f.codigo} <span className="font-normal text-ink2">· {f.profesional}</span>
+            {f.urgente && <CintaUrgente className="mr-2 align-middle" />}
+            {f.codigo} <span className="font-normal text-ink2">· {f.profesional}</span> <MarcaPrioridad nivel={f.prioridad_odontologo} />
           </strong>
           <span className="truncate text-[14px] text-ink2">
             {f.item} {f.pieza}
@@ -67,7 +70,8 @@ function FilaLista({ f, onDespachar, ocupado }: { f: Fila; onDespachar?: () => v
     <li className={cn('grid min-h-[56px] grid-cols-[1fr_auto] items-center gap-3 rounded-[12px] border border-ln px-3.5 py-2', salio ? 'bg-bg2/60' : 'bg-sf2')}>
       <Link to={`/casos/${f.caso}`} className="grid min-w-0 leading-snug text-ink no-underline">
         <strong className={cn('font-semibold', salio && 'text-ink2')}>
-          {f.codigo} <span className="font-normal text-ink2">· {f.profesional}</span>
+          {f.urgente && !salio && <CintaUrgente className="mr-2 align-middle" />}
+          {f.codigo} <span className="font-normal text-ink2">· {f.profesional}</span> {!salio && <MarcaPrioridad nivel={f.prioridad_odontologo} />}
         </strong>
         <span className="truncate text-[14px] text-ink3">
           {f.item} {f.pieza} · {f.cliente}

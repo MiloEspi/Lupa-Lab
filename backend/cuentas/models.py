@@ -30,6 +30,11 @@ def tipos_de_nota_por_defecto():
     return ['visita', 'consulta', 'retiro', 'llamada', 'otro']
 
 
+def motivos_de_reclamo_por_defecto():
+    # Por qué vuelve una pieza entregada (S14e). Cada laboratorio arma su lista.
+    return ['Ajuste', 'Color', 'Fractura', 'Otro']
+
+
 class Rol(models.TextChoices):
     RECEPCION = 'recepcion', 'Recepción'
     REVISION = 'revision', 'Revisión técnica'
@@ -113,8 +118,14 @@ class Laboratorio(ModeloBase):
     #: Días que el laboratorio no trabaja, además de sábados y domingos. Los carga él: los
     #: feriados cambian por año y cada laboratorio decide qué hace con los puentes.
     feriados = ArrayField(models.DateField(), default=list, blank=True)
+    #: El plan del día (S14f) abarca hoy y esta cantidad de días hábiles siguientes.
+    habiles_del_plan = models.PositiveSmallIntegerField(default=1)
     #: Los tipos de nota del pizarrón del día (visita, consulta...). Son del laboratorio, no del código.
     tipos_de_nota = ArrayField(models.CharField(max_length=40), default=tipos_de_nota_por_defecto, blank=True)
+    #: Los motivos de un reclamo sobre una pieza entregada (ajuste, color...). Del laboratorio, no del código.
+    motivos_de_reclamo = ArrayField(
+        models.CharField(max_length=40), default=motivos_de_reclamo_por_defecto, blank=True
+    )
     activo = models.BooleanField(default=True)
 
     def __str__(self):

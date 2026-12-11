@@ -37,6 +37,7 @@ function demora(horas: number | null | undefined) {
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
 const TIPO: Record<Esquemas['ParaAtender']['tipo'], { texto: string; tono: 'problema' | 'atencion' }> = {
+  urgente: { texto: 'Urgente', tono: 'problema' },
   atrasado: { texto: 'Atrasado', tono: 'problema' },
   demorada: { texto: 'Demorada', tono: 'problema' },
   no_llega: { texto: 'No llega', tono: 'atencion' },
@@ -249,7 +250,7 @@ function ParaAtender({ filas }: { filas: Esquemas['ParaAtender'][] }) {
   return (
     <Seccion titulo="Para atender ahora" className="flex-[1_1_380px]">
       {filas.length === 0 ? (
-        <p className="m-0 text-ink3">Nada urgente: no hay atrasados, cambios sin leer ni problemas.</p>
+        <p className="m-0 text-ink3">Nada para atender: no hay urgentes, atrasados, cambios sin leer ni problemas.</p>
       ) : (
         <ul className="m-0 grid list-none gap-2 p-0">
           {filas.map((f) => {
@@ -260,7 +261,9 @@ function ParaAtender({ filas }: { filas: Esquemas['ParaAtender'][] }) {
               : f.horas != null && f.horas >= 1
                 ? f.tipo === 'no_llega'
                   ? `vence en ${demora(f.horas)}`
-                  : `hace ${demora(f.horas)}`
+                  : f.tipo === 'urgente'
+                    ? `marcado hace ${demora(f.horas)}`
+                    : `hace ${demora(f.horas)}`
                 : ''
             return (
               <li key={f.caso}>

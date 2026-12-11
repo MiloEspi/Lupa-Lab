@@ -2,13 +2,15 @@
  * Perfil del odontólogo (charla con Ocludent, 06/12/2026): cuánto pide y qué, cómo le fue a sus
  * pedidos, si cancela, si cambia la ficha o hay que pedirle cosas. Sirve para decidir cuánta
  * prioridad darle y para que quien revisa o diseña sepa para quién trabaja.
- * Lo que el sistema todavía no guarda (cuánto pagó, impagos, reclamos) dice "sin datos": vive en
- * el ERP del laboratorio y se suma cuando se conecte.
+ * Lo que el sistema todavía no guarda (cuánto pagó, impagos) dice "sin datos": vive en el ERP del
+ * laboratorio y se suma cuando se conecte. Los reclamos, la prioridad y la nota interna sí se
+ * registran acá (S14e).
  */
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
+import { EditarInterno, MarcaPrioridad } from '../components/Odontologo'
 import { Badge } from '../components/ui/badge'
 import { Card } from '../components/ui/card'
 import { Kpi } from '../components/ui/kpi'
@@ -107,7 +109,7 @@ function Atencion({ p }: { p: Perfil }) {
     ['Veces que Revisión le pidió algo', String(p.pedidos_de_revision), p.pedidos_de_revision > 0],
     ['Cancelados', String(p.casos.cancelados), p.casos.cancelados > 0],
     ['Pedidos sin pagar o sin retirar', p.impagos == null ? 'sin datos' : String(p.impagos), !!p.impagos],
-    ['Reclamos', p.reclamos == null ? 'sin datos' : String(p.reclamos), !!p.reclamos],
+    ['Reclamos después de entregar', `${p.reclamos.total}${p.reclamos.rehechos ? ` (${p.reclamos.rehechos} rehechos)` : ''}`, p.reclamos.total > 0],
   ]
   return (
     <Seccion titulo="Para tener en cuenta" className="flex-[1_1_320px]">
@@ -134,7 +136,29 @@ function Atencion({ p }: { p: Perfil }) {
           </ul>
         </div>
       )}
-      <p className="m-0 text-[13px] text-ink3">Lo que pagó, lo que debe y los reclamos viven en el ERP del laboratorio: aparecen acá cuando se conecte.</p>
+      {p.reclamos.recientes.length > 0 && (
+        <div className="grid gap-1.5">
+          <h3 className="m-0 text-[14px] font-semibold">Últimos reclamos</h3>
+          {p.reclamos.por_motivo.length > 1 && (
+            <p className="m-0 text-[13.5px] text-ink2">{p.reclamos.por_motivo.map((m) => `${m.motivo}: ${m.cantidad}`).join(' · ')}</p>
+          )}
+          <ul className="m-0 grid list-none gap-1 p-0 text-[14px]">
+            {p.reclamos.recientes.map((r) => (
+              <li key={`${r.caso}-${r.fecha}`}>
+                <Link to={`/casos/${r.caso}`} className="font-medium">
+                  {r.codigo}
+                </Link>{' '}
+                <span className="text-ink2">
+                  · {r.motivo}
+                  {r.detalle ? `: ${r.detalle}` : ''}
+                  {r.rehecho ? ` · se rehizo en ${r.rehecho}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="m-0 text-[13px] text-ink3">Lo que pagó y lo que debe viven en el ERP del laboratorio: aparecen acá cuando se conecte.</p>
     </Seccion>
   )
 }
@@ -186,7 +210,10 @@ export function PerfilProfesional() {
         <>
           <header>
             <span className="font-mono text-[11px] tracking-[0.12em] text-ink3 uppercase">Perfil del odontólogo</span>
-            <h1 className="m-0 text-[30px] leading-tight font-semibold tracking-tight">{p.profesional.nombre}</h1>
+            <h1 className="m-0 flex flex-wrap items-center gap-3 text-[30px] leading-tight font-semibold tracking-tight">
+              {p.profesional.nombre}
+              <MarcaPrioridad nivel={p.prioridad.nivel} motivo={p.prioridad.motivo} className="text-[14px]" />
+            </h1>
             <p className="m-0 text-ink3">
               {p.profesional.matricula && `Matrícula ${p.profesional.matricula} · `}
               {p.primer_pedido ? `Pide desde el ${fechaCorta(p.primer_pedido)}, el último el ${fechaCorta(p.ultimo_pedido)}.` : 'Todavía no hizo pedidos.'}
@@ -206,6 +233,7 @@ export function PerfilProfesional() {
             <Atencion p={p} />
             <Recientes casos={p.recientes} />
           </div>
+          <EditarInterno profesional={p.profesional.id} />
         </>
       )}
     </div>

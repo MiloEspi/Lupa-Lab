@@ -1,6 +1,7 @@
 import { Camera, Check, MapPin, MessageSquare, Pause, PenLine, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
+import { Avatar } from './Avatar'
 
 /**
  * Tablero del proceso: la fila de etapas del caso, en horizontal. Es el lugar donde se mira "cómo va":
@@ -14,6 +15,10 @@ export type EtapaProceso = {
   quien: string
   cuando: string
   meta: string
+  /** Las caras de quien la tiene (o la hizo) y de quienes colaboran. */
+  personas?: string[]
+  /** La fecha que importa en la tarjeta: cuándo se hizo, para cuándo está lista o la fecha límite. */
+  fecha?: { texto: string; tono?: 'atencion' | 'problema' }
   comentarios: number
   fotos: number
   notas: number
@@ -30,8 +35,10 @@ type Props = {
   responsable: string
   seleccionada: number | null
   onElegir: (i: number) => void
-  /** Botones de arriba a la derecha (registrar un cambio, terminar la etapa, vista). */
+  /** Herramientas de arriba a la derecha (registrar un cambio, pausar, plazos, etiqueta, vista). */
   acciones?: ReactNode
+  /** Panel de la etapa en curso (comentario, fotos y terminar), justo debajo de la franja. */
+  panelActual?: ReactNode
   /** Detalle de la etapa elegida. */
   children?: ReactNode
 }
@@ -83,7 +90,7 @@ const ESTILO: Record<Estado, { tarjeta: string; rotulo: string; texto: string; n
   },
 }
 
-export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada, onElegir, acciones, children }: Props) {
+export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada, onElegir, acciones, panelActual, children }: Props) {
   const total = etapas.length
   const lista = useRef<HTMLOListElement>(null)
   const caja = useRef<HTMLDivElement>(null)
@@ -147,7 +154,8 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
             const elegida = seleccionada === i
             const sobre = estado === 'ahora' || estado === 'frenada'
             const pendiente = estado === 'pendiente'
-            const quien = estado === 'ahora' || estado === 'frenada' ? responsable : e.quien
+            const personas = e.personas ?? []
+            const quien = (estado === 'ahora' || estado === 'frenada') && personas.length === 0 ? responsable : e.quien
             return (
               <li key={`${e.nombre}-${i}`} className="flex min-w-0 flex-col" style={estado === 'frenada' ? ({ '--t': 'var(--wa)' } as CSSProperties) : estado === 'ahora' ? ({ '--t': 'var(--ac)' } as CSSProperties) : undefined}>
                 {/* Riel: las piezas se tocan y forman una sola barra de progreso; el nodo marca cada etapa. */}
@@ -162,7 +170,7 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
                   onClick={() => onElegir(i)}
                   aria-pressed={elegida}
                   style={estado === 'frenada' ? ({ '--t': 'var(--wa)' } as CSSProperties) : estado === 'ahora' ? ({ '--t': 'var(--ac)' } as CSSProperties) : undefined}
-                  aria-label={`${e.nombre}, etapa ${i + 1} de ${total}, ${s.rotulo.toLowerCase()}. ${[quien, e.cuando].filter(Boolean).join(', ')}. ${e.comentarios} comentarios, ${e.fotos} fotos, ${e.notas} notas en el escaneo, ${e.cambios} cambios de ficha.`}
+                  aria-label={`${e.nombre}, etapa ${i + 1} de ${total}, ${s.rotulo.toLowerCase()}. ${[quien, e.fecha?.texto ?? e.cuando].filter(Boolean).join(', ')}. ${e.comentarios} comentarios, ${e.fotos} fotos, ${e.notas} notas en el escaneo, ${e.cambios} cambios de ficha.`}
                   className={cn(
                     'pc-etapa relative mx-0.5 flex min-h-[132px] min-w-0 flex-1 flex-col gap-2 rounded-[18px] border p-2.5 text-left transition duration-200 hover:-translate-y-0.5',
                     s.tarjeta,
@@ -173,9 +181,31 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
 
                   <strong className={cn('display text-[16.5px] leading-[1.15] font-bold tracking-tight [text-wrap:balance]', s.nombre)}>{e.nombre}</strong>
 
-                  <span className={cn('grid gap-0.5 text-[13px] leading-tight', sobre ? 'text-white/95' : 'text-ink2')}>
-                    <span className="font-semibold [overflow-wrap:break-word]">{quien}</span>
-                    <span className="[overflow-wrap:break-word]">{[e.cuando, e.meta].filter(Boolean).join(' · ')}</span>
+                  <span className={cn('grid gap-1 text-[13px] leading-tight', sobre ? 'text-white/95' : 'text-ink2')}>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {personas.length > 0 && (
+                        <span aria-hidden className="flex shrink-0 -space-x-2">
+                          {personas.slice(0, 3).map((n) => (
+                            <Avatar key={n} nombre={n} className="size-6 text-[9.5px]" />
+                          ))}
+                        </span>
+                      )}
+                      <span className="min-w-0 font-semibold [overflow-wrap:break-word]">{quien}</span>
+                    </span>
+                    {e.fecha ? (
+                      <span
+                        className={cn(
+                          '[overflow-wrap:break-word]',
+                          e.fecha.tono && 'w-fit rounded-full px-1.5 py-px font-semibold',
+                          e.fecha.tono === 'atencion' && (sobre ? 'bg-white text-wa' : 'bg-waS text-wa'),
+                          e.fecha.tono === 'problema' && (sobre ? 'bg-white text-ba' : 'bg-baS text-ba'),
+                        )}
+                      >
+                        {e.fecha.texto}
+                      </span>
+                    ) : (
+                      <span className="[overflow-wrap:break-word]">{[e.cuando, e.meta].filter(Boolean).join(' · ')}</span>
+                    )}
                   </span>
 
                   <span className="mt-auto flex flex-wrap gap-1 pt-0.5">
@@ -191,6 +221,8 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
           })}
         </ol>
 
+        {panelActual && seleccionada !== actual && <div className="mt-2.5">{panelActual}</div>}
+
         {hayDetalle && (
           <div className="entra relative mt-2.5 rounded-[18px] border border-ln bg-sf/90 p-3.5 shadow-[0_14px_30px_-20px_rgb(24_32_44/.4)] sm:p-4">
             {flecha !== null && (
@@ -203,6 +235,8 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
             {children}
           </div>
         )}
+
+        {panelActual && seleccionada === actual && <div className="mt-2.5">{panelActual}</div>}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ln/70 pt-3">
