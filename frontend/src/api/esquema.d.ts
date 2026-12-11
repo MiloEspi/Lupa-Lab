@@ -201,6 +201,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description La Entrada: mis avisos, los no leídos primero y después los más nuevos. */
+        get: operations["avisos_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/contador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Cuántos avisos sin leer tengo: lo consulta el menú cada tanto, por eso es liviano. */
+        get: operations["avisos_contador_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/leer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        post: operations["avisos_leer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/buscar": {
         parameters: {
             query?: never;
@@ -1982,6 +2038,28 @@ export interface components {
             pausados: number;
             casos: components["schemas"]["Atrasado"][];
         };
+        Aviso: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly tipo: components["schemas"]["AvisoTipoEnum"];
+            /** Format: date-time */
+            readonly creado: string;
+            readonly leido: boolean;
+            readonly de: string;
+            /** Format: uuid */
+            readonly caso: string;
+            readonly caso_codigo: string;
+            readonly paciente: string;
+            /** Format: uuid */
+            readonly mensaje: string | null;
+            readonly texto: string;
+            readonly etapa: string;
+        };
+        /**
+         * @description * `mencion` - Te mencionaron
+         * @enum {string}
+         */
+        AvisoTipoEnum: "mencion";
         /** @enum {unknown} */
         BlankEnum: "";
         /**
@@ -2268,6 +2346,9 @@ export interface components {
             /** @default  */
             comentario: string;
         };
+        Contador: {
+            no_leidos: number;
+        };
         CuentasDelPerfil: {
             total: number;
             abiertos: number;
@@ -2533,6 +2614,8 @@ export interface components {
             caso: string;
             codigo: string;
             item: string;
+            familia: string;
+            color_familia: string;
             pieza: string;
             profesional: string;
             etapa: string | null;
@@ -2706,6 +2789,11 @@ export interface components {
             readonly id: string;
             readonly nombre: string;
             readonly capacidad_diaria: number;
+        };
+        LeerRequest: {
+            /** Format: uuid */
+            caso?: string | null;
+            avisos?: string[];
         };
         /**
          * @description * `ok` - Bien
@@ -3331,6 +3419,14 @@ export interface components {
             paciente: string;
             profesional: string;
             urgente: boolean;
+            donde: string;
+            quien: string | null;
+            termina: string | null;
+            despacho: string | null;
+            despacho_vencido: boolean;
+            trabajo: string;
+            mas_trabajos: number;
+            color_familia: string;
         };
         RevisarRequest: {
             marcas: string[];
@@ -3973,6 +4069,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Yo"];
+                };
+            };
+        };
+    };
+    avisos_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Aviso"][];
+                };
+            };
+        };
+    };
+    avisos_contador_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contador"];
+                };
+            };
+        };
+    };
+    avisos_leer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LeerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeerRequest"];
+                "multipart/form-data": components["schemas"]["LeerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contador"];
                 };
             };
         };

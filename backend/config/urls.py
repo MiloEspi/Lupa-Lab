@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView
 
 from archivos import views as ar
 from auditoria.views import EventosView
+from avisos import views as av
 from casos import views as cs
 from casos import views_donde as dn
 from casos import views_plan as vp
@@ -35,6 +36,9 @@ api = [
     path('equipo/invitaciones', e.InvitacionesView.as_view()),
     path('equipo/invitaciones/<uuid:pk>', e.InvitacionView.as_view()),
     path('auditoria/eventos', EventosView.as_view()),
+    path('avisos', av.AvisosView.as_view()),
+    path('avisos/contador', av.ContadorView.as_view()),
+    path('avisos/leer', av.LeerView.as_view()),
     path('clientes', d.ClientesView.as_view()),
     path('clientes/<uuid:pk>', d.ClienteView.as_view()),
     path('profesionales', d.ProfesionalesView.as_view()),

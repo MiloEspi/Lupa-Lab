@@ -5,12 +5,12 @@
  * terminar una etapa) se hace acá con dos acciones chicas.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, Camera, FileText, MessageCircle, Pause, PenLine, Phone, Play, Printer, Siren, X } from 'lucide-react'
-import { useCallback, useState, type ReactNode } from 'react'
+import { CalendarClock, Pause, PenLine, Play, Printer, Siren, X } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
 import { CabeceraCaso, type DatosCabecera } from '../components/CabeceraCaso'
-import { CajaMensaje, TextoConMenciones } from '../components/CajaMensaje'
+import { ConversacionCaso } from '../components/ConversacionCaso'
 import { EsperasCaso, SemaforoCaso } from '../components/DondeEsta'
 import { FichaPorCompletar } from '../components/FichaPorCompletar'
 import { NotaDelEquipo, ReclamosCaso } from '../components/Odontologo'
@@ -24,28 +24,21 @@ import { QuienYCuando } from '../components/QuienYCuando'
 import { RegistrarCambio } from '../components/RegistrarCambio'
 import { BannerUrgente, MarcarUrgente } from '../components/Urgente'
 import { DetalleEtapa, RecorridoCaso, type ComentarioEtapa, type EtapaRecorrido } from '../components/RecorridoCaso'
-import { Avatar, Foto, type FotoData } from '../components/ui/avatar-foto'
-import { Badge } from '../components/ui/badge'
+import { type FotoData } from '../components/ui/avatar-foto'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Herramienta } from '../components/ui/herramienta'
 import { Lightbox } from '../components/ui/lightbox'
-import { ArchivoConVista } from '../components/VisorArchivo'
-import { Segmented } from '../components/ui/segmented'
 import { describirCambios } from '../lib/cambios'
 import { coloresDeFamilia, despachoTexto, estadoCaso, habilesHasta, indiceEtapa, momento, NOMBRE_ROL, piezasDe, TONOS_VITA, type Caso as CasoApi } from '../lib/casos'
 import { cuando, urlContenido, useEscaneo } from '../lib/escaneo'
-import { esImagen } from '../lib/fotos'
-import { idsMencionados, useMencionables, type Mencionable } from '../lib/menciones'
 import { useYo } from '../lib/sesion'
 import { subirArchivo } from '../lib/subir'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 
-type Mensaje = Esquemas['Mensaje']
 type Vis = 'equipo' | 'odontologo'
-/** A quién va lo que se escribe: al equipo, al odontólogo (con aviso por WhatsApp) o es lo que él contestó por WhatsApp. */
-type Destino = Vis | 'respuesta'
+const fotosDe = <A extends { tipo?: string }>(m: { adjuntos: readonly A[] }) => m.adjuntos.filter((a) => a.tipo === 'foto')
 type VistaRecorrido = 'franja' | 'lista'
 const CLAVE_VISTA = 'ocludent.caso.vista-recorrido'
 
@@ -130,80 +123,6 @@ function SelectorVista({ vista, onCambiar }: { vista: VistaRecorrido; onCambiar:
   )
 }
 
-/** Archivos que no son fotos (PDF, escaneos) adjuntos a un mensaje: un chip; el PDF se ve ahí mismo y el resto se descarga. */
-function ArchivosAdjuntos({ caso, adjuntos }: { caso: string; adjuntos: readonly { id: string; nombre: string; tipo?: string }[] }) {
-  const otros = adjuntos.filter((a) => a.tipo !== 'foto')
-  if (otros.length === 0) return null
-  return (
-    <div className="flex flex-wrap gap-2">
-      {otros.map((a) => (
-        <ArchivoConVista
-          key={a.id}
-          nombre={a.nombre}
-          url={urlContenido(caso, a.id)}
-          className="inline-flex min-h-10 items-center gap-2 rounded-[12px] border border-ln bg-sf2 px-3 text-[14px] font-medium hover:bg-acS"
-        >
-          <FileText aria-hidden className="size-4 text-acT" />
-          <span className="max-w-[240px] truncate">{a.nombre}</span>
-        </ArchivoConVista>
-      ))}
-    </div>
-  )
-}
-
-/** Lo que el odontólogo contestó por WhatsApp lo copia el equipo y lleva una nota ("Copiado del WhatsApp por Ana"). */
-const esDelOdontologo = (m: { tipo?: string; nota: string }) => m.tipo === 'odontologo' && /copiad/i.test(m.nota)
-
-/** De dónde vino el mensaje: una marca verde si pasó por WhatsApp (se avisó por ahí o se copió una respuesta); si no, la nota tal cual. */
-function OrigenWa({ nota }: { nota: string }) {
-  if (!nota) return null
-  if (!/whatsapp/i.test(nota)) return <span className="text-[13px] text-ink2">{nota}</span>
-  return (
-    <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[#DDF5E7] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#0B5E33]">
-      <MessageCircle aria-hidden className="size-3.5" />
-      {nota}
-    </span>
-  )
-}
-
-function VisBadge({ v }: { v: string }) {
-  if (v === 'sistema') return <Badge tone="info" className="text-[12px]">Registro del sistema</Badge>
-  return v === 'odontologo' ? <Badge tone="ok" className="text-[12px]">Lo ve el odontólogo</Badge> : <Badge className="text-[12px]">Solo el equipo</Badge>
-}
-
-/** Botón que elige una foto (en el celular abre la cámara). */
-function BotonFoto({ onFoto, className, children }: { onFoto: (f: File) => void; className?: string; children: ReactNode }) {
-  return (
-    <label className={cn('inline-flex cursor-pointer items-center gap-1.5 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-fo', className)}>
-      <Camera aria-hidden className="size-4" />
-      {children}
-      <input
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f && esImagen(f)) onFoto(f)
-          e.target.value = ''
-        }}
-      />
-    </label>
-  )
-}
-
-type Filtro = 'todo' | 'equipo' | 'odontologo' | 'fotos' | 'menciones'
-const fotosDe = <A extends { tipo?: string }>(m: { adjuntos: readonly A[] }) => m.adjuntos.filter((a) => a.tipo === 'foto')
-/** `yoId`: la membresía de quien mira, para "me mencionaron" (también cuenta si lo etiquetaron en una respuesta). */
-const pasa = (m: Mensaje, f: Filtro, yoId?: string) =>
-  f === 'todo'
-    ? true
-    : f === 'fotos'
-      ? fotosDe(m).length > 0
-      : f === 'menciones'
-        ? !!yoId && [m, ...m.respuestas].some((x) => (x.menciones ?? []).some((e) => e.id === yoId))
-        : m.tipo === f
-
 export function CasoDetalle() {
   const { id = '' } = useParams()
   const { data: yo } = useYo()
@@ -213,16 +132,8 @@ export function CasoDetalle() {
   const archivos = useQuery({ queryKey: ['archivos', id], queryFn: () => pedir(api.GET('/api/casos/{id}/archivos', { params: { path: { id } } })) })
   // El WhatsApp del odontólogo viene con el estado de la revisión (el mismo que usa la pantalla de Revisión).
   const contacto = useQuery({ queryKey: ['revision', id], queryFn: () => pedir(api.GET('/api/casos/{id}/revision', { params: { path: { id } } })) })
-  const equipo = useMencionables(id)
   const { notas } = useEscaneo(id)
 
-  const [filtro, setFiltro] = useState<Filtro>('todo')
-  const [vis, setVis] = useState<Destino>('equipo')
-  const [avisarWa, setAvisarWa] = useState(true)
-  const [texto, setTexto] = useState('')
-  const [adjuntas, setAdjuntas] = useState<File[]>([])
-  const [respondiendo, setRespondiendo] = useState<string | null>(null)
-  const [respuesta, setRespuesta] = useState('')
   const [grande, setGrande] = useState<FotoData | null>(null)
   const [confirmado, setConfirmado] = useState<string | null>(null)
   const [cambiando, setCambiando] = useState(false)
@@ -373,45 +284,6 @@ export function CasoDetalle() {
     if (terminar && t) await avanzar.mutateAsync(t.id)
   }
 
-  const miId = yo?.membresia_activa?.id
-  const visibles = lista.filter((m) => pasa(m, filtro, miId))
-  const FILTROS: { id: Filtro; label: string }[] = (['todo', 'equipo', 'odontologo', 'menciones', 'fotos'] as const).map((f) => ({
-    id: f,
-    label: `${{ todo: 'Todo', equipo: 'Equipo', odontologo: 'Con el odontólogo', menciones: 'Menciones', fotos: 'Fotos' }[f]} (${lista.filter((m) => pasa(m, f, miId)).length})`,
-  }))
-  // A quién se puede etiquetar: el equipo (menos uno mismo) y el odontólogo del caso, que además dispara el aviso por WhatsApp.
-  const opciones: Mencionable[] = [
-    ...(equipo.data ?? []).filter((p) => p.id !== miId),
-    { id: 'odontologo', nombre: c.profesional.nombre, rol: 'Odontólogo', odontologo: true },
-  ]
-  const miNombre = yo?.usuario.nombre_visible
-  /** Texto de un mensaje con sus "@" resaltados (los del odontólogo también, aunque no sea una membresía). */
-  const conMenciones = (x: Mensaje | Mensaje['respuestas'][number]) => (
-    <TextoConMenciones texto={x.texto} nombres={[...(x.menciones ?? []).map((e) => e.nombre), c.profesional.nombre]} yo={miNombre ? [miNombre] : []} />
-  )
-  // `?? []`: si el backend que contesta es una versión vieja (sin menciones), la pantalla igual abre.
-  const meEtiquetaron = (x: { menciones?: readonly { id: string }[] }) => !!miId && (x.menciones ?? []).some((e) => e.id === miId)
-  const telefono = (contacto.data?.whatsapp ?? '').replace(/\D/g, '')
-  const quien = yo?.usuario.nombre_visible ?? 'el equipo'
-  const publicar = () => {
-    if (!texto.trim() && !adjuntas.length) return
-    const cuerpo = texto.trim() || 'Foto del avance'
-    const avisa = vis === 'odontologo' && avisarWa && !!telefono
-    // WhatsApp se abre en el clic: si se abre después de guardar, el navegador lo bloquea. Lo manda una persona (D15).
-    if (avisa) {
-      const resumen = `${(t?.familia ?? 'trabajo').toLowerCase()}, pieza ${piezasDe(t)}`
-      window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(`Hola ${c.profesional.nombre}, sobre ${c.codigo} (${resumen}): ${cuerpo}`)}`, '_blank', 'noopener')
-    }
-    publicarMensaje.mutate(
-      { texto: cuerpo, tipo: vis === 'equipo' ? 'equipo' : 'odontologo', nota: vis === 'respuesta' ? `Copiado del WhatsApp por ${quien}` : avisa ? 'Avisado por WhatsApp' : '', fotos: adjuntas, menciones: idsMencionados(cuerpo, opciones) },
-      { onSuccess: () => (setTexto(''), setAdjuntas([])) },
-    )
-  }
-  const enviarRespuesta = (pid: string) => {
-    if (!respuesta.trim()) return
-    publicarMensaje.mutate({ texto: respuesta.trim(), respuesta_a: pid, menciones: idsMencionados(respuesta, opciones) }, { onSuccess: () => (setRespuesta(''), setRespondiendo(null)) })
-  }
-
   // --- Cambio sin confirmar
   const pendiente = c.cambio_pendiente
   const puedeConfirmar = !!pendiente && pendiente.confirma.some((r) => misRoles.includes(r as never))
@@ -428,198 +300,15 @@ export function CasoDetalle() {
   const puedeQuitarUrgente = !!yo?.permisos.includes('quitar_urgente') && c.estado === 'abierto'
 
   const conversacion = (
-    <Card id="conversacion-caso" className="grid scroll-mt-4 gap-3.5 p-5" aria-label="Conversación del caso" role="region">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="m-0 text-[18px] font-semibold">Conversación</h2>
-        <Segmented<Filtro> label="Filtrar la conversación" value={filtro} onChange={setFiltro} options={FILTROS} />
-      </div>
-
-      {/* El odontólogo, a un toque: el WhatsApp y la conversación son la misma historia (lo que se manda y lo que contesta queda acá). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-ln bg-[linear-gradient(135deg,color-mix(in_srgb,#25D366_9%,var(--sf)),var(--sf))] px-3.5 py-2.5">
-        <span aria-hidden className="grid size-9 place-items-center rounded-full bg-[#DDF5E7] text-[#0B5E33]">
-          <MessageCircle className="size-[18px]" />
-        </span>
-        <span className="grid min-w-0 flex-1 leading-tight">
-          <strong className="truncate text-[15px] font-semibold">
-            <Link to={`/profesionales/${c.profesional.id}`} className="text-ink hover:text-acT">
-              {c.profesional.nombre}
-            </Link>
-          </strong>
-          <span className="truncate text-[13px] text-ink2">{telefono ? `WhatsApp ${contacto.data?.whatsapp}` : 'Sin WhatsApp cargado en Clientes'}</span>
-        </span>
-        {telefono && (
-          <span className="flex gap-1.5">
-            <Button asChild variant="secondary" className="min-h-10 px-3 text-[13.5px]">
-              <a href={`https://wa.me/${telefono}`} target="_blank" rel="noopener noreferrer">
-                <MessageCircle aria-hidden className="size-4" /> Abrir WhatsApp
-              </a>
-            </Button>
-            <Button asChild variant="secondary" className="min-h-10 px-3 text-[13.5px]">
-              <a href={`tel:${telefono}`}>
-                <Phone aria-hidden className="size-4" /> Llamar
-              </a>
-            </Button>
-          </span>
-        )}
-      </div>
-
-      <div className="grid gap-2.5 rounded-[14px] bg-sf2 p-3.5">
-        <CajaMensaje
-          value={texto}
-          onChange={setTexto}
-          onEnviar={publicar}
-          opciones={opciones}
-          onElegirOdontologo={() => setVis('odontologo')}
-          etiqueta="Nueva actualización del caso"
-          placeholder={vis === 'respuesta' ? `Pegá acá lo que contestó ${c.profesional.nombre} por WhatsApp` : vis === 'odontologo' ? `Escribile a ${c.profesional.nombre}` : 'Contá una novedad del caso. Escribí @ para etiquetar a alguien.'}
-        />
-        <p className="m-0 -mt-1 px-1 text-[12.5px] text-ink3">Enter envía · Shift + Enter hace un renglón nuevo · @ etiqueta a alguien del equipo</p>
-        {adjuntas.length > 0 && (
-          <ul aria-label="Fotos para adjuntar" className="m-0 flex list-none flex-wrap gap-2 p-0">
-            {adjuntas.map((f) => (
-              <li key={f.name + f.size} className="relative">
-                <Foto nombre={f.name} bg="#E9E7E1" src={URL.createObjectURL(f)} className="h-[72px] w-[100px]" />
-                <button type="button" aria-label={`Sacar la foto ${f.name}`} onClick={() => setAdjuntas(adjuntas.filter((x) => x !== f))} className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-ink text-bg shadow-[0_4px_8px_-2px_rgb(0_0_0/.4)]">
-                  <X aria-hidden className="size-3.5" strokeWidth={3} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented<Destino>
-            label="A quién va"
-            value={vis}
-            onChange={setVis}
-            options={[
-              { id: 'equipo', label: 'Solo el equipo' },
-              { id: 'odontologo', label: 'Al odontólogo' },
-              { id: 'respuesta', label: 'Su respuesta' },
-            ]}
-          />
-          <BotonFoto onFoto={(f) => setAdjuntas([...adjuntas, f])} className="bt-sec min-h-10 rounded-[12px] border border-ctl bg-sf px-3.5 text-[14.5px] font-medium text-ink hover:bg-sf2">
-            Agregar foto
-          </BotonFoto>
-          <span className="flex-auto" />
-          <Button className="min-h-10" onClick={publicar} disabled={(!texto.trim() && !adjuntas.length) || publicarMensaje.isPending}>
-            {publicarMensaje.isPending ? 'Publicando…' : vis === 'odontologo' && avisarWa && telefono ? 'Publicar y avisar por WhatsApp' : vis === 'respuesta' ? 'Guardar su respuesta' : 'Publicar'}
-          </Button>
-        </div>
-        {vis === 'odontologo' && (
-          <div className="grid gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {['Nos falta el color de la guía', '¿Puede volver a escanear el margen?', 'Falta la orden firmada', 'Confirmame la pieza, por favor'].map((r) => (
-                <button key={r} type="button" onClick={() => setTexto(r)} className="chip min-h-9 rounded-full px-3 text-[13px]">
-                  {r}
-                </button>
-              ))}
-            </div>
-            <label className={cn('flex items-start gap-2.5 rounded-[12px] bg-acS/70 p-2.5 text-[14px]', telefono ? 'cursor-pointer' : 'opacity-60')}>
-              <input type="checkbox" className="mt-0.5 size-5 accent-ac" checked={avisarWa && !!telefono} disabled={!telefono} onChange={(e) => setAvisarWa(e.target.checked)} />
-              <span className="grid gap-0.5">
-                <span className="font-semibold">Avisarle por WhatsApp</span>
-                <span className="text-ink2">{telefono ? 'Se abre WhatsApp con el mensaje listo; lo manda una persona. Queda acá, en el caso.' : 'No tiene WhatsApp cargado: el mensaje queda solo en el caso.'}</span>
-              </span>
-            </label>
-          </div>
-        )}
-        {vis === 'respuesta' && (
-          <p className="m-0 rounded-[12px] bg-[#DDF5E7] p-2.5 text-[14px] text-[#0B5E33]">
-            Copiá lo que te contestó por WhatsApp y pegalo acá: queda como respuesta de {c.profesional.nombre}, marcada como copiada del WhatsApp, en la etapa en la que estás. Así nada se pierde en el celular de nadie.
-          </p>
-        )}
-        {publicarMensaje.error && <Aviso>{publicarMensaje.error.message}</Aviso>}
-      </div>
-
-      <ol className="m-0 flex list-none flex-col p-0">
-        {visibles.length === 0 && <li className="border-t border-ln py-4 text-[14px] text-ink3">Todavía no hay mensajes. Lo que se escriba acá queda en el caso, en la etapa en la que se escribió.</li>}
-        {visibles.map((m) => (
-          <li key={m.id} className="grid gap-2.5 border-t border-ln py-4">
-            <article className="flex gap-3">
-              <Avatar ini={m.tipo === 'sistema' ? 'LL' : iniciales(esDelOdontologo(m) ? c.profesional.nombre : m.autor)} />
-              <div className="grid min-w-0 flex-auto gap-1.5">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <strong className="font-semibold">{esDelOdontologo(m) ? c.profesional.nombre : m.autor}</strong>
-                  <span className="text-[14px] text-ink3">
-                    {esDelOdontologo(m) ? 'Odontólogo' : m.rol}, {cuando(m.creado)}
-                  </span>
-                  <VisBadge v={m.tipo ?? 'equipo'} />
-                  {meEtiquetaron(m) && <Badge tone="atencion" className="text-[12px]">Te etiquetaron</Badge>}
-                  {m.etapa &&<span className="font-mono text-[11px] tracking-[0.08em] text-ink3 uppercase">en {m.etapa}</span>}
-                </div>
-                <p className="m-0 max-w-[68ch] text-[16px] leading-normal">{conMenciones(m)}</p>
-                <OrigenWa nota={m.nota} />
-                {m.version_ficha && <Badge tone="atencion" className="self-start">Cambio registrado: versión {m.version_ficha} de la ficha</Badge>}
-                {fotosDe(m).length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {fotosDe(m).map((a) => {
-                      const f = fotoDe(a)
-                      return <Foto key={a.id + f.src} {...f} onAbrir={() => setGrande(f)} className="h-[120px] w-[170px]" />
-                    })}
-                  </div>
-                )}
-                <ArchivosAdjuntos caso={id} adjuntos={m.adjuntos} />
-                <div className="flex flex-wrap items-center gap-x-3">
-                  <Button variant="ghost" className="min-h-9 px-1 text-[14px] text-ink2 hover:bg-transparent hover:text-acT" aria-expanded={respondiendo === m.id} onClick={() => setRespondiendo(respondiendo === m.id ? null : m.id)}>
-                    Responder
-                  </Button>
-                  <BotonFoto onFoto={(f) => publicarMensaje.mutate({ texto: 'Foto', respuesta_a: m.id, fotos: [f] })} className="min-h-9 rounded-[10px] px-1 text-[14px] font-medium text-ink2 hover:text-acT">
-                    Agregar foto
-                  </BotonFoto>
-                </div>
-              </div>
-            </article>
-            {(m.respuestas.length > 0 || respondiendo === m.id) && (
-              <ol className="m-0 ml-[19px] flex list-none flex-col gap-3 border-l-2 border-ln p-0 pl-[31px]">
-                {m.respuestas.map((r) => (
-                  <li key={r.id} className="flex gap-2.5">
-                    <Avatar ini={iniciales(r.autor)} className="size-8 text-[12px]" />
-                    <div className="grid min-w-0 gap-0.5">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <strong className="text-[15px] font-semibold">{r.autor}</strong>
-                        <span className="text-[13px] text-ink3">
-                          {r.rol}, {cuando(r.creado)}
-                        </span>
-                        <VisBadge v={r.tipo ?? 'equipo'} />
-                        {meEtiquetaron(r) && <Badge tone="atencion" className="text-[12px]">Te etiquetaron</Badge>}
-                      </div>
-                      <p className="m-0 max-w-[66ch] leading-normal">{conMenciones(r)}</p>
-                      {fotosDe(r).length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {fotosDe(r).map((a) => {
-                            const f = fotoDe(a)
-                            return <Foto key={a.id} {...f} onAbrir={() => setGrande(f)} className="h-[90px] w-[130px]" />
-                          })}
-                        </div>
-                      )}
-                      <ArchivosAdjuntos caso={id} adjuntos={r.adjuntos} />
-                    </div>
-                  </li>
-                ))}
-                {respondiendo === m.id && (
-                  <li className="flex items-center gap-2">
-                    <CajaMensaje
-                      autoFocus
-                      rows={1}
-                      className="min-w-0 flex-1"
-                      value={respuesta}
-                      onChange={setRespuesta}
-                      onEnviar={() => enviarRespuesta(m.id)}
-                      opciones={opciones}
-                      etiqueta="Respuesta"
-                      placeholder="Escribí tu respuesta. @ etiqueta a alguien."
-                    />
-                    <Button className="self-end" onClick={() => enviarRespuesta(m.id)} disabled={!respuesta.trim()}>
-                      Enviar
-                    </Button>
-                  </li>
-                )}
-              </ol>
-            )}
-          </li>
-        ))}
-      </ol>
-    </Card>
+    <div id="conversacion-caso" className="scroll-mt-4">
+      <ConversacionCaso
+        casoId={id}
+        codigo={c.codigo}
+        resumen={`${(t?.familia ?? 'trabajo').toLowerCase()}, pieza ${piezasDe(t)}`}
+        odontologo={{ id: c.profesional.id, nombre: c.profesional.nombre, whatsapp: contacto.data?.whatsapp ?? '' }}
+        esperando={c.en_espera}
+      />
+    </div>
   )
 
   const escaneo = (

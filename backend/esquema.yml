@@ -275,6 +275,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/Yo'
           description: ''
+  /api/avisos:
+    get:
+      operationId: avisos_list
+      description: 'La Entrada: mis avisos, los no leídos primero y después los más
+        nuevos.'
+      tags:
+      - avisos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Aviso'
+          description: ''
+  /api/avisos/contador:
+    get:
+      operationId: avisos_contador_retrieve
+      description: 'Cuántos avisos sin leer tengo: lo consulta el menú cada tanto,
+        por eso es liviano.'
+      tags:
+      - avisos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contador'
+          description: ''
+  /api/avisos/leer:
+    post:
+      operationId: avisos_leer_create
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      tags:
+      - avisos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeerRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contador'
+          description: ''
   /api/buscar:
     get:
       operationId: buscar_retrieve
@@ -3467,6 +3531,65 @@ components:
       - en_produccion
       - pausados
       - total
+    Aviso:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tipo:
+          allOf:
+          - $ref: '#/components/schemas/AvisoTipoEnum'
+          readOnly: true
+        creado:
+          type: string
+          format: date-time
+          readOnly: true
+        leido:
+          type: boolean
+          readOnly: true
+        de:
+          type: string
+          readOnly: true
+        caso:
+          type: string
+          format: uuid
+          readOnly: true
+        caso_codigo:
+          type: string
+          readOnly: true
+        paciente:
+          type: string
+          readOnly: true
+        mensaje:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        texto:
+          type: string
+          readOnly: true
+        etapa:
+          type: string
+          readOnly: true
+      required:
+      - caso
+      - caso_codigo
+      - creado
+      - de
+      - etapa
+      - id
+      - leido
+      - mensaje
+      - paciente
+      - texto
+      - tipo
+    AvisoTipoEnum:
+      enum:
+      - mencion
+      type: string
+      description: '* `mencion` - Te mencionaron'
     BlankEnum:
       enum:
       - ''
@@ -4215,6 +4338,13 @@ components:
           type: string
           default: ''
           maxLength: 300
+    Contador:
+      type: object
+      properties:
+        no_leidos:
+          type: integer
+      required:
+      - no_leidos
     CuentasDelPerfil:
       type: object
       properties:
@@ -4922,6 +5052,10 @@ components:
           type: string
         item:
           type: string
+        familia:
+          type: string
+        color_familia:
+          type: string
         pieza:
           type: string
         profesional:
@@ -4971,9 +5105,11 @@ components:
       - bloqueo
       - caso
       - codigo
+      - color_familia
       - compromiso
       - compromiso_por
       - etapa
+      - familia
       - fecha_prometida
       - grupo
       - hora_despacho
@@ -5417,6 +5553,19 @@ components:
       - capacidad_diaria
       - id
       - nombre
+    LeerRequest:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+          nullable: true
+        avisos:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
     MarcaEnum:
       enum:
       - ok
@@ -7106,14 +7255,41 @@ components:
           type: string
         urgente:
           type: boolean
+        donde:
+          type: string
+        quien:
+          type: string
+          nullable: true
+        termina:
+          type: string
+          nullable: true
+        despacho:
+          type: string
+          nullable: true
+        despacho_vencido:
+          type: boolean
+        trabajo:
+          type: string
+        mas_trabajos:
+          type: integer
+        color_familia:
+          type: string
       required:
       - caso
       - codigo
+      - color_familia
+      - despacho
+      - despacho_vencido
+      - donde
       - estado
       - linea
+      - mas_trabajos
       - paciente
       - profesional
+      - quien
       - semaforo
+      - termina
+      - trabajo
       - urgente
     RevisarRequest:
       type: object

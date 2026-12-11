@@ -1,0 +1,85 @@
+/* =============================================================================================
+   Identidad visual de Ocludent: las piezas que salen de la cabecera del caso y de las herramientas.
+   Reglas y cuándo usar cada una: frontend/IDENTIDAD.md. Lo de acá se usa en lugar de inventar
+   estilos sueltos en cada pantalla.
+   ============================================================================================= */
+
+/*
+ * Tonos con significado. Cada uno trae cuatro colores:
+ *   --t   sólido (círculo del ícono, botón elegido)    --tS  fondo suave
+ *   --tB  borde                                         --tT  texto sobre el fondo suave (>= 4,5:1)
+ * Azul = tiempo y fechas · violeta = el caso, registrar · ámbar = atención, pausa · rojo = urgente,
+ * vencido · agua = imprimir, información · verde = hecho · tinta = sin dato todavía.
+ */
+.tono-azul    { --t: var(--ac);  --tS: var(--acS); --tB: #BDD0F4; --tBh: #8FB0EC; --tT: var(--acT); }
+.tono-violeta { --t: #5A48D0;    --tS: #EEEDFE;    --tB: #CBC6F2; --tBh: #9C94E3; --tT: #3C3489; }
+.tono-ambar   { --t: var(--wa);  --tS: var(--waS); --tB: #E9C98F; --tBh: #D9A94F; --tT: var(--wa); }
+.tono-rojo    { --t: var(--ba);  --tS: var(--baS); --tB: #E9B4AF; --tBh: #D98A83; --tT: var(--ba); }
+.tono-agua    { --t: var(--in);  --tS: var(--inS); --tB: #A8D8CE; --tBh: #6DBBAB; --tT: var(--in); }
+.tono-verde   { --t: var(--ok);  --tS: var(--okS); --tB: #A9D3B9; --tBh: #6FB08A; --tT: var(--ok); }
+.tono-tinta   { --t: var(--ctl); --tS: var(--sf2); --tB: var(--ln); --tBh: var(--ctl); --tT: var(--ink2); }
+
+/* Rótulo: mono, versalitas espaciadas. Nombra el dato; el dato va en la tipografía de exhibición. */
+.rotulo { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+
+/* Ícono en círculo sólido del tono, con el mismo relieve que la etapa actual de la cabecera. */
+.disco {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9999px; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t) 88%, white), var(--t) 60%, color-mix(in srgb, var(--t) 88%, black));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 -1px 0 rgb(0 0 0 / .14) inset, 0 6px 12px -6px var(--t);
+}
+/* Un lugar vacío ("nadie", "sin hora"): círculo punteado, sin relleno. Lo que falta se ve punteado; con tono-ambar si ya hace falta llenarlo. */
+.disco-vacio { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9999px; border: 2px dashed color-mix(in srgb, var(--tBh, var(--ctl)) 75%, var(--ctl)); color: var(--tT, var(--ink3)); }
+
+/*
+ * Ficha: un dato del caso con su ícono, rótulo y valor (como "Prometido" en la cabecera).
+ * Con dato: borde lleno y fondo del tono que se funde en la tarjeta. Sin dato: borde punteado y sin color.
+ * Si se puede cambiar, es un <button>: sube al pasar el mouse y aparece el lápiz.
+ */
+.ficha {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px 10px 10px; text-align: left;
+  border-radius: 18px; border: 1px solid var(--tB); color: var(--ink);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--tS) 92%, white), color-mix(in srgb, var(--tS) 35%, var(--sf)) 70%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 10px 22px -18px color-mix(in srgb, var(--t) 70%, transparent);
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), box-shadow .22s, border-color .2s;
+}
+.ficha[data-vacia="true"] { border-style: dashed; border-color: color-mix(in srgb, var(--tBh) 75%, var(--ctl)); background: color-mix(in srgb, var(--sf2) 70%, transparent); box-shadow: none; }
+.ficha .ficha-valor { font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; color: var(--tT); }
+.ficha[data-vacia="true"] .ficha-valor { font-family: var(--font-sans); font-size: 15px; font-weight: 500; color: var(--ink2); letter-spacing: 0; }
+.ficha .ficha-pie { font-size: 13px; color: var(--ink2); }
+.ficha .ficha-lapiz { margin-left: auto; align-self: start; color: var(--tT); opacity: .7; transition: opacity .2s; }
+button.ficha { cursor: pointer; }
+button.ficha:hover { transform: translateY(-2px); border-color: var(--tBh); box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 14px 26px -14px color-mix(in srgb, var(--t) 60%, transparent); }
+button.ficha:hover .ficha-lapiz, button.ficha:focus-visible .ficha-lapiz, button.ficha[aria-expanded="true"] .ficha-lapiz { opacity: 1; }
+button.ficha[aria-expanded="true"] { border-color: var(--t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 22%, transparent); }
+button.ficha:focus-visible { outline: 3px solid var(--fo); outline-offset: 2px; }
+
+/*
+ * Lámina de edición: lo que se abre debajo de una ficha para cambiarla. Vidrio claro con el velo del
+ * tono arriba a la izquierda, como la cabecera; el título en tipografía de exhibición.
+ */
+.lamina-edicion {
+  position: relative; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--tB) 70%, var(--ln));
+  background:
+    radial-gradient(520px 160px at 0% 0%, color-mix(in srgb, var(--t) 11%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sf) 85%, white), var(--sf2));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .85) inset, 0 18px 40px -30px color-mix(in srgb, var(--t) 55%, rgb(24 32 44 / .5));
+}
+.lamina-edicion .lamina-titulo { font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+
+/* Botón con tono (las herramientas del caso): fondo suave, borde y texto del tono. */
+.boton-tono { border-color: var(--tB) !important; background: var(--tS) !important; color: var(--tT) !important; }
+.boton-tono:hover { border-color: var(--tBh) !important; background: color-mix(in srgb, var(--tS) 70%, var(--tB)) !important; }
+
+/* Selector de minutos pegado a la hora: cuatro segmentos en una pastilla. */
+.segmentos { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; border: 1px solid var(--ln); background: color-mix(in srgb, var(--sf2) 80%, var(--bg2)); }
+.segmentos button { min-height: 36px; min-width: 48px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--ink2); transition: background .2s, color .2s; }
+.segmentos button:hover:not(:disabled) { background: var(--sf); color: var(--ink); }
+.segmentos button[aria-pressed="true"] { background: var(--sf); color: var(--acT); box-shadow: 0 1px 2px rgb(24 32 44 / .12), 0 0 0 1px var(--tB, var(--ln)); }
+.segmentos button:disabled { opacity: .35; }
+.segmentos button:focus-visible { outline: 3px solid var(--fo); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ficha, .ficha-lapiz { transition: none; }
+  button.ficha:hover { transform: none; }
+}

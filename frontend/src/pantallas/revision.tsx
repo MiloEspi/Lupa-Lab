@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
 import { ResumenOdontologo } from '../components/ResumenOdontologo'
-import { ConversacionOdontologo } from '../components/ConversacionOdontologo'
+import { ConversacionCaso } from '../components/ConversacionCaso'
 import { CabeceraRevision, type DatosRevision, type DecisionRevision, type Marca } from '../components/CabeceraRevision'
 import { PanelEscaneo } from '../components/PanelEscaneo'
 import { Button } from '../components/ui/button'
@@ -763,12 +763,13 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
       </div>
 
       <div id="conversacion" className="scroll-mt-28">
-        <ConversacionOdontologo
+        <ConversacionCaso
           casoId={c.id}
           codigo={c.codigo}
-          od={{ nombre: c.profesional.nombre, clinica: c.cliente.nombre, matricula: sinPrefijo(estado.matricula), whatsapp: estado.whatsapp, mail: estado.email, paga: c.cliente.nombre }}
+          odontologo={{ id: c.profesional.id, nombre: c.profesional.nombre, whatsapp: estado.whatsapp }}
           resumen={[t?.item_nombre.toLowerCase(), t ? `pieza ${piezasDe(t)}` : ''].filter(Boolean).join(', ')}
           esperando={c.en_espera}
+          pestanaInicial="odontologo"
         />
       </div>
     </>

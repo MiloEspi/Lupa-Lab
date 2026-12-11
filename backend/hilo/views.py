@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from archivos.models import Archivo
 from auditoria.servicios import registrar
+from avisos.servicios import avisar_menciones
 from casos.models import Caso
 from cuentas.models import Membresia, Rol
 from cuentas.permisos import Accion, LaboratorioScopedMixin, exigir
@@ -152,6 +153,7 @@ class MensajesView(LaboratorioScopedMixin, APIView):
         )
         mensaje.adjuntos.set(adjuntos)
         mensaje.menciones.set(etiquetadas)
+        avisar_menciones(mensaje, etiquetadas)
         registrar(
             request,
             'mensaje',

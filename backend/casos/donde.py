@@ -205,28 +205,49 @@ def tiempos(caso, ahora=None):
 # --- Buscador -----------------------------------------------------------------------------------
 
 
-def linea(caso, ahora=None):
-    """El caso en una línea: dónde está, quién lo tiene, para cuándo y cuándo sale."""
+def ubicacion(caso, ahora=None):
+    """Dónde está el caso, por partes, para que el buscador lo muestre como ficha y no como texto
+    corrido. `donde` es la etapa (o "Listo para despachar", "Entregado", "Cancelado")."""
     ahora = ahora or timezone.now()
+    vacio = {'donde': '', 'quien': None, 'termina': None, 'despacho': None, 'despacho_vencido': False, 'tomada': False}
     if caso.estado == Caso.Estado.CANCELADO:
-        return f'{caso.codigo} · cancelado'
+        return {**vacio, 'donde': 'Cancelado'}
     if caso.estado == Caso.Estado.ENTREGADO:
-        return f'{caso.codigo} · entregado'
-    partes = []
+        return {**vacio, 'donde': 'Entregado'}
+    partes = dict(vacio)
     trabajos = list(caso.trabajos.all())
     if trabajos and all(listo_para_despachar(t) for t in trabajos):
-        partes.append('listo para despachar')
+        partes['donde'] = 'Listo para despachar'
     else:
         actuales = _actuales(caso)
         foco = _foco(actuales, ahora)
         if foco is not None:
-            partes.append(f'en {_nombres(actuales)}')
-            quien = _quien(foco)
-            partes.append(f'la tiene {quien}' if quien else 'nadie la tomó')
+            partes['donde'] = _nombres(actuales)
+            partes['quien'] = _quien(foco)
+            partes['tomada'] = True
             if foco.compromiso is not None:
-                partes.append(f'la termina {cuando(foco.compromiso)}')
+                partes['termina'] = cuando(foco.compromiso)
     despacho = momento_de_despacho(caso)
-    partes.append(f'despacho {cuando(despacho)}' if despacho else 'sin fecha de despacho')
+    if despacho is not None:
+        partes['despacho'] = cuando(despacho)
+        partes['despacho_vencido'] = despacho < ahora
+    return partes
+
+
+def linea(caso, ahora=None):
+    """El caso en una línea: dónde está, quién lo tiene, para cuándo y cuándo sale."""
+    u = ubicacion(caso, ahora)
+    if caso.estado in (Caso.Estado.CANCELADO, Caso.Estado.ENTREGADO):
+        return f'{caso.codigo} · {u["donde"].lower()}'
+    partes = []
+    if u['donde'] == 'Listo para despachar':
+        partes.append('listo para despachar')
+    elif u['tomada']:
+        partes.append(f'en {u["donde"]}')
+        partes.append(f'la tiene {u["quien"]}' if u['quien'] else 'nadie la tomó')
+        if u['termina']:
+            partes.append(f'la termina {u["termina"]}')
+    partes.append(f'despacho {u["despacho"]}' if u['despacho'] else 'sin fecha de despacho')
     return f'{caso.codigo} · ' + ', '.join(partes)
 
 
@@ -265,6 +286,7 @@ def buscar(laboratorio, texto, limite=RESULTADOS):
     ahora = timezone.now()
     return [
         {
+            **_para_el_buscador(caso, ahora),
             'caso': caso.pk,
             'codigo': caso.codigo,
             'linea': linea(caso, ahora),
@@ -276,3 +298,13 @@ def buscar(laboratorio, texto, limite=RESULTADOS):
         }
         for caso in casos
     ]
+
+
+def _para_el_buscador(caso, ahora):
+    u = ubicacion(caso, ahora)
+    u.pop('tomada')
+    trabajos = list(caso.trabajos.all())
+    u['trabajo'] = trabajos[0].item.nombre if trabajos else ''
+    u['mas_trabajos'] = max(0, len(trabajos) - 1)
+    u['color_familia'] = trabajos[0].item.familia.color if trabajos else ''
+    return u

@@ -5,6 +5,7 @@ import { AceptarInvitacion, ElegirLaboratorio, Ingresar, Recuperar, Restablecer 
 import { Casos } from './pantallas/casos'
 import { CatalogoPantalla } from './pantallas/catalogo'
 import { Directorio } from './pantallas/directorio'
+import { Entrada } from './pantallas/entrada'
 import { Equipo } from './pantallas/equipo'
 import { Actividad, Perfil } from './pantallas/inicio'
 import { HoyPantalla } from './pantallas/hoy'
@@ -81,6 +82,7 @@ export function App() {
         <Route element={<ConPermiso accion="ver_prioridades" />}>
           <Route path="prioridades" element={<Prioridades />} />
         </Route>
+        <Route path="entrada" element={<Entrada />} />
         <Route path="casos" element={<Casos />} />
         <Route path="casos/:id" element={<Suspense fallback={<Cargando />}><CasoDetalle /></Suspense>} />
         <Route path="casos/:id/etiqueta" element={<Suspense fallback={<Cargando />}><Etiqueta /></Suspense>} />
