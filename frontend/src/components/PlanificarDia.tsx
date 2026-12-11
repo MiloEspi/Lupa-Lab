@@ -7,22 +7,20 @@
  * de "Mi día" a otra hora cambia la hora. Todo pasa por tomar y soltar: no hay reglas nuevas acá.
  */
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, CalendarCheck, GripVertical, Inbox } from 'lucide-react'
+import { CalendarCheck, Inbox } from 'lucide-react'
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
-import { fechaCorta, isoLocal, momento, otroDiaHabil } from '../lib/casos'
+import { fechaCorta, horaDe, isoLocal, momento, otroDiaHabil } from '../lib/casos'
+import { agrupar, agruparVisible, apuroDe, estadoDePlan, useFiltroParaTomar } from '../lib/para-tomar'
 import { PRIMERA_HORA, usePlanes, useRefrescar } from '../lib/planes'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
-import { MarcaFamilia } from './Avatar'
+import { FiltrosParaTomar } from './FiltrosParaTomar'
 import { TomarEtapa } from './PlanEtapas'
 import { Card } from './ui/card'
-import { CintaUrgente } from './Urgente'
-import { ConVistazo } from './VistazoCaso'
+import { TarjetaCaja } from './TarjetaCaja'
 
-type Caja = Esquemas['Caja']
-type Proxima = Esquemas['Proxima']
 type ItemDePlan = Esquemas['ItemDePlan']
 /** Lo que viaja al arrastrar: alcanza para tomar la etapa. */
 type Arrastre = {
@@ -88,6 +86,12 @@ export function PlanificarDia() {
   const mio = planes.data?.personas.find((p) => p.es_quien_mira)
   const items = mio?.items ?? []
   const datos = paraTomar.data
+  const [filtro, setFiltro] = useFiltroParaTomar()
+  const pasa = (f: { etapa: string; familia: string }) => (!filtro.etapa || f.etapa === filtro.etapa) && (!filtro.tipo || f.familia === filtro.tipo)
+  const ya = (datos?.ya ?? []).filter(pasa)
+  const llega = (datos?.llega ?? []).filter(pasa)
+  const lejos = (datos?.lejos ?? []).filter(pasa)
+  const hayFiltro = !!filtro.etapa || !!filtro.tipo
 
   /** Soltar una caja sobre una hora: tomarla para esa hora (o cambiarle la hora, si ya es mía). */
   const ponerEn = (a: Arrastre, dia: string, hora: number) => {
@@ -151,62 +155,95 @@ export function PlanificarDia() {
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card className="grid gap-3 p-4" aria-labelledby="para-tomar-titulo">
-        <div className="flex items-baseline justify-between gap-2">
+      <Card className="grid content-start gap-3 p-4" aria-labelledby="para-tomar-titulo">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="para-tomar-titulo" className="m-0 flex items-center gap-2 text-[19px] font-semibold">
-            <Inbox aria-hidden className="size-5" /> Para tomar
+            <Inbox aria-hidden className="size-5 text-acT" /> Para tomar
           </h2>
           <span className="text-[13px] text-ink3">Arrastrá a una hora o tocá Sumar</span>
         </div>
         {paraTomar.error && <Aviso>{paraTomar.error.message}</Aviso>}
-        <Grupo titulo="Ya la podés hacer" vacio="Nada libre en tu etapa ahora.">
-          {datos?.ya.map((c) => (
-            <Fila
-              key={`${c.trabajo}-${c.orden}`}
-              f={c}
-              detalle={c.vence ? `vence ${momento(c.vence)}` : fechaCorta(c.fecha_prometida)}
-              alerta={c.demorada ? 'Demorada' : c.bloqueo === 'cambio' ? 'Cambio sin leer' : null}
-              arrastre={arrastrable({ ...c, desde: null })}
-              abierta={sumando === `${c.trabajo}-${c.orden}`}
-              onSumar={() => setSumando(`${c.trabajo}-${c.orden}`)}
-              onCerrar={() => setSumando(null)}
-            />
+        {datos && (
+          <FiltrosParaTomar
+            todas={[...datos.ya, ...datos.llega, ...datos.lejos]}
+            filtro={filtro}
+            onFiltro={setFiltro}
+          />
+        )}
+        <Grupo titulo={`Ya la podés hacer${ya.length ? ` · ${ya.length}` : ''}`} vacio={hayFiltro ? 'Nada con este filtro.' : 'Nada libre en tu etapa ahora.'}>
+          {agrupar(ya, filtro.agrupar, ahora).map((g) => (
+            <SubGrupo key={g.clave} titulo={g.titulo} color={g.color} cuantas={g.cajas.length} mostrar={agruparVisible(ya, filtro.agrupar)}>
+              {g.cajas.map((c) => {
+                const clave = `${c.trabajo}-${c.orden}`
+                return (
+                  <TarjetaCaja
+                    key={clave}
+                    caso={c.caso}
+                    codigo={c.codigo}
+                    familia={c.familia}
+                    color={c.color_familia}
+                    item={c.item}
+                    material={c.material}
+                    pieza={c.pieza}
+                    etapa={c.etapa}
+                    sinEtapa={filtro.agrupar === 'etapa' || !!filtro.etapa}
+                    urgente={c.urgente}
+                    cuando={c.vence ? `vence ${momento(c.vence)}` : `sale ${fechaCorta(c.fecha_prometida)}`}
+                    apuro={c.demorada ? 'vencida' : apuroDe(c.vence ?? c.fecha_prometida, ahora)}
+                    marcas={[c.demorada && ({ texto: 'Demorada', tono: 'ba' } as const), c.bloqueo === 'cambio' && ({ texto: 'Cambio sin leer', tono: 'wa' } as const)].filter((x) => !!x)}
+                    arrastre={arrastrable({ ...c, desde: null })}
+                    accion={sumando !== clave && <BotonSumar onClick={() => setSumando(clave)} />}
+                    debajo={sumando === clave && <TomarEtapa caso={c.caso} trabajo={c.trabajo} etapa={{ orden: c.orden, nombre: c.etapa, vence: c.vence, compromiso: null }} onCerrar={() => setSumando(null)} />}
+                  />
+                )
+              })}
+            </SubGrupo>
           ))}
         </Grupo>
-        <Grupo titulo="Te llega antes de que termine el plan" vacio="Nadie dijo todavía a qué hora te pasa algo.">
-          {datos?.llega.map((f) => (
-            <Fila
-              key={`${f.trabajo}-${f.orden}`}
-              f={f}
-              detalle={`te llega ${momento(f.desde)}${f.de ? ` de ${f.de}` : ''} (${f.anterior})`}
-              arrastre={arrastrable({ ...f, desde: f.desde })}
-              abierta={sumando === `${f.trabajo}-${f.orden}`}
-              onSumar={() => setSumando(`${f.trabajo}-${f.orden}`)}
-              onCerrar={() => setSumando(null)}
-              desde={f.desde}
-            />
-          ))}
+        <Grupo titulo={`Te llega de la etapa anterior${llega.length ? ` · ${llega.length}` : ''}`} vacio={hayFiltro ? 'Nada con este filtro.' : 'Nadie dijo todavía a qué hora te pasa algo.'}>
+          {llega.map((f) => {
+            const clave = `${f.trabajo}-${f.orden}`
+            return (
+              <TarjetaCaja
+                key={clave}
+                caso={f.caso}
+                codigo={f.codigo}
+                familia={f.familia}
+                color={f.color_familia}
+                item={f.item}
+                pieza={f.pieza}
+                etapa={f.etapa}
+                sinEtapa={!!filtro.etapa}
+                urgente={f.urgente}
+                viene={f.anterior ? `viene de ${f.anterior}` : null}
+                cuando={`te llega ${momento(f.desde)}${f.de ? ` de ${f.de}` : ''}`}
+                apuro={apuroDe(f.vence, ahora) === 'vencida' ? 'vencida' : 'normal'}
+                arrastre={arrastrable({ ...f, desde: f.desde })}
+                accion={sumando !== clave && <BotonSumar onClick={() => setSumando(clave)} />}
+                debajo={sumando === clave && <TomarEtapa caso={f.caso} trabajo={f.trabajo} etapa={{ orden: f.orden, nombre: f.etapa, vence: f.vence, compromiso: null }} desde={f.desde} onCerrar={() => setSumando(null)} />}
+              />
+            )
+          })}
         </Grupo>
-        {datos && datos.lejos.length > 0 && (
-          <Grupo titulo="Más adelante (todavía no se toma)">
-            {datos.lejos.map((f) => (
-              <li key={`${f.trabajo}-${f.orden}`}>
-                <ConVistazo caso={f.caso} className="flex min-h-11 items-center gap-2 rounded-[12px] px-2.5 py-1.5 text-ink3 hover:bg-sf2">
-                  <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: f.color_familia }} />
-                  <span className="grid min-w-0 flex-1 leading-snug">
-                    <span className="text-[14px]">
-                      {f.codigo} · {f.etapa}
-                    </span>
-                    <span className="truncate text-[13px]">
-                      {f.esta_en ? `Está en ${f.esta_en}` : 'Sin empezar'}
-                      {f.vence && ` · vence ${momento(f.vence)}`}
-                    </span>
-                  </span>
-                  <Link to={`/casos/${f.caso}`} className="text-ink3 hover:text-acT" aria-label={`Ver ${f.codigo}`}>
-                    <ArrowUpRight aria-hidden className="size-4" />
-                  </Link>
-                </ConVistazo>
-              </li>
+        {lejos.length > 0 && (
+          <Grupo titulo={`Más adelante · todavía no se toma · ${lejos.length}`}>
+            {lejos.map((f) => (
+              <TarjetaCaja
+                key={`${f.trabajo}-${f.orden}`}
+                caso={f.caso}
+                codigo={f.codigo}
+                familia={f.familia}
+                color={f.color_familia}
+                item={f.item}
+                pieza={f.pieza}
+                etapa={f.etapa}
+                sinEtapa={!!filtro.etapa}
+                urgente={f.urgente}
+                viene={f.esta_en ? `está en ${f.esta_en}` : null}
+                cuando={f.vence ? `vence ${momento(f.vence)}` : 'sin empezar'}
+                apuro={apuroDe(f.vence, ahora)}
+                apagada
+              />
             ))}
           </Grupo>
         )}
@@ -263,100 +300,53 @@ function Grupo({ titulo, vacio, children }: { titulo: string; vacio?: string; ch
   )
 }
 
-type PropsFila = {
-  f: Caja | Proxima
-  detalle: string
-  alerta?: string | null
-  arrastre: object
-  abierta: boolean
-  onSumar: () => void
-  onCerrar: () => void
-  desde?: string | null
+function BotonSumar({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="boton-tono tono-azul min-h-11 rounded-[12px] border px-3.5 text-[14px] font-semibold transition hover:-translate-y-0.5">
+      Sumar
+    </button>
+  )
 }
 
-/** Una caja para tomar: se arrastra o se suma con el botón (que abre el mismo "¿para cuándo?" del caso). */
-function Fila({ f, detalle, alerta, arrastre, abierta, onSumar, onCerrar, desde }: PropsFila) {
+/** Título chico dentro de un grupo ("Fresado · 4"), con el color del tipo cuando se agrupa por tipo. */
+function SubGrupo({ titulo, color, cuantas, mostrar, children }: { titulo: string; color?: string; cuantas: number; mostrar: boolean; children: ReactNode }) {
+  if (!mostrar) return <>{children}</>
   return (
-    <li
-      className={cn('grid overflow-hidden rounded-[14px] border border-l-[5px]', f.urgente ? 'border-2 border-l-[5px] border-ba bg-baS' : 'border-ln bg-sf')}
-      style={{ borderLeftColor: f.color_familia }}
-    >
-      {f.urgente && (
-        <div className="border-b border-ba px-2.5 py-1">
-          <CintaUrgente />
-        </div>
-      )}
-      <ConVistazo caso={f.caso}>
-        <div {...arrastre} className="flex min-h-14 cursor-grab items-center gap-2 px-2 py-1.5 active:cursor-grabbing">
-          <GripVertical aria-hidden className="size-4 shrink-0 text-ink3" />
-          <MarcaFamilia codigo={f.codigo} color={f.color_familia} familia={f.familia} />
-          <span className="grid min-w-0 flex-1 leading-snug">
-            <strong className="text-[15px] font-semibold">
-              {f.codigo} · {f.etapa}
-            </strong>
-            <span className="truncate text-[13px] text-ink2">
-              {f.item}
-              {f.pieza && ` · ${f.pieza}`} · {detalle}
-            </span>
-            {alerta && <span className="text-[13px] font-semibold text-ba">{alerta}</span>}
-          </span>
-          <Link to={`/casos/${f.caso}`} className="grid size-11 place-items-center rounded-[10px] text-ink3 hover:bg-sf2 hover:text-acT" aria-label={`Ver ${f.codigo}`}>
-            <ArrowUpRight aria-hidden className="size-4" />
-          </Link>
-          {!abierta && (
-            <button type="button" onClick={onSumar} className="min-h-11 rounded-[12px] border border-ctl bg-sf px-3 text-[14px] font-semibold text-acT hover:bg-acS">
-              Sumar
-            </button>
-          )}
-        </div>
-      </ConVistazo>
-      {abierta && (
-        <div className="border-t border-ln p-2">
-          <TomarEtapa
-            caso={f.caso}
-            trabajo={f.trabajo}
-            etapa={{
-              orden: f.orden,
-              nombre: f.etapa,
-              vence: f.vence,
-              compromiso: null,
-            }}
-            desde={desde}
-            onCerrar={onCerrar}
-          />
-        </div>
-      )}
+    <li className="grid gap-1.5">
+      <span className="mt-1 flex items-center gap-2 text-[15px] font-bold text-ink [font-family:var(--font-display)]">
+        {color && <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />}
+        {titulo}
+        <span className="rotulo rounded-full bg-bg2 px-2">{cuantas}</span>
+        <span aria-hidden className="h-px flex-1 bg-ln" />
+      </span>
+      <ul className="m-0 grid list-none gap-1.5 p-0">{children}</ul>
     </li>
   )
 }
 
-/** Algo de mi día: se arrastra a otra hora para cambiarla, o se suelta. */
+/** Algo de mi día: la misma tarjeta que en Para tomar, compacta. Se arrastra a otra hora para cambiarla, o se suelta. */
 function ItemMio({ i, onSoltar, arrastre, tarde }: { i: ItemDePlan; onSoltar: () => void; arrastre: object; tarde?: boolean }) {
   return (
-    <ConVistazo caso={i.caso}>
-      <div
-        {...arrastre}
-        className={cn(
-          'flex min-h-11 cursor-grab items-center gap-2 rounded-[10px] border border-l-[5px] px-2 py-1 text-[14px]',
-          i.urgente ? 'border-ba bg-baS' : 'border-ln bg-sf2',
-        )}
-        style={{ borderLeftColor: i.color_familia }}
-      >
-        <GripVertical aria-hidden className="size-4 shrink-0 text-ink3" />
-        <span className="grid min-w-0 flex-1 leading-snug">
-          <Link to={`/casos/${i.caso}`} className="font-semibold text-ink no-underline hover:text-acT">
-            {i.codigo} · {i.etapa}
-          </Link>
-          <span className={cn('truncate text-[13px]', tarde || i.no_llega ? 'font-medium text-wa' : 'text-ink3')}>
-            {i.para ? `lista para ${momento(i.para)}` : 'sin hora'}
-            {i.iniciada ? ' · en marcha' : i.estado === 'pendiente' ? ' · todavía no te llegó' : ''}
-            {i.no_llega && ' · no llega al vencimiento'}
-          </span>
-        </span>
-        <button type="button" onClick={onSoltar} className="min-h-9 rounded-[10px] px-2 text-[13px] font-medium text-acT hover:bg-acS">
+    <TarjetaCaja
+      como="div"
+      compacta
+      caso={i.caso}
+      codigo={i.codigo}
+      familia={i.familia}
+      color={i.color_familia}
+      item={i.item}
+      pieza={i.pieza}
+      etapa={i.etapa}
+      urgente={i.urgente}
+      cuando={tarde && i.para ? `era para ${horaDe(new Date(i.para))}` : !i.para ? 'sin hora' : undefined}
+      apuro={tarde ? 'vencida' : undefined}
+      estado={estadoDePlan(i, { pasado: !!tarde })}
+      arrastre={arrastre}
+      accion={
+        <button type="button" onClick={onSoltar} className="min-h-11 rounded-[12px] px-2.5 text-[13px] font-medium text-ink2 hover:bg-sf hover:text-acT">
           Soltar
         </button>
-      </div>
-    </ConVistazo>
+      }
+    />
   )
 }

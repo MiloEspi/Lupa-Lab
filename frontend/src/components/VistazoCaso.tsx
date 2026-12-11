@@ -5,13 +5,14 @@
  * En el celular no hay hover: la flecha de cada caja abre el caso.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Box, Camera, MessageSquare, Package } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { Box, Camera, MessageSquare, Package, Siren } from 'lucide-react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api, pedir } from '../api/cliente'
-import { describirPieza, fechaCorta, momento, TONOS_VITA } from '../lib/casos'
+import '../cabecera-caso.css'
+import { coloresDeFamilia, describirPieza, fechaCorta, momento, TONOS_VITA } from '../lib/casos'
 import { cn } from '../lib/utils'
-import { Avatar, MarcaFamilia } from './Avatar'
+import { Avatar } from './Avatar'
 import { MarcaPrioridad } from './Odontologo'
 
 const ANCHO = 340
@@ -20,7 +21,11 @@ const ESPERA_MS = 350
 const pedirVistazo = (caso: string) => pedir(api.GET('/api/casos/{id}/vistazo', { params: { path: { id: caso } } }))
 
 /** Envuelve una caja: al quedarse encima un instante (o al enfocarla) muestra el vistazo al costado. */
-export function ConVistazo({ caso, children, className }: { caso: string; children: ReactNode; className?: string }) {
+/**
+ * `detalle`: lo que la tarjeta que lo envuelve no muestra para no saturar (quién la tiene, avisos
+ * menores, la hora); el vistazo lo pone primero, bajo "En esta caja".
+ */
+export function ConVistazo({ caso, children, className, detalle }: { caso: string; children: ReactNode; className?: string; detalle?: ReactNode }) {
   const cliente = useQueryClient()
   const caja = useRef<HTMLDivElement>(null)
   const reloj = useRef<number | undefined>(undefined)
@@ -38,7 +43,7 @@ export function ConVistazo({ caso, children, className }: { caso: string; childr
       if (!r) return
       // Al costado derecho si entra; si no, a la izquierda. Sin salirse de la pantalla por abajo.
       const x = r.right + 12 + ANCHO < window.innerWidth ? r.right + 12 : Math.max(8, r.left - ANCHO - 12)
-      const y = Math.min(r.top, window.innerHeight - 460)
+      const y = Math.min(r.top, window.innerHeight - 520)
       setDonde({ x, y: Math.max(8, y) })
     }, ESPERA_MS)
   }
@@ -59,12 +64,12 @@ export function ConVistazo({ caso, children, className }: { caso: string; childr
       onKeyDown={(e) => e.key === 'Escape' && cerrar()}
     >
       {children}
-      {donde && createPortal(<Tarjeta caso={caso} x={donde.x} y={donde.y} />, document.body)}
+      {donde && createPortal(<Tarjeta caso={caso} x={donde.x} y={donde.y} detalle={detalle} />, document.body)}
     </div>
   )
 }
 
-function Tarjeta({ caso, x, y }: { caso: string; x: number; y: number }) {
+function Tarjeta({ caso, x, y, detalle }: { caso: string; x: number; y: number; detalle?: ReactNode }) {
   const q = useQuery({
     queryKey: ['vistazo', caso],
     queryFn: () => pedirVistazo(caso),
@@ -73,102 +78,106 @@ function Tarjeta({ caso, x, y }: { caso: string; x: number; y: number }) {
   const v = q.data
   const t = v?.trabajos[0]
   const actual = t?.etapas.find((e) => e.estado === 'en_curso')
+  const hechas = t?.etapas.filter((e) => e.estado === 'hecha').length ?? 0
+  const [prefijo, numero] = (v?.codigo ?? '').split('-')
+  const etiqueta = 'rotulo text-[10px]!'
 
   return (
     <div
       role="tooltip"
-      style={{ left: x, top: y, width: ANCHO }}
-      className="pointer-events-none fixed z-50 grid gap-2.5 overflow-hidden rounded-[18px] border border-ln bg-sf p-0 text-[14px] shadow-[0_18px_40px_-12px_rgb(24_32_44/.35)]"
+      style={{ left: x, top: y, width: ANCHO, ...(coloresDeFamilia(t?.color_familia) as CSSProperties) }}
+      className="vistazo-entra vidrio-caso pointer-events-none fixed! z-50 grid overflow-hidden rounded-[22px]! bg-sf! text-[14px] shadow-[0_28px_60px_-20px_rgb(24_32_44/.45)]!"
     >
       {!v ? (
         <p className="m-0 p-4 text-ink3">{q.error ? q.error.message : 'Cargando…'}</p>
       ) : (
         <>
-          {v.foto ? (
-            <img src={v.foto} alt={`Foto de ${v.codigo}`} className="h-36 w-full object-cover" />
-          ) : (
-            <div
-              className="flex h-20 items-center justify-center gap-2 text-ink3"
-              style={{
-                background: `color-mix(in srgb, ${t?.color_familia ?? '#888'} 12%, white)`,
-              }}
-            >
-              {v.tiene_escaneo ? (
-                <Box aria-hidden className="size-5" />
-              ) : v.llega_impresion ? (
-                <Package aria-hidden className="size-5" />
-              ) : (
-                <Camera aria-hidden className="size-5" />
+          {/* Cabecera con el color del tipo, como la del caso: código grande, tipo y pieza. */}
+          <div className="relative grid gap-2 overflow-hidden px-4 pt-4 pb-3.5">
+            <div aria-hidden className="fondo-caso">
+              <i className="fc-tipo" />
+              <i className="fc-avance" style={{ '--verde': `${Math.round(10 + (hechas / Math.max(t?.etapas.length ?? 1, 1)) * 30)}%` } as CSSProperties} />
+              <i className="fc-grano" />
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <span className="grid gap-1">
+                <span className="cod cod-holo text-[34px]">
+                  {prefijo}-{numero}
+                </span>
+                <span className="display text-[16px] leading-none font-bold tracking-tight text-acT">{t?.familia}</span>
+              </span>
+              {t && t.piezas.length > 0 && (
+                <span className="grid justify-items-center rounded-[12px] border border-ac/45 bg-acS/85 px-2.5 py-1.5 text-acT shadow-[0_1px_0_rgb(255_255_255/.8)_inset]">
+                  <span className="font-mono text-[9.5px] tracking-[0.1em] uppercase">Pieza</span>
+                  <strong className="display text-[22px] leading-none font-bold">{t.piezas.join(' ')}</strong>
+                </span>
               )}
-              <span className="text-[13px]">{v.tiene_escaneo ? 'Tiene escaneo 3D' : v.llega_impresion ? 'Llega con impresión física' : 'Sin fotos todavía'}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {v.urgente && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-ba px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white uppercase">
+                  <Siren aria-hidden className="size-3" /> Urgente
+                </span>
+              )}
+              {t?.item && <span className="rounded-[8px] border border-ln/80 bg-sf/75 px-2 py-0.5 text-[13px]">{t.item}</span>}
+              {t?.material && t.material !== t.item && <span className="rounded-[8px] border border-ln/80 bg-sf/75 px-2 py-0.5 text-[13px]">{t.material}</span>}
+              {t?.color && (
+                <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-ln/80 bg-sf/75 px-2 py-0.5 text-[13px]">
+                  <span aria-hidden className="size-3 rounded-full border border-ink/25" style={{ background: TONOS_VITA[t.color] ?? 'transparent' }} />
+                  {t.color}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {v.foto ? (
+            <img src={v.foto} alt={`Foto de ${v.codigo}`} className="h-32 w-full object-cover" />
+          ) : (
+            <div className="flex items-center gap-2 border-y border-ln/70 bg-sf2/80 px-4 py-2 text-[12.5px] text-ink3">
+              {v.tiene_escaneo ? <Box aria-hidden className="size-4" /> : v.llega_impresion ? <Package aria-hidden className="size-4" /> : <Camera aria-hidden className="size-4" />}
+              {v.tiene_escaneo ? 'Tiene escaneo 3D' : v.llega_impresion ? 'Llega con impresión física' : 'Sin fotos todavía'}
             </div>
           )}
-          <div className="grid gap-2 px-3.5 pb-3.5">
-            <div className="flex items-center gap-2.5">
-              {t && <MarcaFamilia codigo={v.codigo} color={t.color_familia} familia={t.familia} />}
-              <span className="grid min-w-0 leading-tight">
-                <strong className="text-[16px]">
-                  {v.codigo}
-                  {v.urgente && <span className="ml-1.5 text-[12px] font-bold text-ba uppercase">urgente</span>}
-                </strong>
-                <span className="truncate text-ink2">
-                  {t?.familia} · {t?.item}
-                </span>
-              </span>
-            </div>
-            {t && (
-              <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                <dt className="text-ink3">Pieza</dt>
-                <dd className="m-0">
-                  {t.piezas.join(', ') || '—'}
-                  {t.piezas.length === 1 && (
-                    <span className="text-ink3">
-                      {' '}
-                      ·{' '}
-                      {describirPieza(t.piezas[0])
-                        .replace(/ \(cuadrante \d\)\.$/, '')
-                        .toLowerCase()}
-                    </span>
-                  )}
-                </dd>
-                {(t.material || t.color) && (
-                  <>
-                    <dt className="text-ink3">Material</dt>
-                    <dd className="m-0 flex items-center gap-1.5">
-                      {t.material || '—'}
-                      {t.color && (
-                        <>
-                          {' · '}
-                          <span
-                            aria-hidden
-                            className="inline-block size-3.5 rounded-full border border-ln"
-                            style={{
-                              background: TONOS_VITA[t.color] ?? 'transparent',
-                            }}
-                          />
-                          {t.color}
-                        </>
-                      )}
-                    </dd>
-                  </>
-                )}
-                <dt className="text-ink3">De</dt>
-                <dd className="m-0">
+
+          <div className="grid gap-3 px-4 pt-3 pb-4">
+            {detalle && (
+              <div className="grid gap-1.5 border-b border-ln/70 pb-3">
+                <span className={etiqueta}>En esta caja</span>
+                <div className="flex flex-wrap gap-1.5">{detalle}</div>
+              </div>
+            )}
+            <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <div className="col-span-2 grid gap-0.5">
+                <dt className={etiqueta}>Pide</dt>
+                <dd className="m-0 font-semibold">
                   {v.odontologo} <MarcaPrioridad nivel={v.prioridad_odontologo} />
-                  <span className="block text-[13px] text-ink3">
+                  <span className="block text-[13px] font-normal text-ink2">
                     {v.clinica}
                     {v.paciente && ` · paciente ${v.paciente}`}
                   </span>
                 </dd>
-                <dt className="text-ink3">Sale</dt>
-                <dd className="m-0">
+              </div>
+              {t && t.piezas.length === 1 && (
+                <div className="col-span-2 grid gap-0.5">
+                  <dt className={etiqueta}>Diente</dt>
+                  <dd className="m-0 text-[13.5px]">{describirPieza(t.piezas[0]).replace(/ \(cuadrante \d\)\.$/, '')}</dd>
+                </div>
+              )}
+              <div className="grid gap-0.5">
+                <dt className={etiqueta}>Sale</dt>
+                <dd className="m-0 font-semibold">
                   {fechaCorta(v.fecha_prometida)}
-                  {v.hora_despacho && ` a las ${v.hora_despacho.slice(0, 5)}`}
-                  {v.cambios > 0 && <span className="text-wa"> · {v.cambios === 1 ? '1 cambio de ficha' : `${v.cambios} cambios de ficha`}</span>}
+                  {v.hora_despacho && <span className="font-normal text-ink2"> · {v.hora_despacho.slice(0, 5)}</span>}
                 </dd>
-              </dl>
-            )}
-            {v.observaciones && <p className="m-0 line-clamp-3 rounded-[10px] bg-sf2 px-2.5 py-1.5 text-[13px] text-ink2 italic">“{v.observaciones}”</p>}
+              </div>
+              {v.cambios > 0 && (
+                <div className="grid gap-0.5">
+                  <dt className={etiqueta}>Ficha</dt>
+                  <dd className="m-0 font-semibold text-wa">{v.cambios === 1 ? '1 cambio' : `${v.cambios} cambios`}</dd>
+                </div>
+              )}
+            </dl>
+            {v.observaciones && <p className="m-0 line-clamp-3 rounded-[14px] border border-ac/25 bg-acS/60 px-3 py-2 text-[13px] text-ink2 italic shadow-[0_1px_0_rgb(255_255_255/.8)_inset]">“{v.observaciones}”</p>}
             {v.ultimo_mensaje && (
               <p className="m-0 flex gap-1.5 text-[13px] text-ink2">
                 <MessageSquare aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -178,28 +187,31 @@ function Tarjeta({ caso, x, y }: { caso: string; x: number; y: number }) {
               </p>
             )}
             {t && (
-              <div className="grid gap-1.5 border-t border-ln pt-2">
+              <div className="grid gap-2 rounded-[14px] border border-ln/80 bg-sf2/70 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={etiqueta}>
+                    Ruta · {Math.min(hechas + 1, t.etapas.length)}/{t.etapas.length}
+                  </span>
+                  {actual && <span className="truncate rounded-full bg-ac px-2 py-0.5 text-[12px] font-semibold text-acI">{actual.nombre}</span>}
+                </div>
                 <div className="flex items-center gap-1" aria-label="Ruta del trabajo">
                   {t.etapas.map((e) => (
                     <span
                       key={e.nombre}
                       title={`${e.nombre}${e.quien ? ` · ${e.quien}` : ''}`}
-                      className={cn('h-2 flex-1 rounded-full', e.estado === 'hecha' ? 'bg-ok' : e.estado === 'en_curso' ? 'bg-ac' : 'bg-ln')}
-                      style={e.estado === 'en_curso' ? { background: t.color_familia } : undefined}
+                      className={cn('flex-1 rounded-full', e.estado === 'en_curso' ? 'h-2.5 bg-ac' : 'h-1.5', e.estado === 'hecha' ? 'bg-ok' : e.estado !== 'en_curso' && 'bg-ln')}
                     />
                   ))}
                 </div>
                 {actual && (
                   <span className="flex items-center gap-1.5 text-[13px] text-ink2">
-                    Está en <strong className="text-ink">{actual.nombre}</strong>
                     {actual.quien ? (
                       <>
-                        {' · '}
-                        <Avatar nombre={actual.quien} className="size-5 text-[9px] ring-0" /> {actual.quien}
+                        <Avatar nombre={actual.quien} className="size-5 text-[9px] ring-0" /> <strong className="font-semibold text-ink">{actual.quien}</strong> la tiene
                         {actual.compromiso && `, lista ${momento(actual.compromiso)}`}
                       </>
                     ) : (
-                      ' · nadie la tomó'
+                      'Nadie la tomó todavía'
                     )}
                   </span>
                 )}

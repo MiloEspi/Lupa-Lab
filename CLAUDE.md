@@ -22,4 +22,6 @@ leé `../ocludent/docs/13-plan-de-trabajo.md` (qué sesión toca) y solo los doc
 - Textos de la interfaz y comentarios en castellano rioplatense, voz activa. Comentarios
   que expliquen por qué.
 - Accesibilidad: texto ≥ 4,5:1, foco visible, táctiles ≥ 44 px (48 en producción).
+- **Identidad visual**: toda pantalla que hagas o toques sigue `frontend/IDENTIDAD.md` y usa
+  las piezas de `frontend/src/identidad.css` (fichas, tonos, rótulos, láminas) sin que te lo pidan.
 - Si cambiás la API, regenerá `backend/esquema.yml` y `frontend/src/api/esquema.d.ts`.

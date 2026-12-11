@@ -116,7 +116,6 @@ export function TomarEtapa({ caso, trabajo, etapa, onCerrar, grande, desde, modo
   const minimo = Math.max(ahora + 10 * MINUTOS, desde ? new Date(desde).getTime() : 0)
   const noLlega = !!listo && !!etapa.vence && listo.getTime() > new Date(etapa.vence).getTime()
   const deOtro = modo === 'hora' && !!etapa.asignada_a && etapa.asignada_a.id !== mia
-  const nombreDe = (id: string) => (id === mia ? 'vos' : (candidatos.find((p) => p.membresia === id)?.nombre ?? etapa.asignada_a?.nombre ?? ''))
 
   const titulo =
     modo === 'responsable' ? `¿Quién hace ${etapa.nombre} y para cuándo?` : deOtro ? `¿Para cuándo queda lista ${etapa.nombre}?` : `¿Para cuándo tenés lista ${etapa.nombre}?`
@@ -129,21 +128,23 @@ export function TomarEtapa({ caso, trabajo, etapa, onCerrar, grande, desde, modo
           ? 'Guardar'
           : 'Tomarla'
 
+  // Lo que se va a guardar, como la ficha que va a quedar: quién y para cuándo.
+  const quienQueda = modo === 'responsable' ? elegido?.nombre : modo === 'hora' ? etapa.asignada_a?.nombre : elegido?.nombre ?? yo?.usuario.nombre_visible
+
   return (
-    <div className="grid gap-4 rounded-[16px] border border-ln bg-sf2 p-3.5 sm:p-4" role="group" aria-label={titulo}>
-      <strong className="flex items-center gap-2 text-[16px]">
-        <CalendarCheck aria-hidden className="size-4.5" /> {titulo}
+    <div className="lamina-edicion tono-azul grid gap-4 p-3.5 sm:p-5" role="group" aria-label={titulo}>
+      <strong className="lamina-titulo flex items-center gap-2.5">
+        <span className="disco size-8!"><CalendarCheck aria-hidden className="size-4" /></span> {titulo}
       </strong>
       {deOtro && <p className="m-0 -mt-2 text-[14px] text-ink2">La sigue teniendo {etapa.asignada_a?.nombre}: le cambiás la hora que prometió.</p>}
 
       {eligeQuien && candidatos.length > 0 && (
-        <div className="grid gap-1.5">
-          <span className="font-mono text-[12px] font-medium tracking-[0.1em] text-ink3 uppercase">Quién la hace</span>
+        <div className="grid gap-2">
+          <span className="rotulo">Quién la hace</span>
           <ElegirPersona personas={candidatos} elegida={quien || null} onElegir={setQuien} etiqueta={`Quién hace ${etapa.nombre}`} grande={grande} />
         </div>
       )}
 
-      {desde && <p className="m-0 text-[14px] text-ink2">Le llega {momento(desde, new Date(ahora))}: elegí una hora posterior.</p>}
       <ElegirMomento
         etiqueta="Lista para"
         valor={valor}
@@ -153,17 +154,9 @@ export function TomarEtapa({ caso, trabajo, etapa, onCerrar, grande, desde, modo
         finDeJornada={fin}
         dias={[hoy, otroDiaHabil(hoy, 1, feriados)]}
         minimo={minimo}
+        aviso={desde ? `Le llega ${momento(desde, new Date(ahora))}: las horas anteriores no se ofrecen.` : undefined}
       />
 
-      {listo && (
-        <p className="m-0 flex items-center gap-x-1.5 text-[15px]">
-          <Check aria-hidden className="size-4 shrink-0 text-ok" />
-          <span>
-            {modo === 'responsable' && quien ? <>{nombreDe(quien).replace(/^./, (l) => l.toUpperCase())} la deja lista</> : deOtro ? <>Queda lista</> : <>La dejás lista</>}{' '}
-            <strong>{momento(listo.toISOString(), new Date(ahora))}</strong>.
-          </span>
-        </p>
-      )}
       {noLlega && (
         <p className="m-0 text-[15px] font-medium text-wa">
           {new Date(etapa.vence!).getTime() < ahora
@@ -171,19 +164,31 @@ export function TomarEtapa({ caso, trabajo, etapa, onCerrar, grande, desde, modo
             : `La fecha límite de ${etapa.nombre} es ${momento(etapa.vence)}: con esa hora no llega. Se guarda igual.`}
         </p>
       )}
-      {tomar.error && <Aviso>{tomar.error.message}</Aviso>}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size={grande ? 'lg' : undefined}
-          disabled={!listo || (modo === 'responsable' && !quien) || tomar.isPending}
-          onClick={() => listo && tomar.mutate(listo.toISOString())}
-        >
-          {tomar.isPending ? 'Guardando…' : boton}
-        </Button>
-        <Button variant="ghost" size={grande ? 'lg' : undefined} onClick={onCerrar}>
-          Cancelar
-        </Button>
+      <div className="flex flex-wrap items-center gap-3 border-t border-ln/70 pt-4">
+        <div className={cn('ficha min-h-14 flex-1 py-2', noLlega ? 'tono-ambar' : 'tono-azul')} data-vacia={!listo || undefined} aria-live="polite">
+          {listo ? <span className="disco"><Check aria-hidden className="size-4.5" /></span> : <span className="disco-vacio"><Check aria-hidden className="size-4" /></span>}
+          <span className="grid min-w-0 gap-0.5">
+            <span className="rotulo">Queda lista para</span>
+            <span className="ficha-valor">
+              {listo ? momento(listo.toISOString(), new Date(ahora)).replace(/^./, (l) => l.toUpperCase()) : 'Elegí el día y la hora'}
+              {listo && quienQueda && <span className="font-sans text-[14px] font-medium text-ink2"> · {quienQueda}</span>}
+            </span>
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size={grande ? 'lg' : undefined}
+            disabled={!listo || (modo === 'responsable' && !quien) || tomar.isPending}
+            onClick={() => listo && tomar.mutate(listo.toISOString())}
+          >
+            {tomar.isPending ? 'Guardando…' : boton}
+          </Button>
+          <Button variant="ghost" size={grande ? 'lg' : undefined} onClick={onCerrar}>
+            Cancelar
+          </Button>
+        </div>
       </div>
+      {tomar.error && <Aviso>{tomar.error.message}</Aviso>}
     </div>
   )
 }

@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, BarChart3, Building2, CalendarCheck, CalendarDays, CheckCheck, Contact, LayoutGrid, ListOrdered, LogOut, PackageCheck, Plus, Rows3, ScanLine, Truck, UserRound, Users, Zap, type LucideIcon } from 'lucide-react'
+import { Building2, LogOut, Plus, Star, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { api, pedir } from '../api/cliente'
 import { Buscador } from '../components/DondeEsta'
 import { Card } from '../components/ui/card'
 import { ToothIcon } from '../components/ui/tooth'
+import { useContadorAvisos } from '../lib/avisos'
 import { puede, useYo } from '../lib/sesion'
+import { useFijados, useGruposVisibles, type Enlace, type Grupo } from './navegacion'
 import { cn } from '../lib/utils'
 
 /** Fondo de la app: velos de color, malla de puntos y orbes (igual que el prototipo). */
@@ -59,54 +61,76 @@ export function Marca({ className, nombre }: { className?: string; nombre?: stri
   )
 }
 
-type Enlace = { a: string; texto: string; icono: LucideIcon; permiso?: string; algunRol?: string[]; fin?: boolean; cuenta?: 'revision' }
+const TONO_ICONO = { ac: 'text-acT', wa: 'text-wa', ink3: 'text-ink3' } as const
 
-/** Quienes tienen etapas propias en la ruta: son los que usan "Mis cajas". Supervisión ve todo en el Tablero. */
-const ROLES_DE_ETAPA = ['recepcion', 'revision', 'cad', 'produccion', 'control']
-
-/** Lo del día a día arriba; lo de administración, separado abajo. */
-const PRINCIPAL: Enlace[] = [
-  { a: '/nuevo', texto: 'Nuevo caso', icono: Plus, permiso: 'crear_caso', fin: true },
-  { a: '/nuevo/rapida', texto: 'Alta rápida', icono: Zap, permiso: 'crear_caso' },
-  { a: '/revision', texto: 'Revisión técnica', icono: CheckCheck, permiso: 'revisar', cuenta: 'revision' },
-  { a: '/hoy', texto: 'Hoy', icono: CalendarDays, permiso: 'ver_hoy' },
-  { a: '/prioridades', texto: 'Prioridades', icono: ListOrdered, permiso: 'ver_prioridades' },
-  { a: '/mis-cajas', texto: 'Mis cajas', icono: PackageCheck, algunRol: ROLES_DE_ETAPA },
-  { a: '/planes', texto: 'Planes del equipo', icono: CalendarCheck, permiso: 'ver_planes' },
-  { a: '/p', texto: 'Producción', icono: ScanLine, permiso: 'avanzar_produccion' },
-  { a: '/casos', texto: 'Casos', icono: Rows3 },
-  { a: '/despacho', texto: 'Despacho', icono: Truck, permiso: 'ver_despacho' },
-  { a: '/tablero', texto: 'Tablero', icono: BarChart3, permiso: 'ver_tablero' },
-  { a: '/clientes', texto: 'Clientes', icono: Contact },
-  { a: '/catalogo', texto: 'Catálogo', icono: LayoutGrid },
-]
-const ADMINISTRACION: Enlace[] = [
-  { a: '/equipo', texto: 'Equipo', icono: Users, permiso: 'gestionar_equipo' },
-  { a: '/actividad', texto: 'Actividad', icono: Activity, permiso: 'ver_auditoria' },
-  { a: '/perfil', texto: 'Mi perfil', icono: UserRound },
-]
-
-function Item({ a, texto, icono: Icono, numero, fin }: Enlace & { numero?: number }) {
+function Item({ a, texto, icono: Icono, numero, fin, tono, fijado, onFijar, cuenta }: Enlace & { numero?: number; tono: Grupo['tono']; fijado: boolean; onFijar: () => void }) {
   return (
-    <NavLink
-      to={a}
-      end={fin}
-      className={({ isActive }) =>
-        cn(
-          'flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-[14px] px-3 text-[15px] whitespace-nowrap text-ink2 no-underline transition duration-200 hover:translate-x-0.5 hover:bg-sf/55 hover:text-ink',
-          isActive && 'bg-gradient-to-r from-acS to-[color-mix(in_srgb,var(--acS)_40%,transparent)] font-semibold text-acT shadow-[inset_3px_0_0_var(--ac),0_8px_16px_-12px_var(--ac)] hover:bg-acS hover:text-acT',
-        )
-      }
-    >
-      <Icono aria-hidden className="size-5" strokeWidth={1.8} />
-      {texto}
-      {!!numero && (
-        <span className="ml-auto min-w-[22px] rounded-full bg-bg2 px-[7px] py-px text-center text-[12px] text-ink2">
-          {numero}
-          <span className="sr-only"> casos esperan</span>
-        </span>
-      )}
-    </NavLink>
+    <div className="group/item relative shrink-0">
+      <NavLink
+        to={a}
+        end={fin}
+        className={({ isActive }) =>
+          cn(
+            'flex min-h-[44px] items-center gap-2.5 rounded-[14px] px-3 text-[15px] whitespace-nowrap text-ink2 no-underline transition duration-200 hover:translate-x-0.5 hover:bg-sf/55 hover:text-ink',
+            isActive && 'bg-gradient-to-r from-acS to-[color-mix(in_srgb,var(--acS)_40%,transparent)] font-semibold text-acT shadow-[inset_3px_0_0_var(--ac),0_8px_16px_-12px_var(--ac)] hover:bg-acS hover:text-acT',
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <Icono aria-hidden className={cn('size-5 shrink-0', isActive ? 'text-acT' : TONO_ICONO[tono])} strokeWidth={1.8} />
+            <span className="min-w-0 flex-1 truncate">{texto}</span>
+            {!!numero && (
+              <span
+                className={cn(
+                  'min-w-[22px] rounded-full px-[7px] py-px text-center text-[12px] lg:group-hover/item:opacity-0 lg:group-focus-within/item:opacity-0',
+                  // Lo que te dejaron a vos resalta: es lo único del menú que es personal.
+                  cuenta === 'avisos' ? 'bg-[#5A48D0] font-semibold text-white' : 'bg-bg2 text-ink2',
+                )}
+              >
+                {numero}
+                <span className="sr-only">{cuenta === 'avisos' ? ' sin leer' : ' casos esperan'}</span>
+              </span>
+            )}
+          </>
+        )}
+      </NavLink>
+      {/* La estrella aparece al pasar el mouse (o con foco); si ya está fijado, queda a la vista en la sección Fijados. */}
+      <button
+        type="button"
+        onClick={onFijar}
+        aria-pressed={fijado}
+        aria-label={fijado ? `Quitar ${texto} de fijados` : `Fijar ${texto} arriba`}
+        title={fijado ? 'Quitar de fijados' : 'Fijar arriba'}
+        className={cn(
+          'absolute top-0 right-0 hidden h-11 w-11 place-items-center rounded-r-[14px] bg-gradient-to-l from-sf from-55% to-transparent text-ink3 opacity-0 transition hover:text-wa focus-visible:opacity-100 group-hover/item:opacity-100 lg:grid',
+          fijado && 'text-wa',
+        )}
+      >
+        <Star aria-hidden className="size-4" fill={fijado ? 'currentColor' : 'none'} strokeWidth={2} />
+      </button>
+    </div>
+  )
+}
+
+/** Título chico de cada grupo: alcanza para que el ojo encuentre las cosas por zona. Solo en PC. */
+function TituloDeGrupo({ children, primero }: { children: ReactNode; primero?: boolean }) {
+  return <span className={cn('mb-1 hidden px-3 font-mono text-[10.5px] tracking-[0.12em] text-ink3 uppercase lg:block', primero ? 'mt-1' : 'mt-4')}>{children}</span>
+}
+
+/** "Nuevo caso" y "Alta rápida" son la misma intención: un botón partido, la alta rápida al costado. */
+function BotonNuevo() {
+  const clase = ({ isActive }: { isActive: boolean }) => cn('flex min-h-11 items-center gap-2 text-[15px] font-semibold text-acI no-underline transition hover:brightness-110', isActive && 'brightness-90')
+  return (
+    <div className="flex shrink-0 overflow-hidden rounded-[14px] bg-ac shadow-boton">
+      <NavLink to="/nuevo" end className={(p) => cn(clase(p), 'flex-1 px-3.5')}>
+        <Plus aria-hidden className="size-5" strokeWidth={2.2} />
+        Nuevo caso
+      </NavLink>
+      <NavLink to="/nuevo/rapida" title="Alta rápida" aria-label="Alta rápida" className={(p) => cn(clase(p), 'w-12 justify-center border-l border-acI/25')}>
+        <Zap aria-hidden className="size-4.5" strokeWidth={2.2} />
+      </NavLink>
+    </div>
   )
 }
 
@@ -125,8 +149,10 @@ export function Marco({ children }: { children: ReactNode }) {
   const cliente = useQueryClient()
   const membresia = yo?.membresia_activa
   const varios = (yo?.membresias.length ?? 0) > 1
-  const visibles = (lista: Enlace[]) =>
-    lista.filter((e) => (!e.permiso || puede(yo, e.permiso)) && (!e.algunRol || e.algunRol.some((r) => membresia?.roles?.some((x) => x === r))))
+  const { grupos, puedeCrear } = useGruposVisibles()
+  const { fijados, alternar } = useFijados()
+  // Los fijados salen de su grupo y van arriba, en el orden en que se fijaron (con el tono de su grupo).
+  const fijadosVisibles = fijados.flatMap((a) => grupos.flatMap((g) => g.enlaces.filter((e) => e.a === a).map((e) => ({ e, tono: g.tono }))))
   // Cuántos casos esperan revisión técnica: la misma consulta que la lista de casos (se comparte el caché).
   const puedeRevisar = puede(yo, 'revisar')
   const abiertos = useQuery({
@@ -135,6 +161,10 @@ export function Marco({ children }: { children: ReactNode }) {
     enabled: puedeRevisar,
   })
   const porRevisar = (abiertos.data?.results ?? []).filter((c) => !c.en_espera && c.trabajos.some((t) => t.etapa_actual?.rol === 'revision')).length
+  // Menciones sin leer: no hay push, se ven al abrir la app (el contador se refresca solo cada minuto).
+  const avisos = useContadorAvisos(!!membresia)
+  const sinLeer = avisos.data?.no_leidos ?? 0
+  const cuenta = (e: Enlace) => (e.cuenta === 'revision' ? porRevisar : e.cuenta === 'avisos' ? sinLeer : undefined)
   const rol = membresia?.roles?.map((r) => yo?.roles_disponibles.find((x) => x.valor === r)?.nombre ?? r).join(' · ')
 
   async function salir() {
@@ -154,24 +184,39 @@ export function Marco({ children }: { children: ReactNode }) {
           </NavLink>
           {/* El buscador de casos (S14e) está en todas las pantallas; la cuenta de la tele no lo usa. */}
           <Buscador />
-          <nav aria-label="Principal" className="flex gap-0.5 overflow-x-auto lg:flex-col">
-            {visibles(PRINCIPAL).map((e) => (
-              <Item key={e.a} {...e} numero={e.cuenta === 'revision' ? porRevisar : undefined} />
-            ))}
-            <span aria-hidden className="mx-3 my-2 hidden h-px bg-ln lg:block" />
-            {visibles(ADMINISTRACION).map((e) => (
-              <Item key={e.a} {...e} />
-            ))}
+          {puedeCrear && <BotonNuevo />}
+          <nav aria-label="Principal" className="flex gap-0.5 overflow-x-auto lg:-mt-1 lg:flex-col">
+            {fijadosVisibles.length > 0 && (
+              <>
+                <TituloDeGrupo primero>Fijados</TituloDeGrupo>
+                {fijadosVisibles.map(({ e, tono }) => (
+                  <Item key={`fijado-${e.a}`} {...e} tono={tono} numero={cuenta(e)} fijado onFijar={() => alternar(e.a)} />
+                ))}
+              </>
+            )}
+            {grupos.map((g, i) => {
+              const resto = g.enlaces.filter((e) => !fijados.includes(e.a))
+              if (!resto.length) return null
+              return (
+                <div key={g.id} role="group" aria-label={g.titulo} className="contents">
+                  <TituloDeGrupo primero={i === 0 && fijadosVisibles.length === 0}>{g.titulo}</TituloDeGrupo>
+                  {resto.map((e) => (
+                    <Item key={e.a} {...e} tono={g.tono} numero={cuenta(e)} fijado={false} onFijar={() => alternar(e.a)} />
+                  ))}
+                </div>
+              )
+            })}
           </nav>
           <div className="lamina mt-auto hidden gap-2.5 rounded-[16px] p-3 lg:grid" data-tono="base">
             <div className="flex items-center gap-2.5">
               <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[color-mix(in_srgb,var(--ac)_60%,white)] to-ac text-[13px] font-semibold text-acI shadow-boton">
                 {iniciales(yo?.usuario.nombre_visible ?? '')}
               </span>
-              <span className="grid min-w-0 leading-tight">
+              {/* "Mi perfil" salió del menú: se entra tocando el nombre. */}
+              <NavLink to="/perfil" title="Mi perfil" className="grid min-w-0 rounded-[8px] leading-tight text-ink no-underline hover:text-acT">
                 <strong className="truncate font-semibold">{yo?.usuario.nombre || yo?.usuario.email}</strong>
                 <span className="truncate text-[13px] text-ink3">{rol}</span>
-              </span>
+              </NavLink>
             </div>
             <div className="flex flex-wrap gap-1">
               {varios && (

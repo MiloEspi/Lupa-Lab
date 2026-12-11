@@ -32,6 +32,15 @@ class ResultadoSerializer(serializers.Serializer):
     paciente = serializers.CharField(allow_blank=True)
     profesional = serializers.CharField()
     urgente = serializers.BooleanField()
+    #: Lo mismo que `linea`, por partes, para mostrarlo como ficha.
+    donde = serializers.CharField(allow_blank=True)
+    quien = serializers.CharField(allow_null=True)
+    termina = serializers.CharField(allow_null=True)
+    despacho = serializers.CharField(allow_null=True)
+    despacho_vencido = serializers.BooleanField()
+    trabajo = serializers.CharField(allow_blank=True)
+    mas_trabajos = serializers.IntegerField()
+    color_familia = serializers.CharField(allow_blank=True)
 
 
 class BusquedaSerializer(serializers.Serializer):
