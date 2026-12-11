@@ -3,7 +3,7 @@
  * Todos lo leen; Administración lo edita. Cambiar una ruta no toca los casos ya creados.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, pedir, type Esquemas } from '../api/cliente'
 import { fechaCorta, fechaLocal, isoLocal } from '../lib/casos'
@@ -314,7 +314,11 @@ function DetalleFamilia({ familia, datos, editable }: { familia: Esquemas['Famil
       })}
       {checklistIds.map((id) => {
         const lista = datos.plantillas_checklist.find((c) => c.id === id)
-        return lista ? <EditorChecklist key={id} checklist={lista} editable={editable} /> : null
+        if (!lista) return null
+        const usadoPor = datos.items
+          .filter((i) => i.plantilla_checklist === id)
+          .map((i) => (i.familia === familia.id ? i.nombre : `${datos.familias.find((f) => f.id === i.familia)?.nombre ?? ''} · ${i.nombre}`))
+        return <EditorChecklist key={id} checklist={lista} usadoPor={usadoPor} editable={editable} />
       })}
       {items[0]?.datos_pedidos?.length ? (
         <Card className="p-5">
@@ -471,45 +475,185 @@ function EditorRuta({ ruta, usadaPor, editable }: { ruta: Esquemas['PlantillaEta
   )
 }
 
-function EditorChecklist({ checklist, editable }: { checklist: Esquemas['PlantillaChecklist']; editable: boolean }) {
+type PuntoEditable = { clave: number; texto: string }
+
+/**
+ * El checklist de revisión técnica como tarjetas: se agregan, se quitan y se reordenan
+ * arrastrando o con las flechas (el teclado y la pantalla táctil no arrastran bien). El
+ * orden importa: es el orden en que Revisión técnica los recorre en el caso.
+ */
+function EditorChecklist({
+  checklist,
+  usadoPor,
+  editable,
+}: {
+  checklist: Esquemas['PlantillaChecklist']
+  usadoPor: string[]
+  editable: boolean
+}) {
   const [editando, setEditando] = useState(false)
-  const [texto, setTexto] = useState(checklist.items.join('\n'))
-  const items = texto.split('\n').map((t) => t.trim()).filter(Boolean)
+  const [puntos, setPuntos] = useState<PuntoEditable[]>([])
+  const [nuevo, setNuevo] = useState('')
+  const [arrastrando, setArrastrando] = useState<number | null>(null)
+  // Solo se arrastra desde la manija: si no, seleccionar texto en el campo mueve la tarjeta.
+  const [agarrada, setAgarrada] = useState<number | null>(null)
+  const items = puntos.map((p) => p.texto.trim()).filter(Boolean)
   const guardar = useGuardarCatalogo(
     () => pedir(api.PATCH('/api/catalogo/checklists/{id}', { params: { path: { id: checklist.id } }, body: { items } })),
     () => setEditando(false),
   )
+  const abrir = () => {
+    setPuntos(checklist.items.map((texto, i) => ({ clave: i, texto })))
+    setNuevo('')
+    setEditando(true)
+  }
+  const mover = (desde: number, hasta: number) =>
+    setPuntos((ps) => {
+      if (hasta < 0 || hasta >= ps.length || desde === hasta) return ps
+      const copia = [...ps]
+      const [p] = copia.splice(desde, 1)
+      copia.splice(hasta, 0, p)
+      return copia
+    })
+  const sumar = () => {
+    const texto = nuevo.trim()
+    if (!texto) return
+    setPuntos((ps) => [...ps, { clave: Math.max(-1, ...ps.map((p) => p.clave)) + 1, texto }])
+    setNuevo('')
+  }
+  const repetidos = new Set(items.filter((t, i) => items.indexOf(t) !== i))
+
   return (
     <Card className="p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-[19px]">Checklist de revisión técnica</h2>
         {editable && !editando && (
-          <Button variant="ghost" onClick={() => setEditando(true)}>
-            <Pencil aria-hidden className="size-4" /> Editar
+          <Button variant="ghost" onClick={abrir}>
+            <Pencil aria-hidden className="size-4" /> Editar checklist
           </Button>
         )}
       </div>
+      <p className="mt-0 mb-4 text-[13px] text-ink3">
+        {checklist.nombre} · {checklist.items.length} {checklist.items.length === 1 ? 'punto' : 'puntos'}
+        {usadoPor.length > 0 &&
+          ` · lo usan: ${usadoPor.slice(0, 6).join(', ')}${usadoPor.length > 6 ? ` y ${usadoPor.length - 6} más` : ''}`}
+      </p>
       {!editando ? (
-        <ol className="m-0 grid gap-1.5 pl-5">
-          {checklist.items.map((i) => (
-            <li key={i}>{i}</li>
+        <ol className="m-0 grid list-none gap-2 p-0 xl:grid-cols-2">
+          {checklist.items.map((texto, i) => (
+            <li key={`${i}-${texto}`} className="ficha tono-violeta min-h-12 py-2">
+              <span className="disco size-8 font-mono text-[12px]">{String(i + 1).padStart(2, '0')}</span>
+              <span className="text-[15px] font-semibold">{texto}</span>
+            </li>
           ))}
         </ol>
       ) : (
-        <div className="grid gap-3">
-          <label className="grid gap-1.5 text-[14px] font-semibold">
-            Un punto por renglón
-            <textarea className="campo min-h-40 p-3 font-normal" value={texto} onChange={(e) => setTexto(e.target.value)} />
-          </label>
+        <div className="lamina-edicion tono-violeta grid gap-3 p-4">
+          <p className="lamina-titulo m-0">¿Qué tiene que revisar quien sabe antes de aprobar el caso?</p>
+          <p className="m-0 text-[13px] text-ink2">Arrastrá las tarjetas o usá las flechas para cambiar el orden.</p>
+          <ol className="m-0 grid list-none gap-2 p-0">
+            {puntos.map((p, i) => (
+              <li
+                key={p.clave}
+                draggable={agarrada === p.clave}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  setArrastrando(i)
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  if (arrastrando !== null && arrastrando !== i) {
+                    mover(arrastrando, i)
+                    setArrastrando(i)
+                  }
+                }}
+                onDragEnd={() => {
+                  setArrastrando(null)
+                  setAgarrada(null)
+                }}
+                className={cn('ficha tono-violeta min-h-14 flex-wrap gap-2 py-2 pr-2', arrastrando === i && 'opacity-50')}
+              >
+                <span
+                  aria-hidden
+                  className="grid min-h-11 cursor-grab place-items-center text-ink3 active:cursor-grabbing"
+                  onPointerDown={() => setAgarrada(p.clave)}
+                  onPointerUp={() => setAgarrada(null)}
+                >
+                  <GripVertical className="size-5" />
+                </span>
+                <span className="disco size-8 font-mono text-[12px]">{String(i + 1).padStart(2, '0')}</span>
+                <input
+                  className={cn('campo min-h-11 min-w-48 flex-1 px-3', repetidos.has(p.texto.trim()) && 'border-wa')}
+                  aria-label={`Punto ${i + 1}`}
+                  value={p.texto}
+                  maxLength={160}
+                  onChange={(e) => setPuntos((ps) => ps.map((x) => (x.clave === p.clave ? { ...x, texto: e.target.value } : x)))}
+                />
+                <div className="ml-auto flex shrink-0">
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Subir ${p.texto}`} disabled={i === 0} onClick={() => mover(i, i - 1)}>
+                    <ArrowUp aria-hidden className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Bajar ${p.texto}`}
+                    disabled={i === puntos.length - 1}
+                    onClick={() => mover(i, i + 1)}
+                  >
+                    <ArrowDown aria-hidden className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Quitar ${p.texto}`}
+                    onClick={() => setPuntos((ps) => ps.filter((x) => x.clave !== p.clave))}
+                  >
+                    <Trash2 aria-hidden className="size-4" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+            <li className="ficha tono-tinta min-h-14 flex-wrap gap-2 py-2 pr-2" data-vacia="true">
+              <span className="disco-vacio size-8">
+                <Plus aria-hidden className="size-4" />
+              </span>
+              <input
+                className="campo min-h-11 min-w-48 flex-1 px-3"
+                aria-label="Nuevo punto"
+                placeholder="Nuevo punto, por ejemplo: Fotos con guía de color"
+                value={nuevo}
+                maxLength={160}
+                onChange={(e) => setNuevo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    sumar()
+                  }
+                }}
+              />
+              <Button type="button" variant="secondary" disabled={!nuevo.trim()} onClick={sumar}>
+                Sumar
+              </Button>
+            </li>
+          </ol>
+          {usadoPor.length > 1 && (
+            <Aviso tono="info">
+              Este checklist lo comparten {usadoPor.length} trabajos: el cambio les llega a todos. Los casos ya revisados no cambian.
+            </Aviso>
+          )}
+          {repetidos.size > 0 && <Aviso tono="info">Hay puntos repetidos: revisalos antes de guardar.</Aviso>}
           {guardar.error && <Aviso>{guardar.error.message}</Aviso>}
-          <div className="flex gap-2">
-            <Button onClick={() => guardar.mutate()} disabled={guardar.isPending}>
-              Guardar checklist
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => guardar.mutate()} disabled={guardar.isPending || items.length === 0}>
+              Guardar {items.length} {items.length === 1 ? 'punto' : 'puntos'}
             </Button>
             <Button variant="ghost" onClick={() => setEditando(false)}>
               Cancelar
             </Button>
           </div>
+          {items.length === 0 && <p className="m-0 text-[13px] text-ink2">El checklist necesita al menos un punto.</p>}
         </div>
       )}
     </Card>

@@ -2299,7 +2299,7 @@
    "actualizado": "2026-11-13T23:37:54.170Z",
    "laboratorio": "01a1d735-01be-7da2-82e6-208a333ad939",
    "nombre": "Coronas",
-   "items": "[\"Arcada a trabajar\", \"Antagonista\", \"Registro de mordida\", \"Márgenes visibles\", \"Espacio oclusal\", \"Pieza, material y color\", \"Orden firmada\"]"
+   "items": "[\"Arcada a trabajar\", \"Antagonista\", \"Registro de mordida alineado\", \"Márgenes visibles y nítidos\", \"Escaneo sin huecos cerca del margen\", \"Piezas vecinas escaneadas\", \"Espacio oclusal para el material\", \"Eje de inserción sin retenciones\", \"Color del muñón\", \"Pieza, material y color\", \"Orden firmada\"]"
   }
  },
  {
@@ -2310,7 +2310,7 @@
    "actualizado": "2026-11-13T23:37:54.172Z",
    "laboratorio": "01a1d735-01be-7da2-82e6-208a333ad939",
    "nombre": "Prótesis",
-   "items": "[\"Impresión completa\", \"Registro de mordida\", \"Color de encía\", \"Orden firmada\"]"
+   "items": "[\"Impresión completa, con bordes\", \"Registro de mordida en relación céntrica\", \"Dimensión vertical\", \"Línea media, de sonrisa y de caninos\", \"Molde y color de dientes\", \"Color de encía\", \"Diseño del esquelético: apoyos y retenedores (si es parcial)\", \"Orden firmada\"]"
   }
  },
  {
@@ -2321,7 +2321,7 @@
    "actualizado": "2026-11-13T23:37:54.173Z",
    "laboratorio": "01a1d735-01be-7da2-82e6-208a333ad939",
    "nombre": "Implantes",
-   "items": "[\"Scanbody correcto\", \"Marca y conexión\", \"Antagonista\", \"Orden firmada\"]"
+   "items": "[\"Scanbody asentado (confirmado con radiografía)\", \"Scanbody del sistema del implante\", \"Número de referencia del scanbody\", \"Marca, diámetro y conexión\", \"Encía y perfil de emergencia escaneados\", \"Antagonista\", \"Registro de mordida alineado\", \"Atornillada o cementada\", \"Orden firmada\"]"
   }
  },
  {
@@ -2332,7 +2332,7 @@
    "actualizado": "2026-11-13T23:37:54.174Z",
    "laboratorio": "01a1d735-01be-7da2-82e6-208a333ad939",
    "nombre": "Incrustaciones",
-   "items": "[\"Preparación visible\", \"Antagonista\", \"Orden firmada\"]"
+   "items": "[\"Preparación visible\", \"Márgenes nítidos\", \"Cavidad sin retenciones\", \"Espacio oclusal para el material\", \"Antagonista\", \"Registro de mordida alineado\", \"Pieza, caras, material y color\", \"Orden firmada\"]"
   }
  },
  {
@@ -2343,7 +2343,7 @@
    "actualizado": "2026-11-13T23:37:54.175Z",
    "laboratorio": "01a1d735-01be-7da2-82e6-208a333ad939",
    "nombre": "Carillas",
-   "items": "[\"Fotos con guía de color\", \"Escaneo\", \"Orden firmada\"]"
+   "items": "[\"Escaneo de la preparación\", \"Reducción suficiente\", \"Márgenes visibles\", \"Fotos de la sonrisa con la guía de color\", \"Color del muñón\", \"Posición del borde incisal\", \"Encerado o mock-up aprobado\", \"Antagonista y mordida\", \"Orden firmada\"]"
   }
  },
  {
@@ -2354,7 +2354,7 @@
    "actualizado": "2026-11-13T23:37:54.176Z",
    "laboratorio": "01a1d735-01be-7da2-82e6-208a333ad939",
    "nombre": "Placas",
-   "items": "[\"Modelo completo\", \"Orden firmada\"]"
+   "items": "[\"Las dos arcadas\", \"Registro de mordida\", \"Tipo y espesor\", \"Orden firmada\"]"
   }
  },
  {

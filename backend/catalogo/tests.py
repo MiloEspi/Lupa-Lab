@@ -1,6 +1,11 @@
 import pytest
 
-from catalogo.models import Familia, ItemCatalogo, PlantillaEtapas
+import importlib
+
+from django.apps import apps
+
+from auditoria.models import Evento
+from catalogo.models import Familia, ItemCatalogo, PlantillaChecklist, PlantillaEtapas
 from catalogo.semilla import cargar_catalogo
 
 pytestmark = pytest.mark.django_db
@@ -15,7 +20,7 @@ def test_la_semilla_carga_las_secciones_del_tarifario_y_es_idempotente(laborator
     corona = ItemCatalogo.objects.get(laboratorio=laboratorio, codigo='COR-ZM')
     pasos = [p.nombre for p in corona.plantilla_etapas.pasos.all()]
     assert pasos[:3] == ['Recepción', 'Revisión técnica', 'Diseño exocad']
-    assert len(corona.plantilla_checklist.items) == 7
+    assert 'Eje de inserción sin retenciones' in corona.plantilla_checklist.items
 
 
 def test_cada_ruta_de_la_semilla_la_usa_algun_trabajo(laboratorio):
@@ -83,3 +88,51 @@ def test_codigo_repetido_y_relaciones_ajenas(cliente, entrar, admin, catalogo, o
     r = cliente.post('/api/catalogo/items', {**base, 'codigo': 'nue-1'}, format='json')
     assert r.status_code == 201
     assert r.json()['codigo'] == 'NUE-1'
+
+
+def test_ningun_trabajo_de_la_semilla_se_revisa_solo_con_la_orden_firmada(laboratorio):
+    cargar_catalogo(laboratorio)
+    genericos = ItemCatalogo.objects.filter(laboratorio=laboratorio, plantilla_checklist__nombre='Genérico')
+    assert not genericos.exists(), list(genericos.values_list('codigo', flat=True))
+
+
+def test_editar_un_checklist_agrega_quita_y_reordena_y_queda_auditado(cliente, entrar, admin, catalogo):
+    entrar(admin)
+    lista = PlantillaChecklist.objects.get(laboratorio=catalogo, nombre='Placas')
+    nuevos = ['Tipo y espesor', 'Las dos arcadas', 'Fotos del desgaste']
+    r = cliente.patch(f'/api/catalogo/checklists/{lista.id}', {'items': nuevos}, format='json')
+    assert r.status_code == 200, r.content
+    lista.refresh_from_db()
+    assert lista.items == nuevos
+    assert Evento.objects.filter(objeto_id=str(lista.id)).exists()
+
+
+def test_un_checklist_no_puede_quedar_vacio_ni_lo_cambia_recepcion(cliente, entrar, admin, recepcion, catalogo):
+    lista = PlantillaChecklist.objects.get(laboratorio=catalogo, nombre='Placas')
+    entrar(admin)
+    assert cliente.patch(f'/api/catalogo/checklists/{lista.id}', {'items': []}, format='json').status_code == 400
+    entrar(recepcion)
+    assert cliente.patch(f'/api/catalogo/checklists/{lista.id}', {'items': ['X']}, format='json').status_code == 403
+
+
+def test_la_migracion_amplia_lo_que_sigue_igual_a_la_semilla_y_respeta_lo_editado(catalogo):
+    migracion = importlib.import_module('catalogo.migrations.0004_checklists_por_tipo')
+    listas = PlantillaChecklist.objects.filter(laboratorio=catalogo)
+    # Así estaba un laboratorio antes: checklists cortos y tres familias en "Genérico".
+    for nombre, items in migracion.ANTERIORES.items():
+        listas.filter(nombre=nombre).update(items=items)
+    listas.filter(nombre='Placas').update(items=['Editado por el laboratorio'])
+    generico = listas.get(nombre='Genérico')
+    ItemCatalogo.objects.filter(laboratorio=catalogo, familia__nombre__in=migracion.FAMILIAS).update(
+        plantilla_checklist=generico
+    )
+    listas.filter(nombre__in=['Pernos', 'Híbridas', 'Rodetes']).delete()
+
+    migracion.ampliar_checklists(apps, None)
+
+    assert listas.get(nombre='Coronas').items == migracion.NUEVOS['Coronas']
+    assert listas.get(nombre='Placas').items == ['Editado por el laboratorio']
+    perno = ItemCatalogo.objects.get(laboratorio=catalogo, codigo='PER-DIR')
+    assert perno.plantilla_checklist.nombre == 'Pernos'
+    titanio = ItemCatalogo.objects.get(laboratorio=catalogo, codigo='TIT-PIL')
+    assert titanio.plantilla_checklist.nombre == 'Implantes'

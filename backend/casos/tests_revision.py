@@ -72,7 +72,8 @@ def _etapa(cliente, caso):
 def test_el_checklist_sale_de_la_plantilla_del_item(equipo, caso):
     estado = _estado(equipo['revision'], caso)
     assert estado['en_revision'] is True
-    assert len(estado['checklist']) == 7
+    corona = ItemCatalogo.objects.get(codigo='COR-ZM')
+    assert estado['checklist'] == corona.plantilla_checklist.items
     assert estado['whatsapp'] == '+54 9 11 5555-0000'
     assert estado['revisiones'] == []
 
