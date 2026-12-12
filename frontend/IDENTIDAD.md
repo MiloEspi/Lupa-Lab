@@ -12,8 +12,8 @@ usa estas piezas (`src/identidad.css`) en lugar de inventar estilos sueltos.
 2. **El color dice qué es, siempre igual.** Se usa con una clase `tono-*`:
    - `tono-azul`: tiempo y fechas (lista para, despacho, fecha límite en regla).
    - `tono-violeta`: el caso, su registro y quién lo hace (registrar cambio, responsable, colaboradores).
-   - `tono-ambar`: atención (pausa, no llega, prometido atrasado).
-   - `tono-rojo`: urgente o vencido.
+   - `tono-ambar`: atención (pausa, no llega, vence pronto).
+   - `tono-rojo`: urgente, vencido o atrasado.
    - `tono-agua`: imprimir, información.
    - `tono-verde`: hecho.
    - `tono-tinta`: todavía sin dato.

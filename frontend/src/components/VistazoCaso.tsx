@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Box, Camera, MessageSquare, Package, Siren } from 'lucide-react'
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api, pedir } from '../api/cliente'
 import '../cabecera-caso.css'
@@ -31,7 +31,9 @@ export function ConVistazo({ caso, children, className, detalle }: { caso: strin
   const reloj = useRef<number | undefined>(undefined)
   const [donde, setDonde] = useState<{ x: number; y: number } | null>(null)
 
-  const abrir = () => {
+  const abrir = (conMouse: boolean) => {
+    // En el celular tocar también dispara "mouseenter": ahí no hay vistazo, se abre el caso.
+    if (conMouse && !window.matchMedia('(hover: hover)').matches) return
     cliente.prefetchQuery({
       queryKey: ['vistazo', caso],
       queryFn: () => pedirVistazo(caso),
@@ -42,9 +44,11 @@ export function ConVistazo({ caso, children, className, detalle }: { caso: strin
       const r = caja.current?.getBoundingClientRect()
       if (!r) return
       // Al costado derecho si entra; si no, a la izquierda. Sin salirse de la pantalla por abajo.
-      const x = r.right + 12 + ANCHO < window.innerWidth ? r.right + 12 : Math.max(8, r.left - ANCHO - 12)
-      const y = Math.min(r.top, window.innerHeight - 520)
-      setDonde({ x, y: Math.max(8, y) })
+      // Una fila de lista ocupa todo el ancho: ahí va debajo de la fila, contra la derecha.
+      const derecha = r.right + 12 + ANCHO < window.innerWidth
+      const izquierda = r.left - ANCHO - 12 >= 8
+      if (derecha || izquierda) setDonde({ x: derecha ? r.right + 12 : r.left - ANCHO - 12, y: r.top })
+      else setDonde({ x: Math.max(8, Math.min(r.right, window.innerWidth) - ANCHO - 12), y: r.bottom + 8 })
     }, ESPERA_MS)
   }
   const cerrar = () => {
@@ -56,9 +60,9 @@ export function ConVistazo({ caso, children, className, detalle }: { caso: strin
     <div
       ref={caja}
       className={className}
-      onMouseEnter={abrir}
+      onMouseEnter={() => abrir(true)}
       onMouseLeave={cerrar}
-      onFocus={abrir}
+      onFocus={() => abrir(false)}
       onBlur={cerrar}
       onDragStart={cerrar}
       onKeyDown={(e) => e.key === 'Escape' && cerrar()}
@@ -75,6 +79,19 @@ function Tarjeta({ caso, x, y, detalle }: { caso: string; x: number; y: number; 
     queryFn: () => pedirVistazo(caso),
     staleTime: 60_000,
   })
+  // El alto depende de lo que trae (foto, mensaje): se corre hacia arriba lo justo para entrar entero.
+  const tarjeta = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = tarjeta.current
+    if (!el) return
+    const ubicar = () => {
+      el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - el.offsetHeight - 8))}px`
+    }
+    ubicar()
+    const ro = new ResizeObserver(ubicar)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [y])
   const v = q.data
   const t = v?.trabajos[0]
   const actual = t?.etapas.find((e) => e.estado === 'en_curso')
@@ -84,6 +101,7 @@ function Tarjeta({ caso, x, y, detalle }: { caso: string; x: number; y: number; 
 
   return (
     <div
+      ref={tarjeta}
       role="tooltip"
       style={{ left: x, top: y, width: ANCHO, ...(coloresDeFamilia(t?.color_familia) as CSSProperties) }}
       className="vistazo-entra vidrio-caso pointer-events-none fixed! z-50 grid overflow-hidden rounded-[22px]! bg-sf! text-[14px] shadow-[0_28px_60px_-20px_rgb(24_32_44/.45)]!"

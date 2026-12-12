@@ -25,6 +25,8 @@ export type DatosRevision = {
   entrega: string
   falta: string
   alerta?: string
+  /** La alerta es porque ya venció: va en rojo en vez de ámbar. */
+  vencido?: boolean
   /** Quién revisa (la persona con la sesión). */
   revisa: string
 }
@@ -97,19 +99,19 @@ export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchiv
   const rotulo = 'font-mono text-[10.5px] tracking-[0.1em] text-ink3 uppercase'
 
   return (
-    <section ref={tarjeta} aria-label="Caso en revisión" style={estilo} className="vidrio-caso grid gap-4 p-5">
+    <section ref={tarjeta} aria-label="Caso en revisión" style={estilo} className="vidrio-caso grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-5">
       <div aria-hidden className="fondo-caso">
         <i className="fc-tipo" />
         <i className="fc-avance" />
         <i className="fc-estado" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_236px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_236px]">
         <div className="grid min-w-0 content-start gap-3.5">
           {/* 1. Qué es */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <h1 className="m-0 flex items-baseline gap-3">
-              <span className="cod cod-holo cod-volumen text-[50px]">{c.codigo}</span>
+            <h1 className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="cod cod-holo cod-volumen text-[42px] sm:text-[50px]">{c.codigo}</span>
               <span className="display text-[28px] leading-none font-bold tracking-tight text-acT">{tipo.nombre}</span>
             </h1>
             <ul aria-label="Datos del trabajo" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
@@ -175,16 +177,16 @@ export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchiv
           </dl>
 
           {/* 3. Cómo va la revisión: los pasos son el estado */}
-          <div className="cc-cont">
-            <div className="cc-grid">
-              <ol aria-label={`Pasos de la revisión. Va por el ${actualI + 1} de 3`} className="cc-franja m-0 flex min-w-0 list-none items-stretch gap-1 rounded-[18px] border border-ln/70 bg-sf/55 p-1.5">
+          <div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:grid-cols-[auto_minmax(0,1fr)]">
+              <ol aria-label={`Pasos de la revisión. Va por el ${actualI + 1} de 3`} className="m-0 flex min-w-0 list-none lg:col-span-2 items-stretch gap-1 rounded-[18px] border border-ln/70 bg-sf/55 p-1.5">
                 {pasos.map((p, i) => {
                   if (i === actualI)
                     return (
-                      <li key={p.n} ref={actual} aria-current="step" className="flex flex-none">
+                      <li key={p.n} ref={actual} aria-current="step" className="flex flex-none max-sm:w-full">
                         <span
                           style={{ '--t': decidido ? TONO_DECISION[decidido] : 'var(--ac)' } as CSSProperties}
-                          className="etapa-actual inline-flex min-h-[54px] items-center gap-3 rounded-[14px] py-1.5 pr-4 pl-3.5 text-white"
+                          className="etapa-actual inline-flex min-h-[54px] items-center gap-3 rounded-[14px] py-1.5 pr-4 pl-3.5 text-white max-sm:w-full max-sm:justify-between"
                         >
                           <span className="grid gap-1">
                             <span className="font-mono text-[10.5px] leading-none tracking-[0.12em] uppercase opacity-90">
@@ -201,8 +203,8 @@ export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchiv
                               ))}
                             </span>
                           )}
-                          <span className="h-8 w-px bg-white/35" />
-                          <span className="flex items-center gap-2 text-[14.5px]">
+                          <span className="h-8 w-px bg-white/35 max-sm:hidden" />
+                          <span className="flex items-center max-sm:hidden gap-2 text-[14.5px]">
                             <span className="grid size-7 place-items-center rounded-full bg-white/25 text-[12px] font-semibold">{c.revisa.slice(0, 1).toUpperCase()}</span>
                             <span>
                               <strong className="font-semibold">{c.revisa}</strong> revisa
@@ -213,7 +215,7 @@ export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchiv
                     )
                   const hecho = i < actualI || p.listo
                   return (
-                    <li key={p.n} className="grid min-w-0 flex-1 content-center gap-1.5 rounded-[11px] px-2 py-1">
+                    <li key={p.n} className="grid min-w-0 flex-1 max-sm:hidden content-center gap-1.5 rounded-[11px] px-2 py-1">
                       <span className={cn('h-1.5 rounded-full', hecho ? 'bg-ok/70' : 'bg-ctl/25')} />
                       <span className={cn('flex items-center gap-1 truncate text-[12px] leading-tight', hecho ? 'text-ok' : 'text-ink3')}>
                         {hecho ? <Check aria-hidden className="size-3.5 shrink-0" strokeWidth={3} /> : <span className="font-mono text-[10.5px]">{p.n}</span>}
@@ -225,18 +227,18 @@ export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchiv
                 })}
               </ol>
 
-              <div className={cn('cc-fecha flex items-center gap-3 rounded-[18px] border px-3.5 py-2', c.alerta ? 'border-wa/60 bg-waS/90' : 'border-ln/80 bg-sf/70')}>
-                <span className={cn('grid size-10 place-items-center rounded-[12px]', c.alerta ? 'bg-wa text-white' : 'bg-acS text-acT')}>
+              <div className={cn('flex items-center gap-3 rounded-[18px] border px-3.5 py-2', c.vencido ? 'border-ba/50 bg-baS/90' : c.alerta ? 'border-wa/60 bg-waS/90' : 'border-ln/80 bg-sf/70')}>
+                <span className={cn('grid size-10 place-items-center rounded-[12px]', c.vencido ? 'bg-ba text-white' : c.alerta ? 'bg-wa text-white' : 'bg-acS text-acT')}>
                   <CalendarClock aria-hidden className="size-5" strokeWidth={1.9} />
                 </span>
                 <span className="grid gap-0.5">
                   <span className={cn(rotulo, 'leading-none')}>Entrega</span>
-                  <strong className={cn('text-[19px] leading-tight font-bold', c.alerta ? 'text-wa' : 'text-ink')}>{c.entrega}</strong>
-                  <span className={cn('text-[12.5px] leading-none', c.alerta ? 'font-semibold text-wa' : 'text-ink2')}>{c.alerta ?? c.falta}</span>
+                  <strong className={cn('text-[19px] leading-tight font-bold', c.vencido ? 'text-ba' : c.alerta ? 'text-wa' : 'text-ink')}>{c.entrega}</strong>
+                  <span className={cn('text-[12.5px] leading-none', c.vencido ? 'font-semibold text-ba' : c.alerta ? 'font-semibold text-wa' : 'text-ink2')}>{c.alerta ?? c.falta}</span>
                 </span>
               </div>
 
-              <span className="cc-vista flex flex-wrap items-center justify-end gap-2">{accion}</span>
+              <span className="flex flex-wrap items-center justify-end gap-2 max-sm:hidden">{accion}</span>
             </div>
           </div>
         </div>

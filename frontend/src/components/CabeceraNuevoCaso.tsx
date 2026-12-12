@@ -73,7 +73,7 @@ export function CabeceraNuevoCaso({ c, completo, onIr }: Props) {
   const chip = 'inline-flex min-h-8 items-center gap-1.5 rounded-[10px] border border-ln/80 bg-sf/70 px-2.5 text-[14px] text-ink'
 
   return (
-    <section ref={tarjeta} aria-label="Resumen del pedido" style={estilo} className="vidrio-caso grid gap-4 p-5">
+    <section ref={tarjeta} aria-label="Resumen del pedido" style={estilo} className="vidrio-caso grid grid-cols-[minmax(0,1fr)] gap-4 p-4 max-sm:gap-3 sm:p-5">
       <div aria-hidden className="fondo-caso">
         <i className="fc-tipo" />
         <i className="fc-medio" />
@@ -84,13 +84,13 @@ export function CabeceraNuevoCaso({ c, completo, onIr }: Props) {
 
       {/* 1. Qué se está cargando */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <h1 className="m-0 flex items-baseline gap-3">
+        <h1 className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* El número se asigna al crearlo: la letra ya es del tipo, el resto son puntos hasta entonces. */}
           <span className="inline-flex items-baseline" title="El número se asigna al crearlo">
-            <span className="cod cod-holo cod-volumen text-[50px]">{c.letra}-</span>
-            <span aria-label="sin número todavía" className="cod text-[50px] tracking-[0.08em] text-ink3/45">····</span>
+            <span className="cod cod-holo cod-volumen text-[40px] sm:text-[50px]">{c.letra}-</span>
+            <span aria-label="sin número todavía" className="cod text-[40px] sm:text-[50px] tracking-[0.08em] text-ink3/45">····</span>
           </span>
-          <span className={cn('display text-[28px] leading-none font-bold tracking-tight', c.tipo ? 'text-acT' : 'text-ink2')}>{c.tipo ?? 'Nuevo caso'}</span>
+          <span className={cn('display text-[22px] sm:text-[28px] leading-none font-bold tracking-tight', c.tipo ? 'text-acT' : 'text-ink2')}>{c.tipo ?? 'Nuevo caso'}</span>
         </h1>
         <ul aria-label="Datos del trabajo" className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
           {c.pieza ? (
@@ -114,7 +114,7 @@ export function CabeceraNuevoCaso({ c, completo, onIr }: Props) {
             </li>
           )}
         </ul>
-        <dl className="m-0 ml-auto flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[14.5px]">
+        <dl className="m-0 flex sm:ml-auto flex-wrap items-baseline gap-x-5 gap-y-1 text-[14.5px]">
           {[
             ['Pide', c.pide],
             ['Paga', c.paga],
@@ -130,7 +130,7 @@ export function CabeceraNuevoCaso({ c, completo, onIr }: Props) {
 
       {/* 2. Cómo va la carga. El paso que toca es el rectángulo; si no entra con todo, se achican los tramos, nunca el texto. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div role="group" aria-label={completo ? 'Todos los pasos están cargados' : `Paso ${idx + 1} de ${total}: ${paso?.texto}`} className="flex min-w-0 flex-[1_1_520px] items-center gap-1 rounded-[18px] border border-ln/70 bg-sf/60 p-1.5">
+        <div role="group" aria-label={completo ? 'Todos los pasos están cargados' : `Paso ${idx + 1} de ${total}: ${paso?.texto}`} className="flex min-w-0 flex-[1_1_100%] items-center gap-1 rounded-[18px] max-sm:flex-wrap sm:flex-[1_1_520px] border border-ln/70 bg-sf/60 p-1.5">
           {c.pasos.map((p, i) =>
             i === idx ? (
               <button
@@ -141,7 +141,7 @@ export function CabeceraNuevoCaso({ c, completo, onIr }: Props) {
                 aria-current="step"
                 aria-label={`${p.texto}: ir a este paso`}
                 style={{ '--t': 'var(--ac)' } as CSSProperties}
-                className="etapa-actual inline-flex min-h-[54px] flex-none cursor-pointer items-center gap-3 rounded-[14px] border-0 py-1.5 pr-4 pl-3.5 text-left text-white"
+                className="etapa-actual inline-flex min-h-[54px] flex-none cursor-pointer items-center gap-3 max-sm:order-first max-sm:w-full max-sm:justify-between rounded-[14px] border-0 py-1.5 pr-4 pl-3.5 text-left text-white"
               >
                 <span className="grid gap-1">
                   <span className="font-mono text-[10.5px] leading-none tracking-[0.12em] uppercase opacity-95">
@@ -149,7 +149,7 @@ export function CabeceraNuevoCaso({ c, completo, onIr }: Props) {
                   </span>
                   <span className="display text-[22px] leading-none font-bold tracking-tight whitespace-nowrap">{p.texto}</span>
                 </span>
-                <span aria-hidden className="h-8 w-px bg-white/35" />
+                <span aria-hidden className="h-8 w-px bg-white/35 max-sm:hidden" />
                 <span className="flex items-center gap-2 text-[14.5px] whitespace-nowrap">
                   <span className="grid size-7 place-items-center rounded-full bg-white/25 text-[12px] font-semibold">{c.faltan}</span>
                   <span>

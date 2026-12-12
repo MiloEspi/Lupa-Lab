@@ -8,6 +8,8 @@ import { AlarmClock, ArrowDown, ArrowRight, CalendarClock, Check, CheckCheck, Ci
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
+import { CintaUrgente } from '../components/Urgente'
+import { ConVistazo } from '../components/VistazoCaso'
 import { ResumenOdontologo } from '../components/ResumenOdontologo'
 import { ConversacionCaso } from '../components/ConversacionCaso'
 import { CabeceraRevision, type DatosRevision, type DecisionRevision, type Marca } from '../components/CabeceraRevision'
@@ -16,7 +18,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { BarraFlotante, Rotulo } from '../components/ui/flotante'
 import { Segmented } from '../components/ui/segmented'
-import { coloresDeFamilia, estadoCaso, fechaCorta, habilesHasta, piezasDe, TONOS_VITA, type Caso } from '../lib/casos'
+import { atrasado, coloresDeFamilia, estadoCaso, fechaCorta, habilesHasta, ordenar, piezasDe, TONO_ESTADO, TONOS_VITA, type Caso } from '../lib/casos'
 import { cuando, useEscaneo } from '../lib/escaneo'
 import { useYo } from '../lib/sesion'
 import { cn } from '../lib/utils'
@@ -59,7 +61,8 @@ const ORIGEN: Record<string, string> = { papel: 'Papel', caja: 'En la caja', dig
 
 /** Los casos con algún trabajo en Revisión técnica: la bandeja. */
 const enRevision = (c: Caso) => c.estado === 'abierto' && c.trabajos.some((t) => t.etapa_actual?.rol === 'revision')
-const urgente = (c: Caso) => !c.en_espera && estadoCaso(c).tono !== 'normal'
+/** Lo que se revisa primero: lo marcado urgente, lo atrasado y lo que vence pronto. */
+const apura = (c: Caso) => !c.en_espera && (c.urgente || estadoCaso(c).tono !== 'normal')
 
 function useCola() {
   const pedido = useQuery({
@@ -75,8 +78,6 @@ const tituloDe = (c: Caso) => {
   return t ? `${t.familia} · ${t.item_nombre}` : 'Caso'
 }
 
-const TONO_COLA = { frenado: 'font-semibold text-ba', alerta: 'font-semibold text-wa', normal: 'text-ink3' } as const
-
 function CodigoColor({ c, className }: { c: Caso; className?: string }) {
   const [letra, numero] = c.codigo.split('-')
   return (
@@ -89,15 +90,19 @@ function CodigoColor({ c, className }: { c: Caso; className?: string }) {
 
 function TarjetaCola({ c }: { c: Caso }) {
   const estado = estadoCaso(c)
-  const alerta = urgente(c)
+  const alerta = apura(c)
+  const rojo = c.urgente || estado.tono === 'vencido'
   return (
     <Link
       to={`/revision/${c.id}`}
-      className={cn('lamina group grid gap-3 p-4 text-ink no-underline transition duration-200 hover:-translate-y-1', alerta && 'shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--wa)_55%,transparent),var(--shadow-ficha)]')}
+      className={cn('lamina group grid gap-3 p-4 text-ink no-underline transition duration-200 hover:-translate-y-1', alerta && (rojo ? 'shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--ba)_45%,transparent),var(--shadow-ficha)]' : 'shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--wa)_55%,transparent),var(--shadow-ficha)]'))}
       data-tono={alerta ? 'calido' : 'base'}
     >
       <span className="flex items-start justify-between gap-3">
-        <CodigoColor c={c} className="text-[34px]" />
+        <span className="grid justify-items-start gap-2">
+          <CodigoColor c={c} className="text-[34px]" />
+          {c.urgente && <CintaUrgente />}
+        </span>
         <span className="grid min-w-[52px] justify-items-center rounded-[14px] bg-gradient-to-b from-[color-mix(in_srgb,var(--ac)_80%,white)] to-ac px-2.5 py-1.5 text-acI shadow-boton">
           <span className="font-mono text-[9.5px] tracking-[0.1em] uppercase opacity-85">Pieza</span>
           <span className="display text-[22px] leading-none font-bold">{piezasDe(c.trabajos[0])}</span>
@@ -113,7 +118,7 @@ function TarjetaCola({ c }: { c: Caso }) {
       </span>
 
       <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-ln pt-2.5 text-[13.5px]">
-        <span className={cn('flex items-center gap-1.5', TONO_COLA[estado.tono])}>
+        <span className={cn('flex items-center gap-1.5', TONO_ESTADO[estado.tono])}>
           {estado.tono === 'normal' ? <Clock3 aria-hidden className="size-4" /> : <AlarmClock aria-hidden className="size-4" />}
           {estado.texto}
         </span>
@@ -139,10 +144,12 @@ export function ColaRevision() {
   if (pedido.isPending) return <p className="text-ink3">Cargando…</p>
   if (pedido.error) return <Aviso>{pedido.error.message}</Aviso>
   const pendientes = cola.filter((c) => !c.en_espera)
-  const urgentes = pendientes.filter(urgente)
-  const resto = pendientes.filter((c) => !urgente(c))
+  // `ordenar` deja primero lo marcado urgente, después lo atrasado y lo que vence pronto.
+  const primeros = ordenar(pendientes.filter(apura))
+  const atrasados = primeros.filter(atrasado).length
+  const resto = pendientes.filter((c) => !apura(c))
   const enEspera = cola.filter((c) => c.en_espera)
-  const primero = urgentes[0] ?? pendientes[0]
+  const primero = primeros[0] ?? pendientes[0]
 
   return (
     <>
@@ -154,9 +161,9 @@ export function ColaRevision() {
             {pendientes.length ? (
               <>
                 <strong className="font-semibold text-ink">{pendientes.length === 1 ? '1 caso' : `${pendientes.length} casos`}</strong> {pendientes.length === 1 ? 'espera' : 'esperan'} una decisión
-                {urgentes.length > 0 && (
+                {atrasados > 0 && (
                   <>
-                    , <strong className="font-semibold text-wa">{urgentes.length} vencen pronto</strong>
+                    , <strong className="font-semibold text-ba">{atrasados === 1 ? '1 está atrasado' : `${atrasados} están atrasados`}</strong>
                   </>
                 )}
                 . Elegí uno: adentro vas a ver el escaneo y el checklist juntos.
@@ -169,19 +176,21 @@ export function ColaRevision() {
         {primero && (
           <Button variant="ink" size="lg" asChild>
             <Link to={`/revision/${primero.id}`}>
-              {urgentes.length ? 'Empezar por el más urgente' : 'Empezar por el primero'}
+              {primeros.length ? 'Empezar por el más urgente' : 'Empezar por el primero'}
               <ArrowRight aria-hidden className="size-5" />
             </Link>
           </Button>
         )}
       </header>
 
-      {urgentes.length > 0 && (
-        <section aria-label="Vencen pronto" className="grid gap-3">
-          <Rotulo className="text-wa">Vencen pronto · {urgentes.length}</Rotulo>
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(310px,1fr))]">
-            {urgentes.map((c) => (
-              <TarjetaCola key={c.id} c={c} />
+      {primeros.length > 0 && (
+        <section aria-label="Para revisar primero" className="grid gap-3">
+          <Rotulo className="text-ba">Para revisar primero · {primeros.length}</Rotulo>
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))]">
+            {primeros.map((c) => (
+              <ConVistazo key={c.id} caso={c.id} className="grid">
+                <TarjetaCola c={c} />
+              </ConVistazo>
             ))}
           </div>
         </section>
@@ -190,9 +199,11 @@ export function ColaRevision() {
       {resto.length > 0 && (
         <section aria-label="En orden de llegada" className="grid gap-3">
           <Rotulo>En orden de llegada · {resto.length}</Rotulo>
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(310px,1fr))]">
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))]">
             {resto.map((c) => (
-              <TarjetaCola key={c.id} c={c} />
+              <ConVistazo key={c.id} caso={c.id} className="grid">
+                <TarjetaCola c={c} />
+              </ConVistazo>
             ))}
           </div>
         </section>
@@ -200,10 +211,12 @@ export function ColaRevision() {
 
       {enEspera.length > 0 && (
         <section aria-label="En espera del odontólogo" className="grid gap-3">
-          <Rotulo className="text-ba">En espera del odontólogo · {enEspera.length}</Rotulo>
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(310px,1fr))]">
+          <Rotulo className="text-wa">En espera del odontólogo · {enEspera.length}</Rotulo>
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr))]">
             {enEspera.map((c) => (
-              <TarjetaCola key={c.id} c={c} />
+              <ConVistazo key={c.id} caso={c.id} className="grid">
+                <TarjetaCola c={c} />
+              </ConVistazo>
             ))}
           </div>
         </section>
@@ -237,14 +250,14 @@ function Pasos({ hechos, total, decidido }: { hechos: number; total: number; dec
 
 /** Selector de caso, arriba de todo: el actual y los más urgentes; "Ver los N" abre la bandeja. */
 function TiraCola({ actual, cola }: { actual: string; cola: Caso[] }) {
-  const orden = [...cola].sort((a, b) => Number(urgente(b)) - Number(urgente(a)) || Number(a.en_espera) - Number(b.en_espera))
+  const orden = [...cola].sort((a, b) => Number(b.urgente) - Number(a.urgente) || Number(apura(b)) - Number(apura(a)) || Number(a.en_espera) - Number(b.en_espera))
   const visibles = orden.slice(0, 4)
   const este = cola.find((c) => c.id === actual)
   if (este && !visibles.includes(este)) visibles[visibles.length - 1] = este
   if (!cola.length) return null
   const pendientes = cola.filter((c) => !c.en_espera).length
   return (
-    <nav aria-label="Casos para revisar" className="flex items-stretch gap-3">
+    <nav aria-label="Casos para revisar" className="flex items-stretch gap-3 max-sm:hidden">
       <div className="flex min-w-0 flex-1 gap-2.5 overflow-x-auto px-0.5 pt-1 pb-2">
         {visibles.map((c) => {
           const es = c.id === actual
@@ -254,7 +267,7 @@ function TiraCola({ actual, cola }: { actual: string; cola: Caso[] }) {
               key={c.id}
               to={`/revision/${c.id}`}
               aria-current={es ? 'page' : undefined}
-              data-tono={es ? 'tinte' : urgente(c) ? 'calido' : 'base'}
+              data-tono={es ? 'tinte' : apura(c) ? 'calido' : 'base'}
               className={cn('lamina grid min-w-[200px] flex-1 content-between gap-1.5 rounded-[18px] px-3.5 py-2.5 text-ink no-underline transition duration-200 hover:-translate-y-1', es && 'shadow-[0_0_0_2px_var(--ac),0_16px_30px_-16px_var(--ac)]')}
             >
               <span className="flex items-baseline justify-between gap-2">
@@ -264,7 +277,7 @@ function TiraCola({ actual, cola }: { actual: string; cola: Caso[] }) {
               <span className="truncate text-[14px] text-ink2" title={`${tituloDe(c)} · ${c.profesional.nombre}`}>
                 {c.trabajos[0]?.material || c.trabajos[0]?.item_nombre} · {c.profesional.nombre}
               </span>
-              <span className={cn('text-[13px]', es ? 'font-semibold text-acT' : TONO_COLA[est.tono])}>{es && !c.en_espera ? 'Revisando ahora' : est.texto}</span>
+              <span className={cn('text-[13px]', es ? 'font-semibold text-acT' : TONO_ESTADO[est.tono])}>{es && !c.en_espera ? 'Revisando ahora' : est.texto}</span>
             </Link>
           )
         })}
@@ -299,6 +312,7 @@ function datosRevision(c: Caso, estado: EstadoRevision, archivos: number, revisa
     entrega: fechaCorta(c.fecha_prometida),
     falta: faltan === null ? 'Sin fecha' : faltan === 1 ? 'Falta 1 día hábil' : `Faltan ${faltan} días hábiles`,
     alerta: est.tono !== 'normal' ? est.texto : undefined,
+    vencido: est.tono === 'vencido',
     revisa,
   }
 }

@@ -138,7 +138,7 @@ export function HoyPantalla() {
         </Card>
       )}
       {datos && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-4.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] items-start gap-4.5">
           <Card className="grid content-start gap-3 p-5" aria-labelledby="hoy-despachos">
             <h2 id="hoy-despachos" className="m-0 text-[20px] font-semibold">
               Despachos

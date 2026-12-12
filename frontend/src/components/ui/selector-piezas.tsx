@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useRef, useState, type PointerEvent } from 'react'
+import { useCelular } from '../../lib/pantalla'
 import { cn } from '../../lib/utils'
 
 export const SUPERIOR = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28].map(String)
@@ -25,6 +26,7 @@ export function SelectorPiezas({
   multiple: boolean
 }) {
   const [texto, setTexto] = useState('')
+  const celular = useCelular()
   const botones = useRef(new Map<string, HTMLButtonElement>())
 
   const lupa = (e: PointerEvent<HTMLDivElement>, piezas: string[]) => {
@@ -47,16 +49,16 @@ export function SelectorPiezas({
       }
     })
 
-  const fila = (piezas: string[], etiquetas: [string, string], arriba: boolean) => (
-    <div className="grid gap-1.5">
-      {arriba && (
+  const fila = (piezas: string[], etiquetas?: [string, string], arriba = false) => (
+    <div className="grid gap-1.5 max-sm:gap-0.5">
+      {etiquetas && arriba && (
         <div className="grid grid-cols-2 gap-3 font-mono text-[10.5px] tracking-[0.1em] text-ink3 uppercase">
           <span className="text-center">{etiquetas[0]}</span>
           <span className="text-center">{etiquetas[1]}</span>
         </div>
       )}
       <div
-        className="grid grid-cols-[repeat(8,minmax(0,1fr))_14px_repeat(8,minmax(0,1fr))] gap-1.5 py-2"
+        className={cn('grid py-2', piezas.length === 8 ? 'grid-cols-8 gap-1' : 'grid-cols-[repeat(8,minmax(0,1fr))_14px_repeat(8,minmax(0,1fr))] gap-1.5')}
         onPointerMove={(e) => lupa(e, piezas)}
         onPointerLeave={() => soltar(piezas)}
         onPointerCancel={() => soltar(piezas)}
@@ -80,12 +82,20 @@ export function SelectorPiezas({
           </span>
         ))}
       </div>
-      {!arriba && (
+      {etiquetas && !arriba && (
         <div className="grid grid-cols-2 gap-3 font-mono text-[10.5px] tracking-[0.1em] text-ink3 uppercase">
           <span className="text-center">{etiquetas[0]}</span>
           <span className="text-center">{etiquetas[1]}</span>
         </div>
       )}
+    </div>
+  )
+
+  /** En el celular, un cuadrante por renglón: los 16 dientes no entran de un lado al otro sin correr la pantalla. */
+  const cuadrante = (piezas: string[], etiqueta: string) => (
+    <div className="grid">
+      <span className="font-mono text-[11px] tracking-[0.08em] text-ink2 uppercase">{etiqueta}</span>
+      {fila(piezas)}
     </div>
   )
 
@@ -114,10 +124,21 @@ export function SelectorPiezas({
       </div>
 
       <div className="overflow-x-auto rounded-[20px] border border-ln bg-[radial-gradient(90%_100%_at_50%_0%,color-mix(in_srgb,var(--sf)_70%,transparent),transparent),linear-gradient(180deg,color-mix(in_srgb,var(--bg2)_70%,var(--sf)),color-mix(in_srgb,var(--bg2)_90%,var(--sf)))] p-3 shadow-[inset_0_2px_10px_rgb(24_32_44/.08),0_1px_0_rgb(255_255_255/.8)]">
-        <div role="group" aria-label="Piezas dentales" className="grid min-w-[600px] gap-1">
-          {fila(SUPERIOR, ['1 · Superior derecho', '2 · Superior izquierdo'], true)}
-          <div aria-hidden className="h-px bg-gradient-to-r from-transparent via-ctl/50 to-transparent" />
-          {fila(INFERIOR, ['4 · Inferior derecho', '3 · Inferior izquierdo'], false)}
+        <div role="group" aria-label="Piezas dentales" className="grid gap-1 sm:min-w-[600px]">
+          {celular ? (
+            <>
+              {cuadrante(SUPERIOR.slice(0, 8), '1 · Superior derecho')}
+              {cuadrante(SUPERIOR.slice(8), '2 · Superior izquierdo')}
+              {cuadrante(INFERIOR.slice(8), '3 · Inferior izquierdo')}
+              {cuadrante(INFERIOR.slice(0, 8), '4 · Inferior derecho')}
+            </>
+          ) : (
+            <>
+              {fila(SUPERIOR, ['1 · Superior derecho', '2 · Superior izquierdo'], true)}
+              <div aria-hidden className="h-px bg-gradient-to-r from-transparent via-ctl/50 to-transparent" />
+              {fila(INFERIOR, ['4 · Inferior derecho', '3 · Inferior izquierdo'], false)}
+            </>
+          )}
         </div>
       </div>
 

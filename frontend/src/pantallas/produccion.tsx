@@ -291,7 +291,7 @@ export function CajaProduccion() {
       <header className="grid gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="m-0 text-[34px] leading-none">{c.codigo}</h1>
-          <Badge tone={estado.tono === 'frenado' ? 'problema' : estado.tono === 'alerta' ? 'atencion' : 'neutral'}>{estado.texto}</Badge>
+          <Badge tone={estado.tono === 'vencido' ? 'problema' : estado.tono === 'frenado' || estado.tono === 'alerta' ? 'atencion' : 'neutral'}>{estado.texto}</Badge>
         </div>
         <p className="m-0 text-[16px] text-ink2">
           {c.profesional.nombre} · Entrega {fechaCorta(c.fecha_prometida)}

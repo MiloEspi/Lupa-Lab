@@ -30,10 +30,11 @@ import { Card } from '../components/ui/card'
 import { Herramienta } from '../components/ui/herramienta'
 import { Lightbox } from '../components/ui/lightbox'
 import { describirCambios } from '../lib/cambios'
-import { coloresDeFamilia, despachoTexto, estadoCaso, habilesHasta, indiceEtapa, momento, NOMBRE_ROL, piezasDe, TONOS_VITA, type Caso as CasoApi } from '../lib/casos'
+import { atrasado, coloresDeFamilia, despachoTexto, estadoCaso, habilesHasta, indiceEtapa, momento, NOMBRE_ROL, piezasDe, TONOS_VITA, type Caso as CasoApi } from '../lib/casos'
 import { cuando, urlContenido, useEscaneo } from '../lib/escaneo'
 import { useYo } from '../lib/sesion'
 import { subirArchivo } from '../lib/subir'
+import { useCelular } from '../lib/pantalla'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 
@@ -79,6 +80,7 @@ function datosCabecera(c: CasoApi): DatosCabecera {
   const t = c.trabajos[0]
   const etapa = indiceEtapa(t)
   const est = estadoCaso(c)
+  const vencido = atrasado(c)
   const [, numero] = c.codigo.split('-')
   const faltan = c.fecha_prometida ? habilesHasta(c.fecha_prometida) : null
   const enCurso = t?.etapas.find((e) => e.estado === 'en_curso')
@@ -97,7 +99,8 @@ function datosCabecera(c: CasoApi): DatosCabecera {
     etapa,
     responsable: t?.etapa_actual ? NOMBRE_ROL[t.etapa_actual.rol] ?? t.etapa_actual.rol : 'Recepción',
     entrega: despachoTexto(c.fecha_prometida, c.hora_despacho),
-    alerta: est.tono === 'alerta' ? est.texto : faltan !== null && faltan < 0 ? 'Atrasado' : demorada ? `${enCurso!.nombre} demorada` : undefined,
+    alerta: vencido ? 'Atrasado' : est.tono === 'alerta' ? est.texto : demorada ? `${enCurso!.nombre} demorada` : undefined,
+    vencido: vencido || (demorada && est.tono !== 'alerta'),
     falta: faltan === null ? 'Sin fecha' : faltan === 1 ? 'Falta 1 día hábil' : `Faltan ${faltan} días hábiles`,
     frenado: c.pausado ? `Pausado: ${c.pausa_motivo}` : c.cambio_pendiente ? 'Cambio sin confirmar' : c.en_espera ? 'En espera del odontólogo' : undefined,
   }
@@ -143,13 +146,16 @@ export function CasoDetalle() {
   const cerrarFoto = useCallback(() => setGrande(null), [])
   const [pedidoAbierto, setPedidoAbierto] = useState(false)
   const cerrarPedido = useCallback(() => setPedidoAbierto(false), [])
-  const [vista, setVista] = useState<VistaRecorrido>(() => {
+  const celular = useCelular()
+  const [vistaElegida, setVista] = useState<VistaRecorrido>(() => {
     try {
       return localStorage.getItem(CLAVE_VISTA) === 'lista' ? 'lista' : 'franja'
     } catch {
       return 'franja'
     }
   })
+  // En el celular hay una sola forma de ver el recorrido: las etapas en una grilla corta.
+  const vista = celular ? 'franja' : vistaElegida
   const [sel, setSel] = useState<number | null>(null)
   const cambiarVista = (v: VistaRecorrido) => {
     setVista(v)
@@ -325,7 +331,8 @@ export function CasoDetalle() {
     <>
       {puedeCambiar && (
         <Herramienta tono="violeta" aria-expanded={cambiando} onClick={() => setCambiando(!cambiando)}>
-          <PenLine aria-hidden className="size-4" /> Registrar cambio
+          <PenLine aria-hidden className="size-4" /> <span className="max-sm:hidden">Registrar cambio</span>
+          <span className="sm:hidden">Cambio</span>
         </Herramienta>
       )}
       {puedePausar && !c.pausado && (
@@ -348,7 +355,7 @@ export function CasoDetalle() {
           <Printer aria-hidden className="size-4" /> Etiqueta
         </Link>
       </Herramienta>
-      <SelectorVista vista={vista} onCambiar={cambiarVista} />
+      {!celular && <SelectorVista vista={vista} onCambiar={cambiarVista} />}
     </>
   )
 
@@ -404,7 +411,7 @@ export function CasoDetalle() {
             <div role="region" aria-label={`Etapa ${E[sel].nombre}`} className="grid gap-3">
               {/* En la etapa en curso el encabezado (y la X) los pone su panel, que va justo debajo. */}
               {!(sel === actual && panelActual) && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink2 uppercase">
                       Etapa {sel + 1}/{E.length} · {sel < actual ? 'hecha' : sel === actual ? (frenado ? 'frenada' : 'en curso') : 'pendiente'}

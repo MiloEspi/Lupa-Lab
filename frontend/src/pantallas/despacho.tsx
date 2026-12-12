@@ -216,7 +216,7 @@ export function DespachoPantalla({ puedeDespachar }: { puedeDespachar: boolean }
       </header>
       {q.error && <Aviso>{q.error.message}</Aviso>}
       {!q.data && !q.error && <p className="m-0 text-ink3">Cargando el despacho…</p>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] items-start gap-4.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] items-start gap-4.5">
         {horarios.map((h) => (
           <TarjetaHorario key={h.hora ?? 'sin'} h={h} puedeDespachar={puedeDespachar} />
         ))}

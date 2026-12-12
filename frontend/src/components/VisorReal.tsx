@@ -751,7 +751,7 @@ export function VisorReal({
       </div>}
 
       {/* Ángulos de cámara */}
-      <div data-no-lupa role="toolbar" aria-label="Ángulos de cámara" className="absolute top-3 right-[68px] left-3 z-30 flex cursor-default gap-0.5 overflow-x-auto rounded-[18px] border border-ln bg-sf/75 p-1 shadow-[0_1px_0_rgb(255_255_255/.8)_inset,0_10px_24px_-10px_rgba(20,30,40,.3)] backdrop-blur-md">
+      <div data-no-lupa role="toolbar" aria-label="Ángulos de cámara" className="absolute top-3 right-[68px] left-3 z-30 flex cursor-default gap-0.5 overflow-x-auto max-sm:grid max-sm:grid-cols-3 rounded-[18px] border border-ln bg-sf/75 p-1 shadow-[0_1px_0_rgb(255_255_255/.8)_inset,0_10px_24px_-10px_rgba(20,30,40,.3)] backdrop-blur-md">
         {VISTAS_CAMARA.map((vc) => (
           <button key={vc.id} type="button" onClick={() => motor.current?.irA(vc.dir)} className={cn(botonVisor, 'shrink-0')}>
             {vc.label}

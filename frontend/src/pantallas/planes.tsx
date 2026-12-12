@@ -164,29 +164,29 @@ export function Planes() {
 
   return (
     <div className="grid gap-4.5">
-      <Card tono="tinte" className="relative grid gap-5 p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+      <Card tono="tinte" className="relative grid gap-5 p-5 max-sm:gap-3 max-sm:p-4 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <CampoLuz />
         <div className="grid gap-3">
           <Rotulo>Plan del día · {d ? `hasta ${momento(d.hasta)}` : 'el equipo'}</Rotulo>
           <h1 className="m-0 my-1 flex leading-none">
-            <CodigoVivo numero="Planes" className="text-[clamp(48px,7vw,88px)]" />
+            <CodigoVivo numero="Planes" className="text-[clamp(38px,7vw,88px)]" />
           </h1>
-          <p className="m-0 max-w-[560px] text-[17px] text-ink2">
+          <p className="m-0 max-w-[560px] text-[17px] text-ink2 max-sm:hidden">
             Qué etapa tomó cada uno y para cuándo la tiene lista. Organizá tu día con lo que viene.
             {d?.con_cumplimiento && ' Si se cumplió lo ves solo vos (Supervisión).'}
           </p>
         </div>
         {d && (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5 max-sm:grid max-sm:grid-cols-4 max-sm:gap-1.5">
             {[
               { n: d.personas.length, t: 'Personas' },
               { n: pendientes.length, t: 'Etapas en plan' },
               { n: pasadas, t: 'Se pasó la hora', tono: pasadas ? 'text-ba' : undefined },
               { n: hechas, t: 'Hechas hoy', tono: hechas ? 'text-ok' : undefined },
             ].map((x) => (
-              <div key={x.t} className="grid min-w-[104px] gap-0.5 rounded-[18px] border border-ln/80 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--sf)_80%,transparent),color-mix(in_srgb,var(--sf)_40%,transparent))] px-4 py-3 shadow-[0_1px_0_rgb(255_255_255/.8)_inset] backdrop-blur">
+              <div key={x.t} className="grid min-w-[96px] content-start gap-0.5 rounded-[18px] border border-ln/80 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--sf)_80%,transparent),color-mix(in_srgb,var(--sf)_40%,transparent))] px-4 max-sm:min-w-0 max-sm:rounded-[14px] max-sm:px-2.5 max-sm:py-2 py-3 shadow-[0_1px_0_rgb(255_255_255/.8)_inset] backdrop-blur">
                 <span className={cn('display text-[32px] leading-none font-bold tracking-tight', x.tono ?? 'text-ink')}>{x.n}</span>
-                <span className="rotulo text-[10.5px]!">{x.t}</span>
+                <span className="rotulo text-[10.5px]! max-sm:tracking-normal!">{x.t}</span>
               </div>
             ))}
           </div>
@@ -195,7 +195,7 @@ export function Planes() {
       {q.error && <Aviso>{q.error.message}</Aviso>}
       {!d && !q.error && <p className="m-0 text-ink3">Cargando los planes…</p>}
       {d && (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(380px,1fr))] items-start gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,380px),1fr))] items-start gap-4">
           {d.personas.map((p) => (
             <PlanDe key={p.membresia} p={p} conCumplimiento={d.con_cumplimiento} hoy={hoy} ahora={ahora} />
           ))}

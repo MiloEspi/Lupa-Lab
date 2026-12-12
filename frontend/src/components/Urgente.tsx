@@ -9,7 +9,7 @@ import { Siren, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, pedir, type Esquemas } from '../api/cliente'
-import { momento, type Caso } from '../lib/casos'
+import { momento, saleTexto, type Caso } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 import { Button } from './ui/button'
@@ -140,7 +140,7 @@ export function ListaDeUrgentes({ filas, tele = false }: { filas: UrgenteDeHoy[]
             </span>
             <span className={cn('font-semibold text-ba', tele ? 'text-[28px]' : 'text-[14px]')}>
               {dondeEsta(u)}
-              {u.hora_despacho && u.fecha_prometida ? ` · sale ${u.hora_despacho}` : ''}
+              {u.fecha_prometida ? ` · ${saleTexto(u.fecha_prometida, u.hora_despacho)}` : ''}
               {u.motivo ? ` · ${u.motivo}` : ''}
             </span>
           </>

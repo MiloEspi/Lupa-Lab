@@ -74,6 +74,14 @@ export function haceCuanto(horas: number) {
 export const despachoTexto = (fecha?: string | null, hora?: string | null) =>
   fecha ? `${fechaCorta(fecha)}${hora ? ` a las ${hora}` : ''}` : 'sin fecha'
 
+/** Cuándo sale, siempre con el día: "sale hoy 11:00", "sale jue 17/12 11:00" o, si ya pasó, "era para jue 10/12 10:00". */
+export function saleTexto(fecha?: string | null, hora?: string | null, ahora = new Date()) {
+  if (!fecha) return ''
+  if (hora) return `${new Date(`${fecha}T${hora}`) < ahora ? 'era para' : 'sale'} ${momento(`${fecha}T${hora}`, ahora)}`
+  const dias = diasDesde(fechaLocal(fecha), ahora)
+  return `${dias < 0 ? 'era para' : 'sale'} ${Math.abs(dias) <= 1 ? diaRelativo(fechaLocal(fecha), ahora) : fechaCorta(fecha)}`
+}
+
 /** "2026-12-16" de una fecha local (sin corrimiento por zona horaria). */
 export const isoLocal = (f: Date) => `${f.getFullYear()}-${dosCifras(f.getMonth() + 1)}-${dosCifras(f.getDate())}`
 
@@ -121,9 +129,14 @@ export const tituloTrabajo = (t?: Trabajo) => (t ? `${t.familia} · ${t.item_nom
 export const indiceEtapa = (t?: Trabajo) => (t?.etapa_actual ? t.etapa_actual.orden - 1 : (t?.etapas.length ?? 0))
 export const nombresEtapas = (t?: Trabajo) => t?.etapas.map((e) => e.nombre) ?? []
 
-export type Tono = 'frenado' | 'alerta' | 'normal'
+export type Tono = 'vencido' | 'frenado' | 'alerta' | 'normal'
+/** El color de cada estado, igual en todas las pantallas (IDENTIDAD.md): rojo vencido, ámbar atención. */
+export const TONO_ESTADO: Record<Tono, string> = { vencido: 'font-semibold text-ba', frenado: 'font-semibold text-wa', alerta: 'font-semibold text-wa', normal: 'text-ink3' }
 
-/** Qué se dice de un caso en la lista: lo frenado, si vence pronto, o cuánto falta. */
+/** Pasó el día prometido y sigue abierto (aunque además esté pausado o en espera). */
+export const atrasado = (c: Caso) => c.estado === 'abierto' && !!c.fecha_prometida && diasDesde(fechaLocal(c.fecha_prometida)) < 0
+
+/** Qué se dice de un caso en la lista: lo frenado, lo atrasado, si vence pronto, o cuánto falta. */
 export function estadoCaso(c: Caso): { texto: string; tono: Tono } {
   if (c.estado === 'entregado') return { texto: 'Entregado', tono: 'normal' }
   if (c.estado === 'cancelado') return { texto: 'Cancelado', tono: 'normal' }
@@ -131,10 +144,14 @@ export function estadoCaso(c: Caso): { texto: string; tono: Tono } {
   if (c.en_espera) return { texto: 'En espera del odontólogo', tono: 'frenado' }
   if (c.pausado) return { texto: 'Pausado', tono: 'frenado' }
   if (!c.fecha_prometida) return { texto: 'Sin fecha prometida', tono: 'normal' }
+  if (atrasado(c)) return { texto: 'Atrasado', tono: 'vencido' }
+  const dia = fechaLocal(c.fecha_prometida)
+  const dias = diasDesde(dia)
+  if (dias === 0) return { texto: 'Vence hoy', tono: 'alerta' }
+  if (dias === 1) return { texto: 'Vence mañana', tono: 'alerta' }
+  // El próximo día hábil no siempre es mañana: un viernes, lo del lunes "vence el lunes".
   const faltan = habilesHasta(c.fecha_prometida)
-  if (faltan < 0) return { texto: 'Atrasado', tono: 'frenado' }
-  if (faltan === 0) return { texto: 'Vence hoy', tono: 'alerta' }
-  if (faltan === 1) return { texto: 'Vence mañana', tono: 'alerta' }
+  if (faltan <= 1) return { texto: `Vence el ${DIAS_LARGO[dia.getDay()]}`, tono: 'alerta' }
   return { texto: `Faltan ${faltan} días hábiles`, tono: 'normal' }
 }
 
@@ -143,10 +160,12 @@ const grupoEtapa = (c: Caso) => {
   return rol === 'recepcion' || rol === 'revision' ? 'revision' : rol === 'cad' ? 'diseno' : rol ? 'produccion' : 'listo'
 }
 
-export type FiltroCasos = 'todos' | 'urgentes' | 'frenados' | 'revision' | 'diseno' | 'produccion'
+export type FiltroCasos = 'todos' | 'urgentes' | 'atrasados' | 'pronto' | 'frenados' | 'revision' | 'diseno' | 'produccion'
 export const FILTROS: { id: FiltroCasos; label: string }[] = [
   { id: 'todos', label: 'Todos' },
-  { id: 'urgentes', label: 'Vencen pronto' },
+  { id: 'urgentes', label: 'Urgentes' },
+  { id: 'atrasados', label: 'Atrasados' },
+  { id: 'pronto', label: 'Vencen pronto' },
   { id: 'frenados', label: 'Frenados' },
   { id: 'revision', label: 'Revisión' },
   { id: 'diseno', label: 'Diseño' },
@@ -154,7 +173,9 @@ export const FILTROS: { id: FiltroCasos; label: string }[] = [
 ]
 const PASA: Record<FiltroCasos, (c: Caso) => boolean> = {
   todos: () => true,
-  urgentes: (c) => estadoCaso(c).tono === 'alerta',
+  urgentes: (c) => c.urgente,
+  atrasados: atrasado,
+  pronto: (c) => estadoCaso(c).tono === 'alerta',
   frenados: (c) => estadoCaso(c).tono === 'frenado',
   revision: (c) => grupoEtapa(c) === 'revision',
   diseno: (c) => grupoEtapa(c) === 'diseno',
@@ -175,8 +196,8 @@ function coincide(c: Caso, q: string) {
   return palabras.every((p) => pajar.includes(p))
 }
 
-/** Orden base: primero lo frenado, después lo que vence pronto, después por número. */
-const peso = (c: Caso) => ({ frenado: 0, alerta: 1, normal: 2 })[estadoCaso(c).tono]
+/** Orden base: primero lo urgente, después lo atrasado y lo frenado, lo que vence pronto y el resto por número. */
+const peso = (c: Caso) => (c.urgente ? 0 : { vencido: 1, frenado: 1, alerta: 2, normal: 3 }[estadoCaso(c).tono])
 export const ordenar = (casos: Caso[]) => [...casos].sort((a, b) => peso(a) - peso(b) || a.numero - b.numero)
 
 export type ModoLista = 'tarjetas' | 'lista'

@@ -240,7 +240,7 @@ export function ConversacionCaso({ casoId, codigo, resumen, odontologo, pestanaI
       </div>
 
       {verFotos && (
-        <ul aria-label="Fotos de la conversación" className="m-0 flex list-none gap-2 overflow-x-auto p-0 pb-1">
+        <ul aria-label="Fotos de la conversación" className="m-0 flex list-none gap-2 overflow-x-auto p-0 pb-1 max-sm:flex-wrap">
           {fotos.map((a) => {
             const f = fotoDe(a)
             return (
@@ -307,7 +307,7 @@ export function ConversacionCaso({ casoId, codigo, resumen, odontologo, pestanaI
       {/* Escribir: la pestaña ya dice a quién va. */}
       <div className="grid gap-2">
         {pestana === 'odontologo' && !pegando && !texto && (
-          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Mensajes rápidos">
+          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] max-sm:flex-wrap" role="group" aria-label="Mensajes rápidos">
             {RAPIDAS.map((r) => (
               <button key={r} type="button" onClick={() => setTexto(r)} className="chip min-h-9 shrink-0 rounded-full px-3 text-[13px]">
                 {r}

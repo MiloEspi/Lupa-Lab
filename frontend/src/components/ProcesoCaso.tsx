@@ -1,5 +1,6 @@
 import { Camera, Check, MapPin, MessageSquare, Pause, PenLine, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCelular } from '../lib/pantalla'
 import { cn } from '../lib/utils'
 import { Avatar } from './Avatar'
 
@@ -8,6 +9,8 @@ import { Avatar } from './Avatar'
  * cada etapa es una tarjeta con su estado en color (hecha, ahora, frenada, pendiente), el nombre completo,
  * quién la hizo y cuándo, y cuántos comentarios, fotos, notas del escaneo y cambios de ficha hubo en ella.
  * Al tocar una etapa se abre su detalle justo debajo (`children`), con una flecha que apunta a ella.
+ * En el celular las etapas van en una grilla de cuatro por fila, solo con el nombre: se ven todas sin
+ * correr la pantalla de costado, y el resto aparece al tocarlas.
  * La barra chica de la cabecera es solo un resumen; esta es la que se usa.
  */
 export type EtapaProceso = {
@@ -92,6 +95,7 @@ const ESTILO: Record<Estado, { tarjeta: string; rotulo: string; texto: string; n
 
 export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada, onElegir, acciones, panelActual, children }: Props) {
   const total = etapas.length
+  const celular = useCelular()
   const lista = useRef<HTMLOListElement>(null)
   const caja = useRef<HTMLDivElement>(null)
   const [flecha, setFlecha] = useState<number | null>(null)
@@ -134,19 +138,19 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
         <div className="grid gap-0.5">
           <h2 className="m-0 text-[20px] leading-tight font-bold">Proceso del caso</h2>
-          <span className="text-[14px] text-ink2">
+          <span className="text-[14px] text-ink2 max-sm:hidden">
             Va por la etapa {Math.min(actual + 1, total)} de {total}, {Math.min(actual, total)} {actual === 1 ? 'hecha' : 'hechas'}. Tocá una etapa para ver sus comentarios, fotos y cambios.
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">{acciones}</div>
+        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:gap-1.5 max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-13 max-sm:[&>*]:flex-col max-sm:[&>*]:gap-1 max-sm:[&>*]:px-0.5 max-sm:[&>*]:py-1.5 max-sm:[&>*]:text-[12px] max-sm:[&>*]:tracking-tight">{acciones}</div>
       </div>
 
       <div ref={caja} className="relative grid gap-0">
         <ol
           ref={lista}
           aria-label={`Etapas del caso. Va por la ${Math.min(actual + 1, total)} de ${total}`}
-          className="pc-fila m-0 grid list-none gap-2 overflow-x-auto p-1.5 pb-3"
-          style={{ gridTemplateColumns: `repeat(${total}, minmax(122px, 1fr))` } as CSSProperties}
+          className={cn('m-0 grid list-none', celular ? 'grid-cols-4 gap-1.5 p-0' : 'pc-fila gap-2 overflow-x-auto p-1.5 pb-3')}
+          style={celular ? undefined : { gridTemplateColumns: `repeat(${total}, minmax(122px, 1fr))` }}
         >
           {etapas.map((e, i) => {
             const estado = estadoDe(i)
@@ -156,6 +160,30 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
             const pendiente = estado === 'pendiente'
             const personas = e.personas ?? []
             const quien = (estado === 'ahora' || estado === 'frenada') && personas.length === 0 ? responsable : e.quien
+            const novedades = e.comentarios + e.fotos + e.notas + e.cambios
+            if (celular)
+              return (
+                <li key={`${e.nombre}-${i}`} className="grid min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onElegir(i)}
+                    aria-pressed={elegida}
+                    style={sobre ? ({ '--t': estado === 'frenada' ? 'var(--wa)' : 'var(--ac)' } as CSSProperties) : undefined}
+                    aria-label={`${e.nombre}, etapa ${i + 1} de ${total}, ${s.rotulo.toLowerCase()}. ${quien}. ${novedades} novedades.`}
+                    className={cn('pc-etapa grid min-h-[62px] min-w-0 content-start gap-1 rounded-[14px] border px-1 py-1.5 text-left', s.tarjeta, elegida && 'outline-[3px] outline-offset-1 outline-ink')}
+                  >
+                    <span className={cn('flex items-center justify-between px-0.5 text-[12px] leading-none font-bold', s.texto)}>
+                      {estado === 'hecha' ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : estado === 'frenada' ? <Pause aria-hidden className="size-3.5" strokeWidth={3} /> : i + 1}
+                      {novedades > 0 && (
+                        <span className="inline-flex items-center gap-0.5 font-semibold">
+                          <MessageSquare aria-hidden className="size-3" /> {novedades}
+                        </span>
+                      )}
+                    </span>
+                    <strong className={cn('text-[12px] leading-[1.2] font-semibold tracking-tight hyphens-auto [overflow-wrap:anywhere]', s.nombre)}>{e.nombre}</strong>
+                  </button>
+                </li>
+              )
             return (
               <li key={`${e.nombre}-${i}`} className="flex min-w-0 flex-col" style={estado === 'frenada' ? ({ '--t': 'var(--wa)' } as CSSProperties) : estado === 'ahora' ? ({ '--t': 'var(--ac)' } as CSSProperties) : undefined}>
                 {/* Riel: las piezas se tocan y forman una sola barra de progreso; el nodo marca cada etapa. */}
@@ -225,7 +253,7 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
 
         {hayDetalle && (
           <div className="entra relative mt-2.5 rounded-[18px] border border-ln bg-sf/90 p-3.5 shadow-[0_14px_30px_-20px_rgb(24_32_44/.4)] sm:p-4">
-            {flecha !== null && (
+            {flecha !== null && !celular && (
               <span
                 aria-hidden
                 className="absolute -top-[8px] size-4 rotate-45 rounded-[4px] border-t border-l border-ln bg-sf"
@@ -239,7 +267,7 @@ export function ProcesoCaso({ etapas, actual, frenado, responsable, seleccionada
         {panelActual && seleccionada === actual && <div className="mt-2.5">{panelActual}</div>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ln/70 pt-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ln/70 pt-3 max-sm:hidden">
         <span className="font-mono text-[10.5px] tracking-[0.1em] text-ink2 uppercase">En todo el caso</span>
         <Conteo tipo="comentarios" n={suma('comentarios')} grande />
         <Conteo tipo="fotos" n={suma('fotos')} grande />

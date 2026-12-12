@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, LogOut, Plus, Star, Zap } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Building2, EllipsisVertical, LogOut, Plus, Star, X, Zap } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { api, pedir } from '../api/cliente'
 import { Buscador } from '../components/DondeEsta'
 import { Card } from '../components/ui/card'
 import { ToothIcon } from '../components/ui/tooth'
 import { useContadorAvisos } from '../lib/avisos'
+import { useSinMenuFijo } from '../lib/pantalla'
 import { puede, useYo } from '../lib/sesion'
 import { useFijados, useGruposVisibles, type Enlace, type Grupo } from './navegacion'
 import { cn } from '../lib/utils'
@@ -113,9 +114,9 @@ function Item({ a, texto, icono: Icono, numero, fin, tono, fijado, onFijar, cuen
   )
 }
 
-/** Título chico de cada grupo: alcanza para que el ojo encuentre las cosas por zona. Solo en PC. */
+/** Título chico de cada grupo: alcanza para que el ojo encuentre las cosas por zona. */
 function TituloDeGrupo({ children, primero }: { children: ReactNode; primero?: boolean }) {
-  return <span className={cn('mb-1 hidden px-3 font-mono text-[10.5px] tracking-[0.12em] text-ink3 uppercase lg:block', primero ? 'mt-1' : 'mt-4')}>{children}</span>
+  return <span className={cn('mb-1 block px-3 font-mono text-[10.5px] tracking-[0.12em] text-ink3 uppercase', primero ? 'mt-1' : 'mt-4 max-lg:mt-2.5')}>{children}</span>
 }
 
 /** "Nuevo caso" y "Alta rápida" son la misma intención: un botón partido, la alta rápida al costado. */
@@ -142,7 +143,36 @@ const iniciales = (texto: string) =>
     .map((p) => p[0]!.toUpperCase())
     .join('')
 
-/** Marco de la app del equipo: menú lateral de vidrio fijo en PC, barra superior en el celular (AppShell del prototipo). */
+/**
+ * El menú del celular: un panel que entra desde la derecha, donde está el botón ⋮. Es un <dialog>, así
+ * el foco queda adentro y se cierra con Esc, tocando afuera o al elegir una sección.
+ */
+function PanelLateral({ abierto, onCerrar, children }: { abierto: boolean; onCerrar: () => void; children: ReactNode }) {
+  const panel = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = panel.current
+    if (!d) return
+    if (abierto && !d.open) d.showModal()
+    if (!abierto && d.open) d.close()
+  }, [abierto])
+  return (
+    <dialog
+      ref={panel}
+      id="menu-celular"
+      aria-label="Menú"
+      onClose={onCerrar}
+      onClick={(e) => {
+        const tocado = e.target as HTMLElement
+        if (tocado === panel.current || tocado.closest('a')) onCerrar()
+      }}
+      className="panel-lateral fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[min(320px,86vw)] max-w-none overflow-y-auto rounded-l-[24px] border-0 bg-sf p-0 text-ink shadow-[-24px_0_60px_-20px_rgb(24_32_44/.45)] backdrop:bg-ink/35 backdrop:backdrop-blur-sm"
+    >
+      <div className="flex min-h-full flex-col gap-3 p-3.5">{children}</div>
+    </dialog>
+  )
+}
+
+/** Marco de la app del equipo: menú lateral de vidrio fijo en PC; en el celular, una sola barra y el menú en un panel. */
 export function Marco({ children }: { children: ReactNode }) {
   const { data: yo } = useYo()
   const navegar = useNavigate()
@@ -167,73 +197,114 @@ export function Marco({ children }: { children: ReactNode }) {
   const cuenta = (e: Enlace) => (e.cuenta === 'revision' ? porRevisar : e.cuenta === 'avisos' ? sinLeer : undefined)
   const rol = membresia?.roles?.map((r) => yo?.roles_disponibles.find((x) => x.valor === r)?.nombre ?? r).join(' · ')
 
+  const sinMenuFijo = useSinMenuFijo()
+  const [menu, setMenu] = useState(false)
+
   async function salir() {
     await api.POST('/api/auth/salir')
     cliente.clear()
     navegar('/ingresar', { replace: true })
   }
 
+  // Las mismas secciones y la misma ficha de la persona, en la barra fija de la PC y en el panel del celular.
+  const secciones = (
+    <>
+      {fijadosVisibles.length > 0 && (
+        <>
+          <TituloDeGrupo primero>Fijados</TituloDeGrupo>
+          {fijadosVisibles.map(({ e, tono }) => (
+            <Item key={`fijado-${e.a}`} {...e} tono={tono} numero={cuenta(e)} fijado onFijar={() => alternar(e.a)} />
+          ))}
+        </>
+      )}
+      {grupos.map((g, i) => {
+        const resto = g.enlaces.filter((e) => !fijados.includes(e.a))
+        if (!resto.length) return null
+        return (
+          <div key={g.id} role="group" aria-label={g.titulo} className="contents">
+            <TituloDeGrupo primero={i === 0 && fijadosVisibles.length === 0}>{g.titulo}</TituloDeGrupo>
+            {resto.map((e) => (
+              <Item key={e.a} {...e} tono={g.tono} numero={cuenta(e)} fijado={false} onFijar={() => alternar(e.a)} />
+            ))}
+          </div>
+        )
+      })}
+    </>
+  )
+  const persona = (
+    <div className="lamina mt-auto grid gap-2.5 rounded-[16px] p-3" data-tono="base">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[color-mix(in_srgb,var(--ac)_60%,white)] to-ac text-[13px] font-semibold text-acI shadow-boton">
+          {iniciales(yo?.usuario.nombre_visible ?? '')}
+        </span>
+        {/* "Mi perfil" salió del menú: se entra tocando el nombre. */}
+        <NavLink to="/perfil" title="Mi perfil" className="grid min-w-0 rounded-[8px] leading-tight text-ink no-underline hover:text-acT">
+          <strong className="truncate font-semibold">{yo?.usuario.nombre || yo?.usuario.email}</strong>
+          <span className="truncate text-[13px] text-ink3">{rol}</span>
+        </NavLink>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {varios && (
+          <NavLink to="/elegir-laboratorio" className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-medium text-acT hover:bg-acS max-lg:min-h-11">
+            <Building2 aria-hidden className="size-3.5" /> Cambiar
+          </NavLink>
+        )}
+        <button onClick={salir} className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-medium text-ink2 hover:bg-bg2 max-lg:min-h-11">
+          <LogOut aria-hidden className="size-3.5" /> Salir
+        </button>
+      </div>
+    </div>
+  )
+
   return (
     <Fondo>
-      <div className="relative isolate grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)]">
+      <div className="relative isolate grid min-h-dvh grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)]">
         {/* Manchas de color que viajan con el contenido: al hacer scroll pasan por detrás del vidrio de la barra. */}
         <div aria-hidden className="ambiente" />
-        <aside className="vidrio-lateral relative z-10 flex flex-col gap-5 p-3.5 max-lg:border-b lg:sticky lg:top-3 lg:m-3 lg:mr-0 lg:h-[calc(100vh-24px)] lg:self-start lg:overflow-y-auto lg:rounded-[24px] lg:p-5 lg:px-3.5">
-          <NavLink to="/casos" className="px-2 text-ink no-underline">
-            <Marca nombre={membresia?.laboratorio.nombre} />
-          </NavLink>
-          {/* El buscador de casos (S14e) está en todas las pantallas; la cuenta de la tele no lo usa. */}
-          <Buscador />
-          {puedeCrear && <BotonNuevo />}
-          <nav aria-label="Principal" className="flex gap-0.5 overflow-x-auto lg:-mt-1 lg:flex-col">
-            {fijadosVisibles.length > 0 && (
-              <>
-                <TituloDeGrupo primero>Fijados</TituloDeGrupo>
-                {fijadosVisibles.map(({ e, tono }) => (
-                  <Item key={`fijado-${e.a}`} {...e} tono={tono} numero={cuenta(e)} fijado onFijar={() => alternar(e.a)} />
-                ))}
-              </>
-            )}
-            {grupos.map((g, i) => {
-              const resto = g.enlaces.filter((e) => !fijados.includes(e.a))
-              if (!resto.length) return null
-              return (
-                <div key={g.id} role="group" aria-label={g.titulo} className="contents">
-                  <TituloDeGrupo primero={i === 0 && fijadosVisibles.length === 0}>{g.titulo}</TituloDeGrupo>
-                  {resto.map((e) => (
-                    <Item key={e.a} {...e} tono={g.tono} numero={cuenta(e)} fijado={false} onFijar={() => alternar(e.a)} />
-                  ))}
-                </div>
-              )
-            })}
-          </nav>
-          <div className="lamina mt-auto hidden gap-2.5 rounded-[16px] p-3 lg:grid" data-tono="base">
-            <div className="flex items-center gap-2.5">
-              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[color-mix(in_srgb,var(--ac)_60%,white)] to-ac text-[13px] font-semibold text-acI shadow-boton">
-                {iniciales(yo?.usuario.nombre_visible ?? '')}
-              </span>
-              {/* "Mi perfil" salió del menú: se entra tocando el nombre. */}
-              <NavLink to="/perfil" title="Mi perfil" className="grid min-w-0 rounded-[8px] leading-tight text-ink no-underline hover:text-acT">
-                <strong className="truncate font-semibold">{yo?.usuario.nombre || yo?.usuario.email}</strong>
-                <span className="truncate text-[13px] text-ink3">{rol}</span>
+        {/* Se arma una sola de las dos: el buscador escucha Ctrl+K y no puede estar repetido. */}
+        {sinMenuFijo ? (
+          <>
+            <header className="vidrio-lateral sticky top-0 z-30 flex items-center gap-2 border-0! border-b! px-3 py-1.5">
+              <NavLink to="/casos" aria-label={`Ir a Casos, ${membresia?.laboratorio.nombre ?? 'Lupa Lab'}`} className="grid size-11 shrink-0 place-items-center text-ink no-underline">
+                <Sello />
               </NavLink>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {varios && (
-                <NavLink to="/elegir-laboratorio" className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-medium text-acT hover:bg-acS">
-                  <Building2 aria-hidden className="size-3.5" /> Cambiar
-                </NavLink>
-              )}
-              <button onClick={salir} className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-medium text-ink2 hover:bg-bg2">
-                <LogOut aria-hidden className="size-3.5" /> Salir
+              <div className="min-w-0 flex-1">
+                <Buscador />
+              </div>
+              <button type="button" aria-label={sinLeer ? `Menú, ${sinLeer} menciones sin leer` : 'Menú'} aria-expanded={menu} aria-controls="menu-celular" onClick={() => setMenu(true)} className="relative grid size-11 shrink-0 place-items-center rounded-[12px] text-ink transition hover:bg-sf/55">
+                <EllipsisVertical aria-hidden className="size-6" />
+                {sinLeer > 0 && <span aria-hidden className="absolute top-1 right-0.5 min-w-[18px] rounded-full bg-[#5A48D0] px-1 text-center text-[11px] leading-[18px] font-semibold text-white">{sinLeer}</span>}
               </button>
-            </div>
-          </div>
-          <button onClick={salir} className="inline-flex min-h-11 items-center gap-2 self-start rounded-[12px] px-3 text-[14px] font-medium text-ink2 lg:hidden">
-            <LogOut aria-hidden className="size-4" /> Salir
-          </button>
-        </aside>
-        <main className="relative z-10 flex min-w-0 flex-col gap-4 p-4 sm:p-6 lg:px-7 lg:pb-10">{children}</main>
+            </header>
+            <PanelLateral abierto={menu} onCerrar={() => setMenu(false)}>
+              <div className="flex items-center justify-between gap-2">
+                <Marca nombre={membresia?.laboratorio.nombre} />
+                <button type="button" aria-label="Cerrar el menú" onClick={() => setMenu(false)} className="grid size-11 shrink-0 place-items-center rounded-[12px] text-ink2 hover:bg-bg2">
+                  <X aria-hidden className="size-5" />
+                </button>
+              </div>
+              {puedeCrear && <BotonNuevo />}
+              <nav aria-label="Principal" className="flex flex-col">
+                {secciones}
+              </nav>
+              {persona}
+            </PanelLateral>
+          </>
+        ) : (
+          <aside className="vidrio-lateral sticky top-3 z-10 m-3 mr-0 flex h-[calc(100vh-24px)] flex-col gap-5 self-start overflow-y-auto rounded-[24px] p-5 px-3.5">
+            <NavLink to="/casos" className="px-2 text-ink no-underline">
+              <Marca nombre={membresia?.laboratorio.nombre} />
+            </NavLink>
+            {/* El buscador de casos (S14e) está en todas las pantallas; la cuenta de la tele no lo usa. */}
+            <Buscador />
+            {puedeCrear && <BotonNuevo />}
+            <nav aria-label="Principal" className="-mt-1 flex flex-col gap-0.5 overflow-x-auto">
+              {secciones}
+            </nav>
+            {persona}
+          </aside>
+        )}
+        <main className="relative z-10 flex min-w-0 flex-col gap-3 p-3 sm:gap-4 sm:p-6 lg:px-7 lg:pb-10">{children}</main>
       </div>
     </Fondo>
   )

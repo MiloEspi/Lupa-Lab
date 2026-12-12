@@ -193,8 +193,10 @@ export function Buscador() {
         aria-label="Buscar un caso o una pantalla"
       >
         <Search aria-hidden className="size-4.5 shrink-0" />
-        <span className="flex-1 truncate">Buscar…</span>
-        <kbd className="rounded-md border border-ln bg-sf2 px-1.5 font-mono text-[11px] text-ink3">Ctrl K</kbd>
+        <span className="flex-1 truncate">
+          Buscar<span className="lg:hidden"> caso o pantalla</span>…
+        </span>
+        <kbd className="rounded-md border border-ln bg-sf2 px-1.5 font-mono text-[11px] text-ink3 max-lg:hidden">Ctrl K</kbd>
       </button>
       <dialog
         ref={dialogo}
