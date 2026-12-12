@@ -113,6 +113,9 @@ class Laboratorio(ModeloBase):
     #: Horarios en que sale el despacho del día (Ocludent despacha todos los días a las 9, 10,
     #: 11...). Los elige el laboratorio; en el alta se promete un día y uno de estos horarios.
     horarios_despacho = ArrayField(models.TimeField(), default=horarios_por_defecto, blank=True)
+    #: A qué hora abre: con el cierre, dice cuántas horas tiene un día de trabajo. Los indicadores
+    #: miden en horas de jornada, así la noche no cuenta como espera.
+    inicio_de_jornada = models.TimeField(default=time(8, 0))
     #: Un caso prometido para un día sin horario vence a esta hora.
     fin_de_jornada = models.TimeField(default=time(18, 0))
     #: Días que el laboratorio no trabaja, además de sábados y domingos. Los carga él: los

@@ -7,6 +7,7 @@ from auditoria.views import EventosView
 from avisos import views as av
 from casos import views as cs
 from casos import views_donde as dn
+from casos import views_indicadores as vi
 from casos import views_plan as vp
 from casos import views_rapida as vr
 from casos import views_tablero as vt
@@ -65,6 +66,7 @@ api = [
     path('vistas/mis-cajas', vt.MisCajasView.as_view()),
     path('vistas/para-tomar', vp.ParaTomarView.as_view()),
     path('vistas/tablero', vt.TableroView.as_view()),
+    path('vistas/indicadores', vi.IndicadoresView.as_view()),
     path('vistas/despacho', vt.DespachoDelDiaView.as_view()),
     path('vistas/hoy', vt.HoyView.as_view()),
     path('vistas/prioridades', vt.PrioridadesView.as_view()),

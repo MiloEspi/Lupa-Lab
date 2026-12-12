@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api, pedir, type Esquemas } from '../api/cliente'
 import { Badge } from '../components/ui/badge'
 import { Card } from '../components/ui/card'
@@ -14,6 +14,7 @@ import { Segmented } from '../components/ui/segmented'
 import { momento, despachoTexto, fechaCorta, fechaLocal, haceCuanto, NOMBRE_ROL } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
+import { colorArea } from './indicadores/datos'
 
 type Tablero = Esquemas['Tablero']
 type Periodo = Tablero['periodo']
@@ -48,10 +49,10 @@ const TIPO: Record<Esquemas['ParaAtender']['tipo'], { texto: string; tono: 'prob
 
 function Seccion({ titulo, nota, children, className }: { titulo: string; nota?: string; children: React.ReactNode; className?: string }) {
   return (
-    <Card className={cn('grid content-start gap-3 p-5', className)} aria-label={titulo}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="m-0 text-[18px] font-semibold">{titulo}</h2>
-        {nota && <span className="text-[13px] text-ink3">{nota}</span>}
+    <Card className={cn('grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 p-5', className)} aria-label={titulo}>
+      <div className="grid gap-1">
+        <h2 className="m-0 text-[20px] leading-tight font-semibold tracking-tight">{titulo}</h2>
+        {nota && <span className="text-[14.5px] leading-snug text-ink2">{nota}</span>}
       </div>
       {children}
     </Card>
@@ -63,62 +64,64 @@ function Seccion({ titulo, nota, children, className }: { titulo: string; nota?:
 /** Los días hábiles siempre; los fines de semana solo si alguien prometió algo para esos días. */
 const visibles = (dias: Dia[]) => dias.filter((d) => d.habil || d.trabajos > 0)
 
-const etiquetaDia = (d: Dia) => (d.hoy ? 'hoy' : `${fechaLocal(d.fecha).getDate()}/${fechaLocal(d.fecha).getMonth() + 1}`)
-
-function estadoDia(d: Dia, capacidad: number) {
-  if (d.futuro) return 'Ya comprometidos'
-  return d.trabajos > capacidad ? 'Por encima de la capacidad' : 'Dentro de la capacidad'
+/** El día en dos renglones, "lun" y "14/12"; en el celular, "L" y "14". */
+function EtiquetaDia({ d }: { d: Dia }) {
+  const fecha = fechaLocal(d.fecha)
+  const semana = fecha.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '')
+  return (
+    <span className={cn('grid min-w-0 flex-1 rounded-[8px] py-1 text-center text-[13px] leading-tight', d.hoy ? 'bg-ink font-bold text-sf' : 'text-ink2')}>
+      <span className="font-semibold">{d.hoy ? 'hoy' : <><span className="uppercase sm:hidden">{semana[0]}</span><span className="max-sm:hidden">{semana}</span></>}</span>
+      <span>{fecha.getDate()}<span className="max-sm:hidden">/{fecha.getMonth() + 1}</span></span>
+    </span>
+  )
 }
 
+function estadoDia(d: Dia, capacidad: number) {
+  if (d.trabajos > capacidad) return 'Por encima de la capacidad'
+  return 'Dentro de la capacidad'
+}
+
+/** Cada columna es un día y cada color, un tipo de trabajo. Los días que vienen van más claros. */
 function Barras({ dias, capacidad }: { dias: Dia[]; capacidad: number }) {
-  const tope = Math.max(capacidad * 1.2, ...dias.map((d) => d.trabajos))
-  const alto = (n: number) => `${Math.round((n / tope) * 100)}%`
+  const tope = Math.max(capacidad * 1.2, ...dias.map((d) => d.trabajos * 1.08))
+  const alto = (n: number) => `${(n / tope) * 100}%`
+  const tipos = [...new Map(dias.flatMap((d) => d.familias).map((f) => [f.nombre, f.color]))]
   return (
-    <div className="grid gap-1.5">
-      <div className="relative flex h-[230px] items-end gap-0.5 border-b border-ink3" role="list" aria-label="Trabajos por día">
-        <span aria-hidden className="pointer-events-none absolute right-0 left-0 border-t-2 border-dashed border-ink3" style={{ bottom: alto(capacidad) }} />
-        <span className="absolute right-0 rounded bg-sf px-1 text-[13px] text-ink2" style={{ bottom: `calc(${alto(capacidad)} + 4px)` }}>
-          Capacidad ~{capacidad}
-        </span>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[14px] text-ink2">
+        {tipos.map(([nombre, color]) => (
+          <span key={nombre} className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px]" style={{ background: color }} />{nombre}</span>
+        ))}
+      </div>
+      <div className="relative flex h-[250px] items-end gap-0.5 sm:gap-1 sm:h-[350px] border-b border-ink3" role="list" aria-label="Trabajos prometidos por día">
         {dias.map((d) => {
-          const sobre = !d.futuro && d.trabajos > capacidad
-          const etiqueta = `${fechaCorta(d.fecha)}: ${plural(d.trabajos, 'trabajo', 'trabajos')}, ${estadoDia(d, capacidad).toLowerCase()}`
+          const sobre = d.trabajos > capacidad
+          const etiqueta = `${fechaCorta(d.fecha)}: ${plural(d.trabajos, 'trabajo', 'trabajos')}, ${estadoDia(d, capacidad).toLowerCase()}. ${d.familias.map((f) => `${f.nombre}: ${f.trabajos}`).join(', ')}`
           return (
-            <div key={d.fecha} role="listitem" tabIndex={0} aria-label={etiqueta} title={etiqueta} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-              <span className="mb-1 text-[12px] text-ink2">
-                {sobre && '▲ '}
+            <div key={d.fecha} role="listitem" tabIndex={0} aria-label={etiqueta} title={etiqueta} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-t focus-visible:outline-3 focus-visible:outline-fo">
+              <span className={cn('relative z-10 mb-1 rounded bg-sf text-[12px] font-semibold whitespace-nowrap sm:px-1 sm:text-[14px]', sobre ? 'text-wa' : 'text-ink')}>
+                {sobre && '▲'}
                 {d.trabajos}
               </span>
-              <div
-                className={cn('w-[70%] max-w-[30px] rounded-t', d.futuro ? 'border-[1.5px] border-dashed border-ink3 bg-bg2' : sobre ? 'bg-wa' : 'bg-ac')}
-                style={{ height: alto(d.trabajos) }}
-              />
+              <span aria-hidden className={cn('flex w-[78%] max-w-[38px] flex-col-reverse gap-0.5 overflow-hidden rounded-t-[6px]', d.futuro && 'opacity-55')} style={{ height: alto(d.trabajos) }}>
+                {d.familias.map((f) => <i key={f.nombre} className="block min-h-0.5" style={{ flex: `${f.trabajos} 1 0`, background: f.color }} />)}
+              </span>
             </div>
           )
         })}
+        <span aria-hidden className="pointer-events-none absolute right-0 left-0 border-t-2 border-dashed border-ink2" style={{ bottom: alto(capacidad) }} />
       </div>
-      <div className="flex gap-0.5" aria-hidden>
-        {dias.map((d) => (
-          <span key={d.fecha} className={cn('min-w-0 flex-1 text-center text-[12px]', d.hoy ? 'font-bold text-ink' : 'text-ink3')}>
-            {etiquetaDia(d)}
-          </span>
-        ))}
+      <div className="flex gap-0.5 sm:gap-1" aria-hidden>
+        {dias.map((d) => <EtiquetaDia key={d.fecha} d={d} />)}
       </div>
-      <div className="mt-1 flex flex-wrap gap-4 text-[13px] text-ink2">
-        <Leyenda clase="bg-ac">Dentro de la capacidad</Leyenda>
-        <Leyenda clase="bg-wa">Por encima (marcado con ▲)</Leyenda>
-        <Leyenda clase="border-[1.5px] border-dashed border-ink3">Ya comprometidos</Leyenda>
+      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1.5 text-[14px] text-ink2">
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="w-5 border-t-2 border-dashed border-ink2" />Capacidad de un día: unos {capacidad} trabajos</span>
+        <span><strong className="text-wa">▲</strong> Día por encima de la capacidad</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px] bg-ink3 opacity-55" />Más claro: días que vienen</span>
       </div>
     </div>
   )
 }
-
-const Leyenda = ({ clase, children }: { clase: string; children: React.ReactNode }) => (
-  <span className="inline-flex items-center gap-1.5">
-    <span aria-hidden className={cn('size-3 rounded-[3px]', clase)} />
-    {children}
-  </span>
-)
 
 function TablaDias({ dias, capacidad }: { dias: Dia[]; capacidad: number }) {
   return (
@@ -128,6 +131,7 @@ function TablaDias({ dias, capacidad }: { dias: Dia[]; capacidad: number }) {
           <tr className="text-left">
             <th scope="col" className="border-b border-ln p-2">Día</th>
             <th scope="col" className="border-b border-ln p-2 text-right">Trabajos</th>
+            <th scope="col" className="border-b border-ln p-2">De qué tipo</th>
             <th scope="col" className="border-b border-ln p-2">Estado</th>
           </tr>
         </thead>
@@ -136,6 +140,7 @@ function TablaDias({ dias, capacidad }: { dias: Dia[]; capacidad: number }) {
             <tr key={d.fecha}>
               <td className="border-b border-ln px-2 py-1.5">{d.hoy ? `hoy, ${fechaCorta(d.fecha)}` : fechaCorta(d.fecha)}</td>
               <td className="border-b border-ln px-2 py-1.5 text-right">{d.trabajos}</td>
+              <td className="border-b border-ln px-2 py-1.5 text-ink2">{d.familias.map((f) => `${f.nombre}: ${f.trabajos}`).join(', ')}</td>
               <td className="border-b border-ln px-2 py-1.5 text-ink2">{estadoDia(d, capacidad)}</td>
             </tr>
           ))}
@@ -151,7 +156,7 @@ function TrabajosPorDia({ t }: { t: Tablero }) {
   const pasados = dias.filter((d) => !d.futuro && d.habil)
   const sobre = pasados.filter((d) => d.trabajos > t.capacidad).length
   return (
-    <Seccion titulo="Trabajos por día" className="flex-[999_1_540px]">
+    <Seccion titulo="Trabajos prometidos para cada día" nota="Cada columna es un día y cada color, un tipo de trabajo." className="flex-[999_1_540px]">
       <Segmented<'grafico' | 'tabla'>
         label="Ver como"
         compacto
@@ -180,24 +185,36 @@ function PorEtapa({ etapas }: { etapas: Esquemas['EtapaDelTablero'][] }) {
   // Solo vale la pena decirlo cuando la demora ya se nota (una hora o más).
   const mas = etapas.filter((e) => e.horas != null && e.horas >= 1).sort((a, b) => b.horas! - a.horas!)[0]
   return (
-    <Seccion titulo="Por etapa" nota="casos y demora promedio" className="flex-[1_1_360px]">
+    <Seccion titulo="En qué etapa está cada caso" nota="Cuántos casos hay y hace cuánto están ahí, en promedio. El color es el área." className="flex-[1_1_390px]">
       {etapas.length === 0 ? (
         <p className="m-0 text-ink3">No hay casos abiertos.</p>
       ) : (
-        <ul className="m-0 grid list-none gap-2.5 p-0">
-          {etapas.map((e) => (
-            <li key={e.nombre} className="grid grid-cols-[150px_minmax(0,1fr)_28px_58px] items-center gap-2.5 text-[14px]">
-              <span className="truncate" title={e.nombre}>{e.nombre}</span>
-              <span aria-hidden className="h-3 overflow-hidden rounded-r bg-bg2">
-                <span className={cn('block h-full rounded-r', e.espera ? 'bg-wa' : 'bg-ac')} style={{ width: `${Math.round((e.casos / tope) * 100)}%` }} />
-              </span>
-              <span className="text-right font-semibold">{e.casos}</span>
-              <span className={cn('text-right text-[13px]', e.espera ? 'font-bold text-wa' : 'text-ink3')}>{demora(e.horas)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="grid gap-2.5">
+          <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_44px_64px] gap-2.5 border-b border-ln pb-1.5 text-[13.5px] font-semibold text-ink2">
+            <span>Etapa</span><span className="text-right">Casos</span><span className="text-right">Hace</span>
+          </div>
+          <ul className="m-0 grid list-none gap-2.5 p-0">
+            {etapas.map((e) => (
+              <li key={e.nombre} className="grid grid-cols-[minmax(0,1fr)_44px_64px] items-center gap-x-2.5 text-[15px]">
+                <span className="grid gap-1">
+                  <span className="leading-tight font-medium">{e.nombre}</span>
+                  <span aria-hidden className="h-2 overflow-hidden rounded-full bg-bg2">
+                    <span className="block h-full rounded-full" style={{ width: `${Math.round((e.casos / tope) * 100)}%`, background: colorArea(e.rol) }} />
+                  </span>
+                </span>
+                <span className="text-right text-[17px] font-bold">{e.casos}</span>
+                <span className={cn('text-right text-[14px] whitespace-nowrap', e.espera ? 'font-bold text-wa' : 'text-ink2')}>{demora(e.horas)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[14px] text-ink2">
+            {Object.entries(NOMBRE_ROL).filter(([rol]) => etapas.some((e) => e.rol === rol)).map(([rol, nombre]) => (
+              <span key={rol} className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-[3px]" style={{ background: colorArea(rol) }} />{nombre}</span>
+            ))}
+          </div>
+        </div>
       )}
-      {mas && <p className="m-0 text-[14px] text-ink3">“{mas.nombre}” es la que más demora: {demora(mas.horas)}.</p>}
+      {mas && <p className="m-0 text-[14.5px] text-ink2">Donde hace más que están: “{mas.nombre}”, {demora(mas.horas)}.</p>}
     </Seccion>
   )
 }
@@ -210,7 +227,7 @@ function Demoradas({ d }: { d: Tablero['demoradas'] }) {
   return (
     <Seccion
       titulo="Piezas demoradas"
-      nota={d.vencen_hoy ? `${plural(d.vencen_hoy, 'etapa vence', 'etapas vencen')} hoy` : undefined}
+      nota={`Etapas que pasaron su fecha.${d.vencen_hoy ? ` ${plural(d.vencen_hoy, 'más vence', 'más vencen')} hoy.` : ''}`}
       className="flex-[1_1_380px]"
     >
       {d.casos.length === 0 ? (
@@ -248,7 +265,7 @@ function Demoradas({ d }: { d: Tablero['demoradas'] }) {
 
 function ParaAtender({ filas }: { filas: Esquemas['ParaAtender'][] }) {
   return (
-    <Seccion titulo="Para atender ahora" className="flex-[1_1_380px]">
+    <Seccion titulo="Para atender ahora" nota="Urgentes, atrasados, cambios sin leer y problemas." className="flex-[1_1_380px]">
       {filas.length === 0 ? (
         <p className="m-0 text-ink3">Nada para atender: no hay urgentes, atrasados, cambios sin leer ni problemas.</p>
       ) : (
@@ -289,7 +306,7 @@ function ParaAtender({ filas }: { filas: Esquemas['ParaAtender'][] }) {
 function CargaPorRol({ roles, gente }: { roles: Esquemas['RolDelTablero'][]; gente: Esquemas['PersonaDelTablero'][] }) {
   const tope = Math.max(1, ...roles.map((r) => r.en_fila + r.en_mano))
   return (
-    <Seccion titulo="Carga por rol" nota="en fila / en mano" className="flex-[1_1_360px]">
+    <Seccion titulo="Cuánto trabajo tiene cada área" nota="Lleno: alguien lo está haciendo. Claro: espera en la fila." className="flex-[1_1_360px]">
       <div className="grid gap-2.5">
         {roles.map((r) => {
           const total = r.en_fila + r.en_mano
@@ -301,8 +318,8 @@ function CargaPorRol({ roles, gente }: { roles: Esquemas['RolDelTablero'][]; gen
               </span>
               <span className="text-right">{total}</span>
               <span aria-hidden className="flex h-2.5 overflow-hidden rounded-r bg-bg2">
-                <span className="h-full bg-ac" style={{ width: `${Math.round((r.en_mano / tope) * 100)}%` }} />
-                <span className="h-full bg-ac/40" style={{ width: `${Math.round((r.en_fila / tope) * 100)}%` }} />
+                <span className="h-full" style={{ width: `${Math.round((r.en_mano / tope) * 100)}%`, background: colorArea(r.rol) }} />
+                <span className="h-full opacity-40" style={{ width: `${Math.round((r.en_fila / tope) * 100)}%`, background: colorArea(r.rol) }} />
               </span>
               <span className="sr-only">
                 {r.en_mano} en mano y {r.en_fila} en fila
@@ -329,7 +346,7 @@ function Piloto({ p }: { p: Tablero['piloto'] }) {
     ['Entregas a tiempo', ent.entregados ? `${Math.round((ent.a_tiempo / ent.entregados) * 100)} %` : 'sin datos'],
   ]
   return (
-    <Seccion titulo="Piloto de coronas" className="flex-[1_1_300px]">
+    <Seccion titulo="Cómo va el piloto de coronas" nota="Se mide desde el arranque." className="flex-[1_1_300px]">
       <dl className="m-0 grid grid-cols-2 gap-2.5">
         {datos.map(([rotulo, valor]) => (
           <div key={rotulo} className="grid gap-0.5 rounded-[12px] border border-ln bg-sf2 p-3">
@@ -338,14 +355,15 @@ function Piloto({ p }: { p: Tablero['piloto'] }) {
           </div>
         ))}
       </dl>
-      <p className="m-0 text-[14px] text-ink3">Se mide desde el arranque. Meta: todas las coronas por el sistema dos semanas seguidas.</p>
+      <p className="m-0 text-[14px] text-ink2">Meta: todas las coronas por el sistema dos semanas seguidas.</p>
     </Seccion>
   )
 }
 
 // --- Pantalla ----------------------------------------------------------------------------
 
-export function TableroPantalla() {
+/** `marco` envuelve la cabecera: el tablero le pone las solapas arriba. */
+export function TableroPantalla({ marco = (cabecera) => cabecera }: { marco?: (cabecera: ReactNode) => ReactNode }) {
   const [periodo, setPeriodo] = useState<Periodo>('hoy')
   const q = useQuery({
     queryKey: ['tablero', periodo],
@@ -357,25 +375,28 @@ export function TableroPantalla() {
   const proximo = t?.dias.find((d) => d.futuro && d.habil)
 
   return (
-    <div className="grid gap-4.5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-[30px] leading-tight font-semibold tracking-tight">Cómo viene el laboratorio</h1>
-          {t && <span className="text-ink3">{fechaCorta(t.hoy)}.</span>}
-        </div>
-        <Segmented<Periodo> label="Período" compacto value={periodo} onChange={setPeriodo} options={PERIODOS} />
-      </header>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4.5">
+      {marco(
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <h1 className="m-0">
+            <span className="cod cod-holo titulo-tablero">Cómo viene hoy</span>
+            <span className="mt-1 block font-sans text-[18px] leading-snug font-medium tracking-normal text-ink">Qué hay en el laboratorio, dónde está y qué hay que atender.</span>
+            <span className="mt-1.5 block font-sans text-[15px] font-normal tracking-normal text-ink2">{t ? fechaLocal(t.hoy).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Cargando…'}</span>
+          </h1>
+          <Segmented<Periodo> label="Período" value={periodo} onChange={setPeriodo} options={PERIODOS} />
+        </header>,
+      )}
 
       {q.error && <Aviso>{q.error.message}</Aviso>}
       {!t && !q.error && <p className="m-0 text-ink3">Cargando el tablero…</p>}
 
       {t && (
         <>
-          <section aria-label="Indicadores" className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-            <Kpi label="En curso" valor={t.en_curso} hint="casos abiertos" />
+          <section aria-label="Indicadores" className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
+            <Kpi label="Casos en curso" valor={t.en_curso} hint="abiertos en el laboratorio" />
             <Kpi label={ENTREGAS[periodo]} valor={t.entregas.entregados} de={t.entregas.prometidos || undefined} hint={t.entregas.prometidos ? undefined : 'no había nada prometido'} />
             <Kpi
-              label="Atrasados"
+              label="Casos atrasados"
               valor={t.atrasados.total}
               hint={
                 t.atrasados.total
@@ -389,7 +410,7 @@ export function TableroPantalla() {
               valor={t.cambios_sin_leer.total}
               hint={t.cambios_sin_leer.casos[0] ? `${t.cambios_sin_leer.casos[0].codigo}, hace ${demora(t.cambios_sin_leer.casos[0].horas)}` : 'ninguno'}
             />
-            {proximo && <Kpi label={`Carga del ${fechaCorta(proximo.fecha)}`} valor={proximo.trabajos} de={t.capacidad} />}
+            {proximo && <Kpi label={`Para el ${fechaCorta(proximo.fecha)}`} valor={proximo.trabajos} de={t.capacidad} hint="prometidos, de lo que entra en un día" />}
           </section>
 
           <div className="flex flex-wrap items-stretch gap-4.5">

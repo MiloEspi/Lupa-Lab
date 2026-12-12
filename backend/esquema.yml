@@ -3232,6 +3232,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/Hoy'
           description: ''
+  /api/vistas/indicadores:
+    get:
+      operationId: vistas_indicadores_retrieve
+      description: |-
+        Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+        laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+        secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+        no existe: no se distingue "existe pero no es tuyo".
+      parameters:
+      - in: query
+        name: familia
+        schema:
+          type: string
+        description: Solo los casos de este tipo de trabajo.
+      - in: query
+        name: periodo
+        schema:
+          type: string
+          enum:
+          - '180'
+          - '30'
+          - '90'
+      tags:
+      - vistas
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Indicadores'
+          description: ''
   /api/vistas/mis-cajas:
     get:
       operationId: vistas_mis_cajas_retrieve
@@ -3850,6 +3883,16 @@ components:
           maxLength: 200
       required:
       - motivo
+    Cantidad:
+      type: object
+      properties:
+        nombre:
+          type: string
+        cantidad:
+          type: integer
+      required:
+      - cantidad
+      - nombre
     CargaDia:
       type: object
       properties:
@@ -4152,6 +4195,19 @@ components:
       - items
       - plantillas_checklist
       - plantillas_etapas
+    CausaDeRetraso:
+      type: object
+      properties:
+        parte:
+          $ref: '#/components/schemas/ParteEnum'
+        nombre:
+          type: string
+        casos:
+          type: integer
+      required:
+      - casos
+      - nombre
+      - parte
     Cliente:
       type: object
       properties:
@@ -4248,6 +4304,20 @@ components:
           maxLength: 160
       required:
       - razon_social
+    Cobertura:
+      type: object
+      properties:
+        etapas:
+          type: array
+          items:
+            type: string
+        personas:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonaCobertura'
+      required:
+      - etapas
+      - personas
     ColaboradorRequest:
       type: object
       properties:
@@ -4269,6 +4339,14 @@ components:
         * `atencion` - atencion
         * `problema` - problema
         * `cerrado` - cerrado
+    ComoEnum:
+      enum:
+      - escaneo
+      - impresion
+      type: string
+      description: |-
+        * `escaneo` - escaneo
+        * `impresion` - impresion
     CompletarFichaRequest:
       type: object
       properties:
@@ -4517,6 +4595,10 @@ components:
           type: integer
         entregados:
           type: integer
+        familias:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamiliaDelDia'
         hoy:
           type: boolean
         futuro:
@@ -4525,6 +4607,7 @@ components:
           type: boolean
       required:
       - entregados
+      - familias
       - fecha
       - futuro
       - habil
@@ -4545,6 +4628,52 @@ components:
       - campo
       - despues
       - trabajo
+    Ejemplo:
+      type: object
+      properties:
+        caso:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+        item:
+          type: string
+        profesional:
+          type: string
+        ingreso:
+          type: string
+          format: date-time
+        entrega:
+          type: string
+          format: date-time
+        a_tiempo:
+          type: boolean
+          nullable: true
+        horas:
+          type: number
+          format: double
+        movimientos:
+          type: integer
+        bloqueos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tramo'
+        etapas:
+          type: array
+          items:
+            $ref: '#/components/schemas/EtapaDelEjemplo'
+      required:
+      - a_tiempo
+      - bloqueos
+      - caso
+      - codigo
+      - entrega
+      - etapas
+      - horas
+      - ingreso
+      - item
+      - movimientos
+      - profesional
     ElegirLaboratorioRequest:
       type: object
       properties:
@@ -4619,6 +4748,49 @@ components:
       - trabajo
       - urgente
       - vence
+    EntradaMedida:
+      type: object
+      properties:
+        entregados:
+          type: integer
+        dias_mediana:
+          type: number
+          format: double
+          nullable: true
+        dias_p85:
+          type: number
+          format: double
+          nullable: true
+        dias_prometidos:
+          type: number
+          format: double
+          nullable: true
+        a_tiempo:
+          type: number
+          format: double
+          nullable: true
+        tarde:
+          type: integer
+        con_pedido:
+          type: number
+          format: double
+          nullable: true
+        con_reclamo:
+          type: number
+          format: double
+          nullable: true
+        como:
+          $ref: '#/components/schemas/ComoEnum'
+      required:
+      - a_tiempo
+      - como
+      - con_pedido
+      - con_reclamo
+      - dias_mediana
+      - dias_p85
+      - dias_prometidos
+      - entregados
+      - tarde
     Entregas:
       type: object
       properties:
@@ -4814,6 +4986,27 @@ components:
       - estado
       - nombre
       - quien
+    EtapaDelEjemplo:
+      type: object
+      properties:
+        nombre:
+          type: string
+        quien:
+          type: string
+          nullable: true
+        fin:
+          type: string
+          format: date-time
+          nullable: true
+        tramos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tramo'
+      required:
+      - fin
+      - nombre
+      - quien
+      - tramos
     EtapaDelTablero:
       type: object
       properties:
@@ -4827,11 +5020,102 @@ components:
           nullable: true
         espera:
           type: boolean
+        rol:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/Rol'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - casos
       - espera
       - horas
       - nombre
+      - rol
+    EtapaMedida:
+      type: object
+      properties:
+        nombre:
+          type: string
+        rol:
+          type: string
+        rol_nombre:
+          type: string
+        terminadas:
+          type: integer
+        medidas:
+          type: integer
+        fila_prom:
+          type: number
+          format: double
+          nullable: true
+        trabajo_prom:
+          type: number
+          format: double
+          nullable: true
+        fila_antes:
+          type: number
+          format: double
+          nullable: true
+        trabajo_antes:
+          type: number
+          format: double
+          nullable: true
+        fila_p85:
+          type: number
+          format: double
+          nullable: true
+        fila_total:
+          type: number
+          format: double
+        parte_de_la_espera:
+          type: number
+          format: double
+        dias_previstos:
+          type: number
+          format: double
+          nullable: true
+        dias_reales:
+          type: number
+          format: double
+          nullable: true
+        fuera_de_plazo:
+          type: number
+          format: double
+          nullable: true
+        en_fila:
+          type: integer
+        en_mano:
+          type: integer
+        personas:
+          type: integer
+        principal:
+          type: string
+          nullable: true
+        principal_parte:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - dias_previstos
+      - dias_reales
+      - en_fila
+      - en_mano
+      - fila_antes
+      - fila_p85
+      - fila_prom
+      - fila_total
+      - fuera_de_plazo
+      - medidas
+      - nombre
+      - parte_de_la_espera
+      - personas
+      - principal
+      - principal_parte
+      - rol
+      - rol_nombre
+      - terminadas
+      - trabajo_antes
+      - trabajo_prom
     Evento:
       type: object
       properties:
@@ -4863,6 +5147,18 @@ components:
       - accion
       - cuando
       - id
+    Faltantes:
+      type: object
+      properties:
+        revisados:
+          type: integer
+        puntos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cantidad'
+      required:
+      - puntos
+      - revisados
     Familia:
       type: object
       properties:
@@ -4888,6 +5184,30 @@ components:
       required:
       - id
       - letra
+      - nombre
+    FamiliaDelDia:
+      type: object
+      properties:
+        nombre:
+          type: string
+        color:
+          type: string
+        trabajos:
+          type: integer
+      required:
+      - color
+      - nombre
+      - trabajos
+    FamiliaDelFiltro:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+      required:
+      - id
       - nombre
     FamiliaRequest:
       type: object
@@ -5180,6 +5500,9 @@ components:
             type: string
             format: time
           maxItems: 12
+        inicio_de_jornada:
+          type: string
+          format: time
         fin_de_jornada:
           type: string
           format: time
@@ -5200,6 +5523,9 @@ components:
             type: string
             format: time
           maxItems: 12
+        inicio_de_jornada:
+          type: string
+          format: time
         fin_de_jornada:
           type: string
           format: time
@@ -5237,6 +5563,102 @@ components:
       - fecha
       - notas
       - urgentes
+    Indicadores:
+      type: object
+      properties:
+        periodo:
+          $ref: '#/components/schemas/IndicadoresPeriodoEnum'
+        familia:
+          type: string
+          format: uuid
+          nullable: true
+        desde:
+          type: string
+          format: date-time
+        calculado:
+          type: string
+          format: date-time
+        simulado:
+          type: boolean
+        horas_por_dia:
+          type: number
+          format: double
+        familias:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamiliaDelFiltro'
+        titulares:
+          $ref: '#/components/schemas/Titulares'
+        previos:
+          allOf:
+          - $ref: '#/components/schemas/Titulares'
+          nullable: true
+        plazos:
+          type: array
+          items:
+            type: number
+            format: double
+        semanas:
+          type: array
+          items:
+            $ref: '#/components/schemas/Semana'
+        reparto:
+          $ref: '#/components/schemas/Reparto'
+        etapas:
+          type: array
+          items:
+            $ref: '#/components/schemas/EtapaMedida'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ocupacion'
+        cobertura:
+          $ref: '#/components/schemas/Cobertura'
+        tipos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TipoMedido'
+        entradas:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntradaMedida'
+        odontologos:
+          $ref: '#/components/schemas/OdontologosMedidos'
+        problemas:
+          $ref: '#/components/schemas/Problemas'
+        trazabilidad:
+          $ref: '#/components/schemas/Trazabilidad'
+      required:
+      - calculado
+      - cobertura
+      - desde
+      - entradas
+      - etapas
+      - familia
+      - familias
+      - horas_por_dia
+      - odontologos
+      - periodo
+      - plazos
+      - previos
+      - problemas
+      - reparto
+      - roles
+      - semanas
+      - simulado
+      - tipos
+      - titulares
+      - trazabilidad
+    IndicadoresPeriodoEnum:
+      enum:
+      - '30'
+      - '90'
+      - '180'
+      type: string
+      description: |-
+        * `30` - 30
+        * `90` - 90
+        * `180` - 180
     IngresarRequest:
       type: object
       properties:
@@ -5553,6 +5975,21 @@ components:
       - capacidad_diaria
       - id
       - nombre
+    LecturaDeCambios:
+      type: object
+      properties:
+        leidos:
+          type: integer
+        sin_leer:
+          type: integer
+        horas_hasta_leer:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - horas_hasta_leer
+      - leidos
+      - sin_leer
     LeerRequest:
       type: object
       properties:
@@ -6143,6 +6580,99 @@ components:
     NullEnum:
       enum:
       - null
+    Ocupacion:
+      type: object
+      properties:
+        rol:
+          type: string
+        nombre:
+          type: string
+        personas:
+          type: integer
+        horas_disponibles:
+          type: integer
+        horas_trabajadas:
+          type: integer
+        horas_estimadas:
+          type: integer
+        ocupacion:
+          type: number
+          format: double
+          nullable: true
+        fila_total:
+          type: integer
+      required:
+      - fila_total
+      - horas_disponibles
+      - horas_estimadas
+      - horas_trabajadas
+      - nombre
+      - ocupacion
+      - personas
+      - rol
+    OdontologoMedido:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        casos:
+          type: integer
+        parte:
+          type: number
+          format: double
+          nullable: true
+        dias_mediana:
+          type: number
+          format: double
+          nullable: true
+        a_tiempo:
+          type: number
+          format: double
+          nullable: true
+        con_pedido:
+          type: number
+          format: double
+          nullable: true
+        con_cambio:
+          type: number
+          format: double
+          nullable: true
+        reclamos:
+          type: integer
+        espera_horas:
+          type: number
+          format: double
+      required:
+      - a_tiempo
+      - casos
+      - con_cambio
+      - con_pedido
+      - dias_mediana
+      - espera_horas
+      - id
+      - nombre
+      - parte
+      - reclamos
+    OdontologosMedidos:
+      type: object
+      properties:
+        total:
+          type: integer
+        cinco_primeros:
+          type: number
+          format: double
+          nullable: true
+        filas:
+          type: array
+          items:
+            $ref: '#/components/schemas/OdontologoMedido'
+      required:
+      - cinco_primeros
+      - filas
+      - total
     OrdenOrigenEnum:
       enum:
       - papel
@@ -6229,6 +6759,39 @@ components:
       - lejos
       - llega
       - ya
+    ParteDelTiempo:
+      type: object
+      properties:
+        parte:
+          $ref: '#/components/schemas/ParteEnum'
+        horas:
+          type: number
+          format: double
+        proporcion:
+          type: number
+          format: double
+      required:
+      - horas
+      - parte
+      - proporcion
+    ParteEnum:
+      enum:
+      - trabajo
+      - fila
+      - odontologo
+      - frenado
+      - rehacer
+      - despacho
+      - sin_detalle
+      type: string
+      description: |-
+        * `trabajo` - trabajo
+        * `fila` - fila
+        * `odontologo` - odontologo
+        * `frenado` - frenado
+        * `rehacer` - rehacer
+        * `despacho` - despacho
+        * `sin_detalle` - sin_detalle
     Paso:
       type: object
       properties:
@@ -6595,16 +7158,6 @@ components:
       - reclamos
       - rehechos
       - ultimo_pedido
-    PeriodoEnum:
-      enum:
-      - hoy
-      - semana
-      - mes
-      type: string
-      description: |-
-        * `hoy` - hoy
-        * `semana` - semana
-        * `mes` - mes
     Persona:
       type: object
       properties:
@@ -6619,6 +7172,23 @@ components:
             type: string
       required:
       - id
+      - nombre
+      - roles
+    PersonaCobertura:
+      type: object
+      properties:
+        nombre:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        hechas:
+          type: array
+          items:
+            type: integer
+      required:
+      - hechas
       - nombre
       - roles
     PersonaDelTablero:
@@ -6849,6 +7419,35 @@ components:
           maxLength: 1000
       required:
       - texto
+    Problemas:
+      type: object
+      properties:
+        retrasos:
+          $ref: '#/components/schemas/Retrasos'
+        reclamos:
+          $ref: '#/components/schemas/ReclamosMedidos'
+        faltantes:
+          $ref: '#/components/schemas/Faltantes'
+        cambios:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cantidad'
+        en_produccion:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cantidad'
+        rehechos:
+          type: integer
+        cancelados:
+          type: integer
+      required:
+      - cambios
+      - cancelados
+      - en_produccion
+      - faltantes
+      - reclamos
+      - rehechos
+      - retrasos
     Profesional:
       type: object
       properties:
@@ -7131,6 +7730,21 @@ components:
       - recientes
       - rehechos
       - total
+    ReclamosMedidos:
+      type: object
+      properties:
+        total:
+          type: integer
+        rehechos:
+          type: integer
+        por_motivo:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cantidad'
+      required:
+      - por_motivo
+      - rehechos
+      - total
     RecuperarRequest:
       type: object
       properties:
@@ -7157,6 +7771,23 @@ components:
       - codigo
       - detalle
       - motivo
+    Reparto:
+      type: object
+      properties:
+        trabajos:
+          type: integer
+        dias:
+          type: number
+          format: double
+          nullable: true
+        partes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParteDelTiempo'
+      required:
+      - dias
+      - partes
+      - trabajos
     Respuesta:
       type: object
       properties:
@@ -7291,6 +7922,21 @@ components:
       - termina
       - trabajo
       - urgente
+    Retrasos:
+      type: object
+      properties:
+        tarde:
+          type: integer
+        entregados:
+          type: integer
+        causas:
+          type: array
+          items:
+            $ref: '#/components/schemas/CausaDeRetraso'
+      required:
+      - causas
+      - entregados
+      - tarde
     RevisarRequest:
       type: object
       properties:
@@ -7408,6 +8054,35 @@ components:
       - color
       - frase
       - motivo
+    Semana:
+      type: object
+      properties:
+        semana:
+          type: string
+          format: date
+        entran:
+          type: integer
+        salen:
+          type: integer
+        dias_mediana:
+          type: number
+          format: double
+          nullable: true
+        a_tiempo:
+          type: number
+          format: double
+          nullable: true
+        con_detalle:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - a_tiempo
+      - con_detalle
+      - dias_mediana
+      - entran
+      - salen
+      - semana
     Sesion:
       type: object
       properties:
@@ -7469,7 +8144,7 @@ components:
       type: object
       properties:
         periodo:
-          $ref: '#/components/schemas/PeriodoEnum'
+          $ref: '#/components/schemas/TableroPeriodoEnum'
         hoy:
           type: string
           format: date
@@ -7522,6 +8197,16 @@ components:
       - periodo
       - piloto
       - roles
+    TableroPeriodoEnum:
+      enum:
+      - hoy
+      - semana
+      - mes
+      type: string
+      description: |-
+        * `hoy` - hoy
+        * `semana` - semana
+        * `mes` - mes
     Terminada:
       type: object
       properties:
@@ -7684,6 +8369,66 @@ components:
       - familia
       - item
       - trabajos
+    TipoMedido:
+      type: object
+      properties:
+        entregados:
+          type: integer
+        dias_mediana:
+          type: number
+          format: double
+          nullable: true
+        dias_p85:
+          type: number
+          format: double
+          nullable: true
+        dias_prometidos:
+          type: number
+          format: double
+          nullable: true
+        a_tiempo:
+          type: number
+          format: double
+          nullable: true
+        tarde:
+          type: integer
+        con_pedido:
+          type: number
+          format: double
+          nullable: true
+        con_reclamo:
+          type: number
+          format: double
+          nullable: true
+        familia:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        color:
+          type: string
+        mayor_espera:
+          type: string
+          nullable: true
+        plazos:
+          type: array
+          items:
+            type: number
+            format: double
+      required:
+      - a_tiempo
+      - color
+      - con_pedido
+      - con_reclamo
+      - dias_mediana
+      - dias_p85
+      - dias_prometidos
+      - entregados
+      - familia
+      - mayor_espera
+      - nombre
+      - plazos
+      - tarde
     TipoMembresia:
       enum:
       - equipo
@@ -7692,6 +8437,44 @@ components:
       description: |-
         * `equipo` - Equipo del laboratorio
         * `odontologo` - Odontólogo
+    Titulares:
+      type: object
+      properties:
+        ingresados:
+          type: integer
+        entregados:
+          type: integer
+        dias_mediana:
+          type: number
+          format: double
+          nullable: true
+        dias_p85:
+          type: number
+          format: double
+          nullable: true
+        a_tiempo:
+          type: number
+          format: double
+          nullable: true
+        trabajando:
+          type: number
+          format: double
+          nullable: true
+        reclamos:
+          type: integer
+        reclamos_parte:
+          type: number
+          format: double
+          nullable: true
+      required:
+      - a_tiempo
+      - dias_mediana
+      - dias_p85
+      - entregados
+      - ingresados
+      - reclamos
+      - reclamos_parte
+      - trabajando
     TomarRequest:
       type: object
       properties:
@@ -7908,6 +8691,57 @@ components:
           default: ''
       required:
       - item
+    Tramo:
+      type: object
+      properties:
+        desde:
+          type: number
+          format: double
+        hasta:
+          type: number
+          format: double
+        parte:
+          $ref: '#/components/schemas/ParteEnum'
+      required:
+      - desde
+      - hasta
+      - parte
+    Trazabilidad:
+      type: object
+      properties:
+        movimientos:
+          type: integer
+        movimientos_por_caso:
+          type: number
+          format: double
+          nullable: true
+        etapas:
+          type: integer
+        con_responsable:
+          type: number
+          format: double
+          nullable: true
+        con_detalle:
+          type: number
+          format: double
+          nullable: true
+        cambios:
+          $ref: '#/components/schemas/LecturaDeCambios'
+        archivos:
+          type: integer
+        ejemplo:
+          allOf:
+          - $ref: '#/components/schemas/Ejemplo'
+          nullable: true
+      required:
+      - archivos
+      - cambios
+      - con_detalle
+      - con_responsable
+      - ejemplo
+      - etapas
+      - movimientos
+      - movimientos_por_caso
     UltimoMensaje:
       type: object
       properties:

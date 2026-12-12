@@ -175,10 +175,18 @@ class EntregasSerializer(serializers.Serializer):
     entregados = serializers.IntegerField()
 
 
+class FamiliaDelDiaSerializer(serializers.Serializer):
+    nombre = serializers.CharField()
+    color = serializers.CharField()
+    trabajos = serializers.IntegerField()
+
+
 class DiaSerializer(serializers.Serializer):
     fecha = serializers.DateField()
     trabajos = serializers.IntegerField()
     entregados = serializers.IntegerField()
+    #: De qué tipo de trabajo es cada uno; suman `trabajos`.
+    familias = FamiliaDelDiaSerializer(many=True)
     hoy = serializers.BooleanField()
     futuro = serializers.BooleanField()
     habil = serializers.BooleanField()
@@ -191,6 +199,8 @@ class EtapaDelTableroSerializer(serializers.Serializer):
     horas = serializers.FloatField(allow_null=True)
     #: "Esperando odontólogo": no es una etapa de la ruta, es una marca del caso.
     espera = serializers.BooleanField()
+    #: El área que la hace. Vacío en "Esperando odontólogo" y "Listos para entregar".
+    rol = serializers.ChoiceField(choices=Rol.choices, allow_null=True)
 
 
 class RolDelTableroSerializer(serializers.Serializer):
@@ -414,6 +424,7 @@ class PrioridadesView(LaboratorioScopedMixin, APIView):
 
 class HorariosSerializer(serializers.Serializer):
     horarios = serializers.ListField(child=serializers.TimeField(format=FORMATO_HORA), max_length=12)
+    inicio_de_jornada = serializers.TimeField(format=FORMATO_HORA, required=False)
     fin_de_jornada = serializers.TimeField(format=FORMATO_HORA, required=False)
     #: Días que no se trabaja además de sábados y domingos (S14c).
     feriados = serializers.ListField(child=serializers.DateField(), max_length=60, required=False)
@@ -435,6 +446,7 @@ class HorariosView(LaboratorioScopedMixin, APIView):
         return HorariosSerializer(
             {
                 'horarios': laboratorio.horarios_despacho,
+                'inicio_de_jornada': laboratorio.inicio_de_jornada,
                 'fin_de_jornada': laboratorio.fin_de_jornada,
                 'feriados': laboratorio.feriados,
             }
@@ -453,14 +465,17 @@ class HorariosView(LaboratorioScopedMixin, APIView):
         laboratorio = membresia.laboratorio
         antes = self._datos(laboratorio)
         laboratorio.horarios_despacho = datos.validated_data['horarios']
-        if 'fin_de_jornada' in datos.validated_data:
-            laboratorio.fin_de_jornada = datos.validated_data['fin_de_jornada']
+        for campo in ('inicio_de_jornada', 'fin_de_jornada'):
+            if campo in datos.validated_data:
+                setattr(laboratorio, campo, datos.validated_data[campo])
+        if laboratorio.inicio_de_jornada >= laboratorio.fin_de_jornada:
+            raise serializers.ValidationError({'inicio_de_jornada': ['La jornada tiene que abrir antes de cerrar.']})
         feriados_cambiaron = 'feriados' in datos.validated_data and datos.validated_data['feriados'] != sorted(
             laboratorio.feriados
         )
         if feriados_cambiaron:
             laboratorio.feriados = datos.validated_data['feriados']
-        laboratorio.save(update_fields=['horarios_despacho', 'fin_de_jornada', 'feriados'])
+        laboratorio.save(update_fields=['horarios_despacho', 'inicio_de_jornada', 'fin_de_jornada', 'feriados'])
         if feriados_cambiaron:
             plazos.recalcular_laboratorio(laboratorio)
         despues = self._datos(laboratorio)

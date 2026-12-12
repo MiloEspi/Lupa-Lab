@@ -1870,6 +1870,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vistas/indicadores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Para toda vista que toca datos de un laboratorio. Es la única barrera contra que un
+         *     laboratorio vea lo de otro: una vista que consulte `Modelo.objects.get(pk=...)` a
+         *     secas reintroduce la fuga. Un objeto de otro laboratorio da 404, igual que uno que
+         *     no existe: no se distingue "existe pero no es tuyo".
+         */
+        get: operations["vistas_indicadores_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vistas/mis-cajas": {
         parameters: {
             query?: never;
@@ -2158,6 +2180,10 @@ export interface components {
         CancelarRequest: {
             motivo: string;
         };
+        Cantidad: {
+            nombre: string;
+            cantidad: number;
+        };
         CargaDia: {
             /** Format: date */
             fecha: string;
@@ -2265,6 +2291,11 @@ export interface components {
             plantillas_etapas: components["schemas"]["PlantillaEtapas"][];
             plantillas_checklist: components["schemas"]["PlantillaChecklist"][];
         };
+        CausaDeRetraso: {
+            parte: components["schemas"]["ParteEnum"];
+            nombre: string;
+            casos: number;
+        };
         Cliente: {
             /** Format: uuid */
             readonly id: string;
@@ -2301,6 +2332,10 @@ export interface components {
             /** Razón social o nombre */
             razon_social: string;
         };
+        Cobertura: {
+            etapas: string[];
+            personas: components["schemas"]["PersonaCobertura"][];
+        };
         ColaboradorRequest: {
             /**
              * Format: uuid
@@ -2316,6 +2351,12 @@ export interface components {
          * @enum {string}
          */
         ColorEnum: "bien" | "atencion" | "problema" | "cerrado";
+        /**
+         * @description * `escaneo` - escaneo
+         *     * `impresion` - impresion
+         * @enum {string}
+         */
+        ComoEnum: "escaneo" | "impresion";
         CompletarFichaRequest: {
             /** @description Solo iniciales. */
             paciente?: string;
@@ -2420,6 +2461,7 @@ export interface components {
             fecha: string;
             trabajos: number;
             entregados: number;
+            familias: components["schemas"]["FamiliaDelDia"][];
             hoy: boolean;
             futuro: boolean;
             habil: boolean;
@@ -2430,6 +2472,23 @@ export interface components {
             campo: string;
             antes: unknown;
             despues: unknown;
+        };
+        Ejemplo: {
+            /** Format: uuid */
+            caso: string;
+            codigo: string;
+            item: string;
+            profesional: string;
+            /** Format: date-time */
+            ingreso: string;
+            /** Format: date-time */
+            entrega: string;
+            a_tiempo: boolean | null;
+            /** Format: double */
+            horas: number;
+            movimientos: number;
+            bloqueos: components["schemas"]["Tramo"][];
+            etapas: components["schemas"]["EtapaDelEjemplo"][];
         };
         ElegirLaboratorioRequest: {
             /** Format: uuid */
@@ -2457,6 +2516,23 @@ export interface components {
             demorada: boolean;
             bloqueo: (components["schemas"]["BloqueoEnum"] | components["schemas"]["NullEnum"]) | null;
             urgente: boolean;
+        };
+        EntradaMedida: {
+            entregados: number;
+            /** Format: double */
+            dias_mediana: number | null;
+            /** Format: double */
+            dias_p85: number | null;
+            /** Format: double */
+            dias_prometidos: number | null;
+            /** Format: double */
+            a_tiempo: number | null;
+            tarde: number;
+            /** Format: double */
+            con_pedido: number | null;
+            /** Format: double */
+            con_reclamo: number | null;
+            como: components["schemas"]["ComoEnum"];
         };
         Entregas: {
             prometidos: number;
@@ -2527,12 +2603,53 @@ export interface components {
             /** Format: date-time */
             compromiso: string | null;
         };
+        EtapaDelEjemplo: {
+            nombre: string;
+            quien: string | null;
+            /** Format: date-time */
+            fin: string | null;
+            tramos: components["schemas"]["Tramo"][];
+        };
         EtapaDelTablero: {
             nombre: string;
             casos: number;
             /** Format: double */
             horas: number | null;
             espera: boolean;
+            rol: (components["schemas"]["Rol"] | components["schemas"]["NullEnum"]) | null;
+        };
+        EtapaMedida: {
+            nombre: string;
+            rol: string;
+            rol_nombre: string;
+            terminadas: number;
+            medidas: number;
+            /** Format: double */
+            fila_prom: number | null;
+            /** Format: double */
+            trabajo_prom: number | null;
+            /** Format: double */
+            fila_antes: number | null;
+            /** Format: double */
+            trabajo_antes: number | null;
+            /** Format: double */
+            fila_p85: number | null;
+            /** Format: double */
+            fila_total: number;
+            /** Format: double */
+            parte_de_la_espera: number;
+            /** Format: double */
+            dias_previstos: number | null;
+            /** Format: double */
+            dias_reales: number | null;
+            /** Format: double */
+            fuera_de_plazo: number | null;
+            en_fila: number;
+            en_mano: number;
+            personas: number;
+            principal: string | null;
+            /** Format: double */
+            principal_parte: number | null;
         };
         Evento: {
             /** Format: uuid */
@@ -2546,6 +2663,10 @@ export interface components {
             antes?: unknown;
             despues?: unknown;
         };
+        Faltantes: {
+            revisados: number;
+            puntos: components["schemas"]["Cantidad"][];
+        };
         Familia: {
             /** Format: uuid */
             readonly id: string;
@@ -2554,6 +2675,16 @@ export interface components {
             color?: string;
             orden?: number;
             activa?: boolean;
+        };
+        FamiliaDelDia: {
+            nombre: string;
+            color: string;
+            trabajos: number;
+        };
+        FamiliaDelFiltro: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
         };
         FamiliaRequest: {
             nombre: string;
@@ -2658,11 +2789,15 @@ export interface components {
         Horarios: {
             horarios: string[];
             /** Format: time */
+            inicio_de_jornada?: string;
+            /** Format: time */
             fin_de_jornada?: string;
             feriados?: string[];
         };
         HorariosRequest: {
             horarios: string[];
+            /** Format: time */
+            inicio_de_jornada?: string;
             /** Format: time */
             fin_de_jornada?: string;
             feriados?: string[];
@@ -2675,6 +2810,39 @@ export interface components {
             demoradas: components["schemas"]["Demoradas"];
             urgentes: components["schemas"]["UrgenteDeHoy"][];
         };
+        Indicadores: {
+            periodo: components["schemas"]["IndicadoresPeriodoEnum"];
+            /** Format: uuid */
+            familia: string | null;
+            /** Format: date-time */
+            desde: string;
+            /** Format: date-time */
+            calculado: string;
+            simulado: boolean;
+            /** Format: double */
+            horas_por_dia: number;
+            familias: components["schemas"]["FamiliaDelFiltro"][];
+            titulares: components["schemas"]["Titulares"];
+            previos: components["schemas"]["Titulares"] | null;
+            plazos: number[];
+            semanas: components["schemas"]["Semana"][];
+            reparto: components["schemas"]["Reparto"];
+            etapas: components["schemas"]["EtapaMedida"][];
+            roles: components["schemas"]["Ocupacion"][];
+            cobertura: components["schemas"]["Cobertura"];
+            tipos: components["schemas"]["TipoMedido"][];
+            entradas: components["schemas"]["EntradaMedida"][];
+            odontologos: components["schemas"]["OdontologosMedidos"];
+            problemas: components["schemas"]["Problemas"];
+            trazabilidad: components["schemas"]["Trazabilidad"];
+        };
+        /**
+         * @description * `30` - 30
+         *     * `90` - 90
+         *     * `180` - 180
+         * @enum {string}
+         */
+        IndicadoresPeriodoEnum: "30" | "90" | "180";
         IngresarRequest: {
             /** Format: email */
             email: string;
@@ -2789,6 +2957,12 @@ export interface components {
             readonly id: string;
             readonly nombre: string;
             readonly capacidad_diaria: number;
+        };
+        LecturaDeCambios: {
+            leidos: number;
+            sin_leer: number;
+            /** Format: double */
+            horas_hasta_leer: number | null;
         };
         LeerRequest: {
             /** Format: uuid */
@@ -3014,6 +3188,42 @@ export interface components {
         };
         /** @enum {unknown} */
         NullEnum: null;
+        Ocupacion: {
+            rol: string;
+            nombre: string;
+            personas: number;
+            horas_disponibles: number;
+            horas_trabajadas: number;
+            horas_estimadas: number;
+            /** Format: double */
+            ocupacion: number | null;
+            fila_total: number;
+        };
+        OdontologoMedido: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            casos: number;
+            /** Format: double */
+            parte: number | null;
+            /** Format: double */
+            dias_mediana: number | null;
+            /** Format: double */
+            a_tiempo: number | null;
+            /** Format: double */
+            con_pedido: number | null;
+            /** Format: double */
+            con_cambio: number | null;
+            reclamos: number;
+            /** Format: double */
+            espera_horas: number;
+        };
+        OdontologosMedidos: {
+            total: number;
+            /** Format: double */
+            cinco_primeros: number | null;
+            filas: components["schemas"]["OdontologoMedido"][];
+        };
         /**
          * @description * `` - Sin indicar
          *     * `papel` - Llegó en papel
@@ -3056,6 +3266,24 @@ export interface components {
             llega: components["schemas"]["Proxima"][];
             lejos: components["schemas"]["Proxima"][];
         };
+        ParteDelTiempo: {
+            parte: components["schemas"]["ParteEnum"];
+            /** Format: double */
+            horas: number;
+            /** Format: double */
+            proporcion: number;
+        };
+        /**
+         * @description * `trabajo` - trabajo
+         *     * `fila` - fila
+         *     * `odontologo` - odontologo
+         *     * `frenado` - frenado
+         *     * `rehacer` - rehacer
+         *     * `despacho` - despacho
+         *     * `sin_detalle` - sin_detalle
+         * @enum {string}
+         */
+        ParteEnum: "trabajo" | "fila" | "odontologo" | "frenado" | "rehacer" | "despacho" | "sin_detalle";
         Paso: {
             nombre: string;
             rol: components["schemas"]["Rol"];
@@ -3189,18 +3417,16 @@ export interface components {
             impagos: number | null;
             reclamos: components["schemas"]["ReclamosDelPerfil"];
         };
-        /**
-         * @description * `hoy` - hoy
-         *     * `semana` - semana
-         *     * `mes` - mes
-         * @enum {string}
-         */
-        PeriodoEnum: "hoy" | "semana" | "mes";
         Persona: {
             /** Format: uuid */
             id: string;
             nombre: string;
             roles: string[];
+        };
+        PersonaCobertura: {
+            nombre: string;
+            roles: string[];
+            hechas: number[];
         };
         PersonaDelTablero: {
             nombre: string;
@@ -3279,6 +3505,15 @@ export interface components {
         };
         ProblemaRequest: {
             texto: string;
+        };
+        Problemas: {
+            retrasos: components["schemas"]["Retrasos"];
+            reclamos: components["schemas"]["ReclamosMedidos"];
+            faltantes: components["schemas"]["Faltantes"];
+            cambios: components["schemas"]["Cantidad"][];
+            en_produccion: components["schemas"]["Cantidad"][];
+            rehechos: number;
+            cancelados: number;
         };
         Profesional: {
             /** Format: uuid */
@@ -3377,6 +3612,11 @@ export interface components {
             por_motivo: components["schemas"]["MotivoDeReclamo"][];
             recientes: components["schemas"]["ReclamoDelPerfil"][];
         };
+        ReclamosMedidos: {
+            total: number;
+            rehechos: number;
+            por_motivo: components["schemas"]["Cantidad"][];
+        };
         RecuperarRequest: {
             /** Format: email */
             email: string;
@@ -3387,6 +3627,12 @@ export interface components {
             codigo: string;
             motivo: string;
             detalle: string;
+        };
+        Reparto: {
+            trabajos: number;
+            /** Format: double */
+            dias: number | null;
+            partes: components["schemas"]["ParteDelTiempo"][];
         };
         Respuesta: {
             /** Format: uuid */
@@ -3427,6 +3673,11 @@ export interface components {
             trabajo: string;
             mas_trabajos: number;
             color_familia: string;
+        };
+        Retrasos: {
+            tarde: number;
+            entregados: number;
+            causas: components["schemas"]["CausaDeRetraso"][];
         };
         RevisarRequest: {
             marcas: string[];
@@ -3475,6 +3726,18 @@ export interface components {
             motivo: components["schemas"]["MotivoEnum"];
             frase: string;
         };
+        Semana: {
+            /** Format: date */
+            semana: string;
+            entran: number;
+            salen: number;
+            /** Format: double */
+            dias_mediana: number | null;
+            /** Format: double */
+            a_tiempo: number | null;
+            /** Format: double */
+            con_detalle: number | null;
+        };
         Sesion: {
             /** Format: uuid */
             readonly id: string;
@@ -3502,7 +3765,7 @@ export interface components {
             };
         };
         Tablero: {
-            periodo: components["schemas"]["PeriodoEnum"];
+            periodo: components["schemas"]["TableroPeriodoEnum"];
             /** Format: date */
             hoy: string;
             capacidad: number;
@@ -3518,6 +3781,13 @@ export interface components {
             para_atender: components["schemas"]["ParaAtender"][];
             piloto: components["schemas"]["Piloto"];
         };
+        /**
+         * @description * `hoy` - hoy
+         *     * `semana` - semana
+         *     * `mes` - mes
+         * @enum {string}
+         */
+        TableroPeriodoEnum: "hoy" | "semana" | "mes";
         Terminada: {
             /** Format: uuid */
             caso: string;
@@ -3585,12 +3855,49 @@ export interface components {
             color: string;
             trabajos: number;
         };
+        TipoMedido: {
+            entregados: number;
+            /** Format: double */
+            dias_mediana: number | null;
+            /** Format: double */
+            dias_p85: number | null;
+            /** Format: double */
+            dias_prometidos: number | null;
+            /** Format: double */
+            a_tiempo: number | null;
+            tarde: number;
+            /** Format: double */
+            con_pedido: number | null;
+            /** Format: double */
+            con_reclamo: number | null;
+            /** Format: uuid */
+            familia: string;
+            nombre: string;
+            color: string;
+            mayor_espera: string | null;
+            plazos: number[];
+        };
         /**
          * @description * `equipo` - Equipo del laboratorio
          *     * `odontologo` - Odontólogo
          * @enum {string}
          */
         TipoMembresia: "equipo" | "odontologo";
+        Titulares: {
+            ingresados: number;
+            entregados: number;
+            /** Format: double */
+            dias_mediana: number | null;
+            /** Format: double */
+            dias_p85: number | null;
+            /** Format: double */
+            a_tiempo: number | null;
+            /** Format: double */
+            trabajando: number | null;
+            reclamos: number;
+            /** Format: double */
+            reclamos_parte: number | null;
+        };
         TomarRequest: {
             /**
              * Format: date-time
@@ -3672,6 +3979,26 @@ export interface components {
             implante_conexion: string;
             /** @default  */
             observaciones: string;
+        };
+        Tramo: {
+            /** Format: double */
+            desde: number;
+            /** Format: double */
+            hasta: number;
+            parte: components["schemas"]["ParteEnum"];
+        };
+        Trazabilidad: {
+            movimientos: number;
+            /** Format: double */
+            movimientos_por_caso: number | null;
+            etapas: number;
+            /** Format: double */
+            con_responsable: number | null;
+            /** Format: double */
+            con_detalle: number | null;
+            cambios: components["schemas"]["LecturaDeCambios"];
+            archivos: number;
+            ejemplo: components["schemas"]["Ejemplo"] | null;
         };
         UltimoMensaje: {
             texto: string;
@@ -6393,6 +6720,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hoy"];
+                };
+            };
+        };
+    };
+    vistas_indicadores_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Solo los casos de este tipo de trabajo. */
+                familia?: string;
+                periodo?: "180" | "30" | "90";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indicadores"];
                 };
             };
         };

@@ -310,7 +310,10 @@ def test_la_carga_cuenta_trabajos_no_casos(equipo, catalogo, cliente_y_profesion
     )
     Caso.objects.filter(pk=r.json()['id']).update(fecha_prometida=timezone.localdate() + timedelta(days=1))
     dias = {d['fecha']: d for d in _tablero(equipo['supervision'])['dias']}
-    assert dias[str(timezone.localdate() + timedelta(days=1))]['trabajos'] == 3
+    manana = dias[str(timezone.localdate() + timedelta(days=1))]
+    assert manana['trabajos'] == 3
+    assert manana['familias'] == [{'nombre': item.familia.nombre, 'color': item.familia.color, 'trabajos': 3}]
+    assert dias[str(timezone.localdate())]['familias'] == []
 
 
 def test_los_casos_cancelados_no_pesan_en_la_carga(equipo, crear):
@@ -331,6 +334,7 @@ def test_por_etapa_cuenta_casos_y_demora_promedio(equipo, crear):
     assert etapas['Fresado']['casos'] == 2
     assert 3.9 <= etapas['Fresado']['horas'] <= 4.1
     assert etapas['Diseño exocad']['casos'] == 1
+    assert (etapas['Fresado']['rol'], etapas['Diseño exocad']['rol']) == (Rol.PRODUCCION, Rol.CAD)
 
 
 def test_por_etapa_suma_esperando_odontologo_aparte(equipo, crear):
@@ -339,6 +343,7 @@ def test_por_etapa_suma_esperando_odontologo_aparte(equipo, crear):
     etapas = {e['nombre']: e for e in _tablero(equipo['supervision'])['etapas']}
     assert etapas['Esperando odontólogo']['casos'] == 1
     assert 29.9 <= etapas['Esperando odontólogo']['horas'] <= 30.1
+    assert etapas['Esperando odontólogo']['rol'] is None
     # No se cuenta dos veces: el caso espera, no está "en revisión".
     assert 'Revisión técnica' not in etapas
 

@@ -4,7 +4,7 @@ tablero para Supervisión. Todo sale de lo que ya guardan las etapas y las marca
 no hay tablas nuevas. Las reglas de "qué es atrasado" viven acá y en ningún otro lado.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
 
 from django.db.models import Avg, Count, Max, Q
@@ -602,13 +602,23 @@ def _dias(laboratorio, hoy):
     los feriados van marcados (`habil`) para que la pantalla los esconda si están vacíos."""
     feriados = set(laboratorio.feriados)
     primero, ultimo = hoy - timedelta(days=DIAS_ATRAS), hoy + timedelta(days=DIAS_ADELANTE)
-    filas = (
-        Trabajo.objects.filter(caso__laboratorio=laboratorio, caso__fecha_prometida__range=(primero, ultimo))
-        .exclude(caso__estado=Caso.Estado.CANCELADO)
-        .values('caso__fecha_prometida')
-        .annotate(trabajos=Count('id'), entregados=Count('id', filter=Q(caso__estado=Caso.Estado.ENTREGADO)))
+    prometidos = Trabajo.objects.filter(
+        caso__laboratorio=laboratorio, caso__fecha_prometida__range=(primero, ultimo)
+    ).exclude(caso__estado=Caso.Estado.CANCELADO)
+    filas = prometidos.values('caso__fecha_prometida').annotate(
+        trabajos=Count('id'), entregados=Count('id', filter=Q(caso__estado=Caso.Estado.ENTREGADO))
     )
     por_fecha = {f['caso__fecha_prometida']: f for f in filas}
+    # De qué es cada día: las familias van siempre en el orden del catálogo, así cada color ocupa su lugar.
+    familias = defaultdict(list)
+    for f in (
+        prometidos.values('caso__fecha_prometida', 'item__familia__nombre', 'item__familia__color')
+        .annotate(cuantos=Count('id'))
+        .order_by('item__familia__orden', 'item__familia__nombre')
+    ):
+        familias[f['caso__fecha_prometida']].append(
+            {'nombre': f['item__familia__nombre'], 'color': f['item__familia__color'], 'trabajos': f['cuantos']}
+        )
     dias = []
     for i in range((ultimo - primero).days + 1):
         fecha = primero + timedelta(days=i)
@@ -618,6 +628,7 @@ def _dias(laboratorio, hoy):
                 'fecha': fecha,
                 'trabajos': fila['trabajos'] if fila else 0,
                 'entregados': fila['entregados'] if fila else 0,
+                'familias': familias.get(fecha, []),
                 'hoy': fecha == hoy,
                 'futuro': fecha > hoy,
                 'habil': es_habil(fecha, feriados),
@@ -634,13 +645,14 @@ def _etapas(laboratorio, ahora):
         trabajo__caso__estado=Caso.Estado.ABIERTO,
         estado=EtapaTrabajo.Estado.EN_CURSO,
     ).select_related('trabajo__caso')
-    grupos = defaultdict(lambda: {'casos': set(), 'horas': [], 'orden': []})
-    espera = {'casos': set(), 'horas': [], 'orden': []}
+    grupos = defaultdict(lambda: {'casos': set(), 'horas': [], 'orden': [], 'roles': Counter()})
+    espera = {'casos': set(), 'horas': [], 'orden': [], 'roles': Counter()}
     for etapa in en_curso:
         caso = etapa.trabajo.caso
         grupo = espera if caso.en_espera else grupos[etapa.nombre]
         grupo['casos'].add(caso.pk)
         grupo['orden'].append(etapa.orden)
+        grupo['roles'][etapa.rol] += 1
         desde = caso.espera_desde if caso.en_espera and caso.espera_desde else etapa.inicio
         if desde is not None:
             grupo['horas'].append(_horas(desde, ahora))
@@ -665,6 +677,7 @@ def _etapas(laboratorio, ahora):
                 'casos': len(listos),
                 'horas': round(sum(horas) / len(horas), 1) if horas else None,
                 'espera': False,
+                'rol': None,
                 '_orden': 10_000,
             }
         )
@@ -677,7 +690,16 @@ def _etapas(laboratorio, ahora):
 def _fila_de_etapa(nombre, g, *, espera, corrimiento=0):
     orden = sum(g['orden']) / len(g['orden']) + corrimiento
     horas = round(sum(g['horas']) / len(g['horas']), 1) if g['horas'] else None
-    return {'nombre': nombre, 'casos': len(g['casos']), 'horas': horas, 'espera': espera, '_orden': orden}
+    # Quien espera al odontólogo no está en manos de ningún área.
+    rol = None if espera else g['roles'].most_common(1)[0][0]
+    return {
+        'nombre': nombre,
+        'casos': len(g['casos']),
+        'horas': horas,
+        'espera': espera,
+        'rol': rol,
+        '_orden': orden,
+    }
 
 
 def _roles(laboratorio):

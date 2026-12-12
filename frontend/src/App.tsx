@@ -21,7 +21,7 @@ const CasoDetalle = lazy(() => import('./pantallas/caso').then((m) => ({ default
 const Etiqueta = lazy(() => import('./pantallas/etiqueta').then((m) => ({ default: m.Etiqueta })))
 const Produccion = lazy(() => import('./pantallas/produccion').then((m) => ({ default: m.Produccion })))
 const CajaProduccion = lazy(() => import('./pantallas/produccion').then((m) => ({ default: m.CajaProduccion })))
-const Tablero = lazy(() => import('./pantallas/tablero').then((m) => ({ default: m.TableroPantalla })))
+const Tablero = lazy(() => import('./pantallas/indicadores').then((m) => ({ default: m.TableroConIndicadores })))
 const Revision = lazy(() => import('./pantallas/revision').then((m) => ({ default: m.Revision })))
 const Despacho = lazy(() => import('./pantallas/despacho').then((m) => ({ default: m.DespachoPantalla })))
 const PerfilProfesional = lazy(() => import('./pantallas/perfil-profesional').then((m) => ({ default: m.PerfilProfesional })))
