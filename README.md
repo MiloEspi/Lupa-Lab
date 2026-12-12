@@ -37,6 +37,10 @@ Usuarios de prueba: `admin@demo.lupalab.local`, `recepcion@…`, `revision@…`,
 `produccion@…`, `control@…`, todos con la `SEMILLA_PASSWORD` de tu `.env`. Los mails
 (invitaciones, recuperar contraseña) salen por la consola del backend.
 
+Para no escribir la contraseña cada vez, sumá `SIN_LOGIN=admin@demo.lupalab.local` al `.env` (o al
+entorno del servidor) y reiniciá el backend: se entra directo como esa persona. Es solo para desarrollo:
+no arranca sin `DEBUG`, acepta solo usuarios de demo y solo desde esta PC. Para probar el ingreso, sacala.
+
 ## Tests y controles
 
 ```bash

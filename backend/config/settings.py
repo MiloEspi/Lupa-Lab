@@ -9,6 +9,7 @@ cookie de sesión es del mismo origen y no hace falta CORS con credenciales.
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -62,6 +63,15 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# Entrar sin contraseña en desarrollo (cuentas/sin_login.py). Fuera de DEBUG ni siquiera arranca.
+SIN_LOGIN = env('SIN_LOGIN', default='')
+if SIN_LOGIN:
+    if not DEBUG:
+        raise ImproperlyConfigured('SIN_LOGIN es solo para desarrollo: sacala del entorno o prendé DEBUG.')
+    MIDDLEWARE.insert(
+        MIDDLEWARE.index('cuentas.middleware.LaboratorioActivoMiddleware'), 'cuentas.sin_login.SinLoginMiddleware'
+    )
 
 ROOT_URLCONF = 'config.urls'
 
