@@ -24,12 +24,22 @@ from django.utils import timezone
 
 from archivos.models import VersionEscaneo
 from auditoria.models import Evento
-from casos.models import Caso, ConfirmacionLectura, ContadorCasos, EtapaTrabajo, RevisionFicha, RevisionTecnica, Trabajo
+from casos.models import (
+    CAMPOS_DE_FICHA,
+    Caso,
+    ConfirmacionLectura,
+    ContadorCasos,
+    EtapaTrabajo,
+    RevisionFicha,
+    RevisionTecnica,
+    Trabajo,
+)
 from casos.plazos import es_habil, momento_de_despacho, restar_dias_habiles
 from catalogo.models import ItemCatalogo
 from catalogo.semilla import cargar_catalogo
 from cuentas.models import Laboratorio, Membresia, Rol, Usuario
 from directorio.models import Cliente, Profesional
+from hilo.models import Mensaje
 from reclamos.models import Reclamo
 
 NOMBRE = 'Laboratorio simulado'
@@ -110,6 +120,54 @@ ODONTOLOGOS = [
     ('Laura', 'Peralta', 3, 0.75, 0.12, 0.08, 0.04),
 ]
 
+POSTERIORES = ['14', '15', '16', '17', '24', '25', '26', '27', '34', '35', '36', '37', '44', '45', '46', '47']
+ANTERIORES = ['11', '12', '13', '21', '22', '23']
+COLORES = [('A1', 14), ('A2', 34), ('A3', 24), ('A3.5', 8), ('B1', 8), ('B2', 5), ('C2', 4), ('BL2', 3)]
+#: Lo que escribe el odontólogo en el pedido; la mayoría no aclara nada.
+INDICACIONES = [
+    'Que no quede alta: el paciente es bruxista.',
+    'Contacto proximal bien ajustado.',
+    'Copiar la forma de la pieza vecina.',
+    'Textura suave, sin caracterizaciones.',
+]
+DETALLE_RECLAMO = {
+    'Color': 'En boca se ve más claro que el diente vecino.',
+    'Ajuste': 'Quedó alto en oclusión y hubo que desgastar.',
+    'Fractura': 'Se fracturó una cúspide a las pocas semanas.',
+    'Otro': 'El paciente pidió cambiar la forma.',
+}
+
+
+def ficha_de(item, azar):
+    """Una ficha que tenga sentido para ese trabajo: una carilla va adelante y una parcial repone piezas."""
+    tipo = item.codigo.split('-')[0]
+    color = azar.choices([c for c, _ in COLORES], [p for _, p in COLORES])[0]
+    ficha = {'material': item.materiales[0] if item.materiales else '', 'color': color, 'soporte': ''}
+    ficha['observaciones'] = azar.choice(INDICACIONES) if azar.random() < 0.35 else ''
+    if tipo == 'PLA':
+        return {**ficha, 'piezas': {}, 'color': '', 'observaciones': ''}
+    if item.codigo == 'ACR-COM':
+        cuadrantes = azar.choice([(1, 2), (3, 4)])
+        return {**ficha, 'piezas': {f'{c}{p}': {'toothSelection': 'none'} for c in cuadrantes for p in range(1, 8)}}
+    if tipo == 'ACR':
+        faltan = sorted(azar.sample(azar.choice([POSTERIORES[:8], POSTERIORES[8:]]), azar.randint(2, 5)))
+        return {**ficha, 'piezas': {p: {'toothSelection': 'none'} for p in faltan}}
+    restauracion = {'COR': 'crown', 'INC': 'inlay', 'CAR': 'veneer'}.get(tipo, 'crown')
+    if tipo == 'CAR':
+        piezas = azar.choice([['11'], ['11', '21'], ['11', '21'], ['12', '11', '21', '22']])
+    else:
+        piezas = [azar.choice(POSTERIORES if tipo == 'INC' or azar.random() < 0.75 else ANTERIORES)]
+    datos = {'toothSelection': 'tooth-base', 'toothSubstrate': 'crownprep', 'restorationType': restauracion}
+    lupa = {'Zirconio': 'zircon', 'Disilicato': 'emax'}.get(ficha['material'])
+    if lupa:
+        datos['restorationMaterial'] = lupa
+    return {**ficha, 'piezas': {p: dict(datos) for p in piezas}, 'soporte': 'munon'}
+
+
+def foto_de(trabajo):
+    """Como `casos.models.foto_de_trabajos`, sin ir a la base: el trabajo todavía no se guardó."""
+    return [{'id': str(trabajo.pk), 'item': trabajo.item.nombre, **{c: getattr(trabajo, c) for c in CAMPOS_DE_FICHA}}]
+
 
 class Calendario:
     """Pasa de horas de jornada (el eje de la simulación) a fechas, y al revés con los días."""
@@ -147,9 +205,17 @@ class Caja:
         self.pidio = self.cambio = False
         self.revisiones, self.vuelta, self.entregado = [], None, None
 
+    def etapa_en(self, t):
+        """Nombre y posición de la etapa en la que estaba en ese momento (para ubicar un mensaje)."""
+        k = max((i for i, p in enumerate(self.pasos) if p['inicio'] is not None and p['inicio'] < t), default=0)
+        return self.pasos[k]['paso'].nombre, k
+
 
 class Command(BaseCommand):
     help = 'Genera historia simulada en un laboratorio aparte, para mostrar los indicadores (solo en desarrollo).'
+    #: Lo que cambia otra semilla que parte de esta (ver semilla_presentacion).
+    nombre, dominio, equipo = NOMBRE, DOMINIO, EQUIPO
+    apellido_admin = 'Administración'
 
     def add_arguments(self, parser):
         parser.add_argument('--dias', type=int, default=200, help='Días de historia hacia atrás.')
@@ -160,16 +226,16 @@ class Command(BaseCommand):
     def handle(self, *args, dias, por_dia, semilla, **opciones):
         if not settings.DEBUG:
             raise CommandError('Solo en desarrollo (DEBUG activo): son datos inventados.')
-        if Laboratorio.objects.filter(nombre=NOMBRE).exists():
-            raise CommandError(f'Esta base ya tiene "{NOMBRE}".')
         password = os.environ.get('SEMILLA_PASSWORD')
         if not password:
             raise CommandError('Definí SEMILLA_PASSWORD con la contraseña de los usuarios de prueba.')
+        if Laboratorio.objects.filter(nombre=self.nombre).exists():
+            raise CommandError(f'Esta base ya tiene "{self.nombre}".')
         self.azar = random.Random(semilla)
         self.ahora = timezone.now()
         hoy = timezone.localdate()
         self.desde = hoy - timedelta(days=dias)
-        self.laboratorio = Laboratorio.objects.create(nombre=NOMBRE, capacidad_diaria=math.ceil(por_dia * 1.2))
+        self.laboratorio = Laboratorio.objects.create(nombre=self.nombre, capacidad_diaria=math.ceil(por_dia * 1.2))
         self.calendario = Calendario(self.laboratorio, self.desde, dias)
         cargar_catalogo(self.laboratorio)
         self._personas(password)
@@ -178,7 +244,7 @@ class Command(BaseCommand):
         self._guardar(cajas)
         self.stdout.write(
             self.style.SUCCESS(
-                f'"{NOMBRE}": {len(cajas)} casos en {dias} días. '
+                f'"{self.nombre}": {len(cajas)} casos en {dias} días. '
                 'Entrá con admin@demo.lupalab.local y elegí ese laboratorio.'
             )
         )
@@ -188,16 +254,16 @@ class Command(BaseCommand):
     def _personas(self, password):
         alta = datetime.combine(self.desde, time(8), tzinfo=self.calendario.zona)
         self.gente = []
-        for mail, nombre, apellido, rol, sabe in EQUIPO:
+        for mail, nombre, apellido, rol, sabe in self.equipo:
             usuario, _ = Usuario.objects.get_or_create(
-                email=mail + DOMINIO, defaults={'nombre': nombre, 'apellido': apellido}
+                email=mail + self.dominio, defaults={'nombre': nombre, 'apellido': apellido}
             )
             usuario.set_password(password)
             usuario.save()
             membresia = Membresia.objects.create(usuario=usuario, laboratorio=self.laboratorio, roles=[rol.value])
             self.gente.append({'m': membresia, 'rol': rol.value, 'sabe': sabe, 'libre': 0.0})
         admin, creado = Usuario.objects.get_or_create(
-            email='admin@demo.lupalab.local', defaults={'nombre': 'Ada', 'apellido': 'Administración'}
+            email='admin@demo.lupalab.local', defaults={'nombre': 'Ada', 'apellido': self.apellido_admin}
         )
         if creado:
             admin.set_password(password)
@@ -399,7 +465,7 @@ class Command(BaseCommand):
     def _guardar(self, cajas):
         fecha = self.calendario.fecha
         casos, trabajos, etapas, eventos, escaneos, revisiones = [], [], [], [], [], []
-        fichas, lecturas, reclamos, creados = [], [], [], {}
+        fichas, lecturas, reclamos, mensajes, creados = [], [], [], [], {}
         cajas.sort(key=lambda c: c.entra)
         usuario = self.admin.usuario
 
@@ -418,6 +484,12 @@ class Command(BaseCommand):
         def con_fecha(lista, objeto, cuando):
             creados[objeto.pk] = cuando
             lista.append(objeto)
+
+        def mensaje(caja, caso, t, texto, *, etapa=None, **extra):
+            nombre, posicion = etapa or caja.etapa_en(t)
+            extra.setdefault('tipo', Mensaje.Tipo.SISTEMA)
+            m = Mensaje(caso=caso, texto=texto, etapa=nombre, etapa_orden=posicion, **extra)
+            con_fecha(mensajes, m, fecha(t))
 
         for numero, caja in enumerate(cajas, start=1):
             entro = fecha(caja.entra)
@@ -439,9 +511,11 @@ class Command(BaseCommand):
             )
             con_fecha(casos, caso, entro)
             evento('caso_creado', entro, caso, {'numero': numero, 'trabajos': 1})
-            pieza = self.azar.choice(['11', '16', '21', '24', '26', '36', '37', '46'])
-            trabajo = Trabajo(caso=caso, item=caja.item, piezas={pieza: {}}, material='Zirconio', color='A2')
+            trabajo = Trabajo(caso=caso, item=caja.item, **ficha_de(caja.item, self.azar))
             trabajos.append(trabajo)
+            ficha = RevisionFicha(caso=caso, version=1, trabajos=foto_de(trabajo), creada_por=usuario)
+            con_fecha(fichas, ficha, entro)
+            cambios = self._cambio(caja, trabajo) if caja.vuelta else []
             self._etapas_de(caja, caso, trabajo, etapas)
             if caja.digital:
                 escaneos.append(
@@ -457,23 +531,48 @@ class Command(BaseCommand):
                     por=self.gente[2]['m'],
                 )
                 con_fecha(revisiones, r, fecha(t))
+                if falta:
+                    texto = (
+                        f'Hola {caja.doctor["p"].nombre}, para el trabajo de {caso.paciente} nos falta: '
+                        f'{falta.lower()}. ¿Nos lo podés mandar? El caso queda en espera hasta que llegue.'
+                    )
+                    nota = 'Pedido por WhatsApp desde la revisión técnica'
+                    tipo = Mensaje.Tipo.ODONTOLOGO
+                    mensaje(caja, caso, t, texto, autor=self.gente[2]['m'], tipo=tipo, nota=nota)
+                else:
+                    mensaje(caja, caso, t, 'Revisión técnica: aprobado.')
             for accion, t, despues, quien in caja.eventos:
+                if accion == 'cambio_registrado':
+                    despues = {**despues, 'cambios': cambios}
+                elif accion == 'espera_resuelta':
+                    recibio = self.gente[0]['m'].usuario.nombre_visible
+                    mensaje(caja, caso, t, f'Llegó lo que se le pidió al odontólogo (lo marcó {recibio}).')
+                elif accion == 'problema_reportado':
+                    nota, tipo = 'Problema en producción', Mensaje.Tipo.EQUIPO
+                    mensaje(caja, caso, t, despues['texto'], autor=quien, tipo=tipo, nota=nota)
                 evento(accion, fecha(t), caso, despues, quien)
             abiertos = {a for a, _, _, _ in caja.eventos}
             pedidos = sum(1 for a, _, d, _ in caja.eventos if a == 'revision_tecnica' and d['decision'] == 'pedir')
             if pedidos and 'espera_resuelta' not in abiertos:
                 caso.en_espera, caso.espera_desde = True, fecha(caja.revisiones[-1][0])
             if caja.vuelta:
-                t, campo, leido, volver = caja.vuelta
+                t, _, leido, volver = caja.vuelta
                 ficha = RevisionFicha(
                     caso=caso,
                     version=2,
-                    trabajos=[],
-                    cambios=[{'trabajo': str(trabajo.pk), 'campo': campo, 'antes': 'A2', 'despues': 'A3'}],
+                    trabajos=foto_de(trabajo),
+                    cambios=cambios,
                     motivo='Lo pidió por teléfono',
                     creada_por=usuario,
                 )
                 con_fecha(fichas, ficha, fecha(t))
+                c = cambios[0]
+                detalle = f'{c["campo"]} {c["antes"] or "—"} a {c["despues"]}'
+                texto = f'Cambio registrado: {detalle}. Motivo: {ficha.motivo}'
+                nota = f'Lo registró {self.gente[0]["m"].usuario.nombre_visible}'
+                # Al rehacer, las etapas se vuelven a fechar: el cambio siempre llegó en el fresado.
+                k = next(i for i, p in enumerate(caja.pasos) if p['paso'].nombre == 'Fresado')
+                mensaje(caja, caso, t, texto, etapa=('Fresado', k), version_ficha=2, nota=nota)
                 if leido is None:
                     caso.cambio_pendiente = ficha
                 else:
@@ -485,14 +584,18 @@ class Command(BaseCommand):
                 if self.azar.random() < caja.doctor['reclama'] and vuelve < self.limite:
                     motivo = self.azar.choices([m for m, _ in MOTIVOS], [w for _, w in MOTIVOS])[0]
                     r = Reclamo(
-                        laboratorio=self.laboratorio, caso=caso, motivo=motivo, registrado_por=self.gente[0]['m']
+                        laboratorio=self.laboratorio,
+                        caso=caso,
+                        motivo=motivo,
+                        detalle=DETALLE_RECLAMO[motivo],
+                        registrado_por=self.gente[0]['m'],
                     )
                     con_fecha(reclamos, r, fecha(vuelve))
 
         pendientes = {c.pk: c.cambio_pendiente for c in casos if c.cambio_pendiente_id}
         for c in casos:
             c.cambio_pendiente = None
-        for lista in (casos, trabajos, etapas, escaneos, revisiones, fichas, lecturas, reclamos):
+        for lista in (casos, trabajos, etapas, escaneos, revisiones, fichas, lecturas, reclamos, mensajes):
             if lista:
                 type(lista[0]).objects.bulk_create(lista, batch_size=2000)
         Evento.objects.bulk_create([e for e, _ in eventos], batch_size=2000)
@@ -500,7 +603,7 @@ class Command(BaseCommand):
         for e, cuando in eventos:
             e.cuando = cuando
         Evento.objects.bulk_update([e for e, _ in eventos], ['cuando'], batch_size=2000)
-        for lista in (casos, revisiones, fichas, lecturas, reclamos):
+        for lista in (casos, revisiones, fichas, lecturas, reclamos, mensajes):
             for o in lista:
                 o.creado = creados[o.pk]
             if lista:
@@ -517,6 +620,19 @@ class Command(BaseCommand):
             accion='historia_simulada',
             despues={'casos': len(casos), 'desde': str(self.desde)},
         )
+
+    def _cambio(self, caja, trabajo):
+        """Deja el trabajo como lo pidió el odontólogo y devuelve qué cambió, con los datos de esa ficha."""
+        campo = caja.vuelta[1]
+        if campo == 'color':
+            nuevo = {'A1': 'BL2', 'A2': 'A3', 'A3': 'A2', 'A3.5': 'A3', 'B1': 'A1'}.get(trabajo.color, 'A2')
+        elif campo == 'material':
+            nuevo = 'Disilicato HT' if trabajo.material == 'Disilicato' else f'{trabajo.material} multicapa'
+        else:
+            nuevo = 'Contacto proximal más firme en mesial'
+        antes = getattr(trabajo, campo)
+        setattr(trabajo, campo, nuevo)
+        return [{'trabajo': str(trabajo.pk), 'campo': campo, 'antes': antes, 'despues': nuevo}]
 
     def _etapas_de(self, caja, caso, trabajo, etapas):
         fecha, Estado = self.calendario.fecha, EtapaTrabajo.Estado

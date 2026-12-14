@@ -33,6 +33,9 @@ npm run dev                               # http://localhost:5173, la API va por
 Para tener los casos de demostración con sus escaneos, en vez de `semilla_demo` corré
 `manage.py cargar_demo` sobre la base vacía (ver `backend/demo/LEEME.md`).
 
+**Para mostrarla en una reunión**, doble clic en `presentacion.cmd`: arma un laboratorio de muestra con
+meses de historia y un día en marcha, y abre la app (ver `backend/demo/PRESENTACION.md`).
+
 Usuarios de prueba: `admin@demo.lupalab.local`, `recepcion@…`, `revision@…`, `cad@…`,
 `produccion@…`, `control@…`, todos con la `SEMILLA_PASSWORD` de tu `.env`. Los mails
 (invitaciones, recuperar contraseña) salen por la consola del backend.
