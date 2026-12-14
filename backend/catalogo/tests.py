@@ -119,6 +119,8 @@ def test_la_migracion_amplia_lo_que_sigue_igual_a_la_semilla_y_respeta_lo_editad
     migracion = importlib.import_module('catalogo.migrations.0004_checklists_por_tipo')
     listas = PlantillaChecklist.objects.filter(laboratorio=catalogo)
     # Así estaba un laboratorio antes: checklists cortos y tres familias en "Genérico".
+    # La familia de pernos todavía se llamaba como su rama (la 0006 la renombra después).
+    Familia.objects.filter(laboratorio=catalogo, nombre='Pernos').update(nombre='Prótesis fija')
     for nombre, items in migracion.ANTERIORES.items():
         listas.filter(nombre=nombre).update(items=items)
     listas.filter(nombre='Placas').update(items=['Editado por el laboratorio'])
@@ -136,3 +138,17 @@ def test_la_migracion_amplia_lo_que_sigue_igual_a_la_semilla_y_respeta_lo_editad
     assert perno.plantilla_checklist.nombre == 'Pernos'
     titanio = ItemCatalogo.objects.get(laboratorio=catalogo, codigo='TIT-PIL')
     assert titanio.plantilla_checklist.nombre == 'Implantes'
+
+
+def test_la_migracion_saca_las_removibles_de_otros_y_nombra_los_pernos(catalogo):
+    migracion = importlib.import_module('catalogo.migrations.0006_removibles_y_pernos')
+    familias = Familia.objects.filter(laboratorio=catalogo)
+    # Así quedaba un catálogo de antes: "Prótesis" en Otros y los pernos con el nombre de la rama.
+    familias.filter(nombre='Prótesis de cromo').update(nombre='Prótesis', categoria='otros')
+    familias.filter(nombre='Pernos').update(nombre='Prótesis fija')
+
+    migracion.ordenar_familias(apps, None)
+
+    assert familias.get(nombre='Prótesis').categoria == 'removible'
+    assert familias.get(nombre='Pernos').categoria == 'fija'
+    assert not familias.filter(nombre='Prótesis fija').exists()

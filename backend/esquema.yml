@@ -777,6 +777,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/Caso'
           description: ''
+  /api/casos/{id}/confirmar-pedido:
+    post:
+      operationId: casos_confirmar_pedido_create
+      description: Recepción toma el pedido que cargó el odontólogo (D30).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - casos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmarPedidoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmarPedidoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmarPedidoRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Caso'
+          description: ''
   /api/casos/{id}/despachar:
     post:
       operationId: casos_despachar_create
@@ -4026,6 +4059,9 @@ components:
         ficha_por_completar:
           type: boolean
           readOnly: true
+        por_confirmar:
+          type: boolean
+          readOnly: true
         semaforo:
           allOf:
           - $ref: '#/components/schemas/Semaforo'
@@ -4060,6 +4096,7 @@ components:
       - pausa_desde
       - pausa_motivo
       - pausado
+      - por_confirmar
       - profesional
       - segundos_carga
       - semaforo
@@ -4137,6 +4174,10 @@ components:
         pasar_a_revision:
           type: boolean
           default: false
+        por_confirmar:
+          type: boolean
+          default: false
+          description: Lo cargó el odontólogo.
         urgente:
           type: boolean
           default: false
@@ -4195,6 +4236,18 @@ components:
       - items
       - plantillas_checklist
       - plantillas_etapas
+    CategoriaEnum:
+      enum:
+      - fija
+      - implantes
+      - removible
+      - otros
+      type: string
+      description: |-
+        * `fija` - Prótesis fija
+        * `implantes` - Sobre implantes
+        * `removible` - Prótesis removible
+        * `otros` - Otros trabajos
     CausaDeRetraso:
       type: object
       properties:
@@ -4398,6 +4451,17 @@ components:
           maxItems: 20
       required:
       - tipos
+    ConfirmarPedidoRequest:
+      type: object
+      properties:
+        fecha_prometida:
+          type: string
+          format: date
+          nullable: true
+        hora_despacho:
+          type: string
+          format: time
+          nullable: true
     ConfirmarRequest:
       type: object
       properties:
@@ -5181,6 +5245,8 @@ components:
           minimum: 0
         activa:
           type: boolean
+        categoria:
+          $ref: '#/components/schemas/CategoriaEnum'
       required:
       - id
       - letra
@@ -5230,6 +5296,8 @@ components:
           minimum: 0
         activa:
           type: boolean
+        categoria:
+          $ref: '#/components/schemas/CategoriaEnum'
       required:
       - letra
       - nombre
@@ -6880,6 +6948,8 @@ components:
           minimum: 0
         activa:
           type: boolean
+        categoria:
+          $ref: '#/components/schemas/CategoriaEnum'
     PatchedItemRequest:
       type: object
       properties:

@@ -108,6 +108,9 @@ class ItemDePlanSerializer(serializers.Serializer):
     color_familia = serializers.CharField()
     pieza = serializers.CharField(allow_blank=True)
     etapa = serializers.CharField()
+    #: En qué etapa está hoy el trabajo y quién la tiene (la de arriba es la que le toca a la persona).
+    esta_en = serializers.CharField(allow_null=True)
+    esta_con = serializers.CharField(allow_null=True)
     estado = serializers.ChoiceField(choices=EtapaTrabajo.Estado.choices)
     #: Para cuándo la tiene lista; vacío si la empezó sin decir hora.
     para = serializers.DateTimeField(allow_null=True)

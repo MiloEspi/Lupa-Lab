@@ -88,3 +88,49 @@ button.ficha:focus-visible { outline: 3px solid var(--fo); outline-offset: 2px; 
 .panel-lateral[open] { animation: panel-entra .24s cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes panel-entra { from { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .panel-lateral[open] { animation: none; } }
+
+/* Dibujo de un trabajo (ver components/ui/dibujos.tsx): mancha suave del color de la familia, no un recuadro. */
+.dibujo { border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%; background: radial-gradient(circle at 32% 26%, white, color-mix(in srgb, var(--c) 20%, white) 72%); box-shadow: 0 8px 14px -10px var(--c); }
+/* Hoja de almanaque: un día para elegir. La tira de arriba lleva el día de la semana. */
+.hoja-dia { display: grid; align-content: start; justify-items: center; gap: 3px; border-radius: 18px; padding: 0 8px 10px; text-align: center; }
+.hoja-dia > .dia-semana { justify-self: stretch; margin: 0 -8px 4px; padding: 5px 0; border-radius: 17px 17px 0 0; background: var(--acS); color: var(--acT); font-size: 13px; font-weight: 600; }
+.hoja-dia[aria-pressed="true"] > .dia-semana { background: var(--ac); color: var(--acI); }
+
+/*
+ * El azul de la marca, a salvo del color de la familia. Las fichas de un caso cambian --ac por el color de su
+ * familia; lo que se aprieta tiene que verse igual en todos lados, así se reconoce como lo que se toca.
+ */
+.t-marfil, .t-grafito, .t-porcelana, .t-niebla { --marca: var(--ac); --marcaI: var(--acI); }
+.azul-marca { --ac: var(--marca); --acI: var(--marcaI); }
+
+/*
+ * Un paso que se despliega. Toda la cabecera es el botón; la flecha grande avisa que se abre, esté o no completo
+ * el paso anterior. El cuerpo crece de alto (0fr -> 1fr) en vez de aparecer de golpe: se ve de dónde salió.
+ */
+.paso-boton { display: flex; width: 100%; align-items: center; gap: 14px; text-align: left; border-radius: 18px; cursor: pointer; }
+.flecha-paso {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 99px; color: var(--acT);
+  border: 1px solid color-mix(in srgb, var(--ac) 28%, var(--ln));
+  background: linear-gradient(180deg, white, var(--acS));
+  box-shadow: 0 1px 0 white inset, 0 6px 12px -8px var(--ac);
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.flecha-paso > svg { transition: transform .34s cubic-bezier(.34, 1.56, .64, 1); }
+.paso-boton:hover .flecha-paso { background: var(--ac); color: var(--acI); box-shadow: 0 10px 18px -8px var(--ac); }
+.paso-boton:hover .flecha-paso > svg { transform: translateY(3px); }
+.paso-boton[aria-expanded="true"] .flecha-paso > svg { transform: rotate(180deg); }
+
+.plegable { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .34s cubic-bezier(.2, .7, .2, 1), opacity .24s; }
+.plegable > div { min-height: 0; min-width: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .34s; }
+.plegable[data-abierto="true"] { grid-template-rows: 1fr; opacity: 1; }
+/* Abierto del todo deja de recortar: la lista de un buscador tiene que poder salirse de la tarjeta. */
+.plegable[data-abierto="true"] > div { visibility: visible; overflow: visible; transition: overflow 0s .34s allow-discrete; }
+
+/* La flecha de "Seguir": empuja tres veces cuando el paso queda completo, y después se queda quieta. */
+.sigue > svg { animation: empuja .9s cubic-bezier(.4, 0, .2, 1) .3s 3; }
+@keyframes empuja { 50% { transform: translateX(5px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .plegable, .plegable > div, .flecha-paso > svg { transition: none !important; }
+  .sigue > svg { animation: none; }
+}

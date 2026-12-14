@@ -14,7 +14,7 @@ from .models import Familia, ItemCatalogo, PasoPlantilla, PlantillaChecklist, Pl
 class FamiliaSerializer(SerializerDeLaboratorio):
     class Meta:
         model = Familia
-        fields = ['id', 'nombre', 'letra', 'color', 'orden', 'activa']
+        fields = ['id', 'nombre', 'letra', 'color', 'orden', 'activa', 'categoria']
 
     def validate_color(self, valor):
         if len(valor) != 7 or not valor.startswith('#'):
@@ -137,7 +137,7 @@ class _Catalogo:
 
 class FamiliasView(_Catalogo, ListaDeLaboratorio):
     modelo, serializer_class = Familia, FamiliaSerializer
-    campos_auditados = ['nombre', 'letra', 'color', 'orden', 'activa']
+    campos_auditados = ['nombre', 'letra', 'color', 'orden', 'activa', 'categoria']
 
 
 class FamiliaView(_Catalogo, DetalleDeLaboratorio):

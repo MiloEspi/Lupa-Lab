@@ -2,6 +2,7 @@
  * Todos los casos del laboratorio: buscador, filtros y la etapa de cada caso a la vista.
  * Es la pantalla "Casos" del prototipo, con los datos de la API.
  */
+import { PedidosPorConfirmar } from '../components/PedidosPorConfirmar'
 import { useQuery } from '@tanstack/react-query'
 import { AlarmClock, AlertCircle, CalendarClock, LayoutGrid, Rows3, Search, Stethoscope, X } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties } from 'react'
@@ -178,6 +179,7 @@ export function Casos() {
 
   return (
     <>
+      <PedidosPorConfirmar />
       {/* En el celular, la lista va primero: sin portada ni segundo buscador (el de arriba ya busca casos). */}
       <Card tono="tinte" className="relative grid gap-5 p-5 max-sm:hidden sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <CampoLuz />

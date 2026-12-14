@@ -1,6 +1,6 @@
 /**
  * Pantalla del caso (S10). Es la del prototipo: cabecera con la franja de etapas (opción C),
- * recorrido en franja o en lista, escaneo con versiones y notas, y la conversación al lado.
+ * recorrido en franja, escaneo con versiones y notas, y la conversación al lado.
  * Los datos salen de la API; lo que el prototipo mostraba ya resuelto (registrar un cambio,
  * terminar una etapa) se hace acá con dos acciones chicas.
  */
@@ -17,13 +17,14 @@ import { NotaDelEquipo, ReclamosCaso } from '../components/Odontologo'
 import { BotonPedido, FichaPedido } from '../components/FichaPedido'
 import { NavegadorCasos } from '../components/NavegadorCasos'
 import { PanelEscaneo } from '../components/PanelEscaneo'
+import { PedidoPorConfirmar } from '../components/PedidoPorConfirmar'
 import { CambiarDespacho } from '../components/PlazosCaso'
 import { PanelEtapaActual, type EnvioEtapa } from '../components/PanelEtapaActual'
 import { ProcesoCaso, type EtapaProceso } from '../components/ProcesoCaso'
 import { QuienYCuando } from '../components/QuienYCuando'
 import { RegistrarCambio } from '../components/RegistrarCambio'
 import { BannerUrgente, MarcarUrgente } from '../components/Urgente'
-import { DetalleEtapa, RecorridoCaso, type ComentarioEtapa, type EtapaRecorrido } from '../components/RecorridoCaso'
+import { DetalleEtapa, type ComentarioEtapa, type EtapaRecorrido } from '../components/RecorridoCaso'
 import { type FotoData } from '../components/ui/avatar-foto'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -34,14 +35,10 @@ import { atrasado, coloresDeFamilia, despachoTexto, estadoCaso, habilesHasta, in
 import { cuando, urlContenido, useEscaneo } from '../lib/escaneo'
 import { useYo } from '../lib/sesion'
 import { subirArchivo } from '../lib/subir'
-import { useCelular } from '../lib/pantalla'
-import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 
 type Vis = 'equipo' | 'odontologo'
 const fotosDe = <A extends { tipo?: string }>(m: { adjuntos: readonly A[] }) => m.adjuntos.filter((a) => a.tipo === 'foto')
-type VistaRecorrido = 'franja' | 'lista'
-const CLAVE_VISTA = 'ocludent.caso.vista-recorrido'
 
 const iniciales = (nombre: string) =>
   nombre
@@ -106,26 +103,6 @@ function datosCabecera(c: CasoApi): DatosCabecera {
   }
 }
 
-function SelectorVista({ vista, onCambiar }: { vista: VistaRecorrido; onCambiar: (v: VistaRecorrido) => void }) {
-  return (
-    <span role="radiogroup" aria-label="Vista del recorrido" className="inline-flex items-center gap-1 rounded-[14px] border border-ln/70 bg-sf/60 p-1 backdrop-blur">
-      <span className="px-1.5 font-mono text-[10.5px] tracking-[0.1em] text-ink2 uppercase">Vista</span>
-      {(['franja', 'lista'] as const).map((v) => (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={vista === v}
-          onClick={() => onCambiar(v)}
-          className={cn('min-h-11 rounded-[10px] px-3 text-[13.5px] font-medium transition', vista === v ? 'bg-ink text-bg shadow-[0_4px_10px_-4px_rgb(24_32_44/.5)]' : 'text-ink2 hover:bg-sf')}
-        >
-          {v === 'franja' ? 'Horizontal' : 'Lista'}
-        </button>
-      ))}
-    </span>
-  )
-}
-
 export function CasoDetalle() {
   const { id = '' } = useParams()
   const { data: yo } = useYo()
@@ -146,26 +123,7 @@ export function CasoDetalle() {
   const cerrarFoto = useCallback(() => setGrande(null), [])
   const [pedidoAbierto, setPedidoAbierto] = useState(false)
   const cerrarPedido = useCallback(() => setPedidoAbierto(false), [])
-  const celular = useCelular()
-  const [vistaElegida, setVista] = useState<VistaRecorrido>(() => {
-    try {
-      return localStorage.getItem(CLAVE_VISTA) === 'lista' ? 'lista' : 'franja'
-    } catch {
-      return 'franja'
-    }
-  })
-  // En el celular hay una sola forma de ver el recorrido: las etapas en una grilla corta.
-  const vista = celular ? 'franja' : vistaElegida
   const [sel, setSel] = useState<number | null>(null)
-  const cambiarVista = (v: VistaRecorrido) => {
-    setVista(v)
-    setSel(null)
-    try {
-      localStorage.setItem(CLAVE_VISTA, v)
-    } catch {
-      // sin almacenamiento: queda solo para esta pantalla
-    }
-  }
   // En un monitor ancho el panel de notas cabe al lado del escaneo; en uno más chico arranca cerrado.
   const [anchoParaPanel] = useState(() => typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1700px)').matches)
 
@@ -320,7 +278,7 @@ export function CasoDetalle() {
   const escaneo = (
     <section id="escaneo-caso" aria-label="Escaneo y diseño" className="min-w-0 scroll-mt-4">
       <Card className="p-4 sm:p-5">
-        <PanelEscaneo casoId={id} autor={yo?.usuario.nombre_visible ?? ''} compacto alto="clamp(440px, calc(100vh - 250px), 780px)" panelPorDefecto={anchoParaPanel} puedeSubirVersion={!!yo?.permisos.includes('disenar')} puedeSubirInicial={!!yo?.permisos.includes('crear_caso')} />
+        <PanelEscaneo casoId={id} autor={yo?.usuario.nombre_visible ?? ''} compacto alto="clamp(440px, calc(100vh - 200px), 780px)" panelPorDefecto={anchoParaPanel} puedeSubirVersion={!!yo?.permisos.includes('disenar')} puedeSubirInicial={!!yo?.permisos.includes('crear_caso')} />
       </Card>
     </section>
   )
@@ -355,7 +313,6 @@ export function CasoDetalle() {
           <Printer aria-hidden className="size-4" /> Etiqueta
         </Link>
       </Herramienta>
-      {!celular && <SelectorVista vista={vista} onCambiar={cambiarVista} />}
     </>
   )
 
@@ -397,6 +354,7 @@ export function CasoDetalle() {
       <SemaforoCaso semaforo={c.semaforo} />
       <NotaDelEquipo profesional={c.profesional.id} nombre={c.profesional.nombre} />
       <ReclamosCaso caso={c} />
+      <PedidoPorConfirmar key={`pedido-${c.id}-${c.por_confirmar}`} caso={c} />
       <FichaPorCompletar key={`${c.id}-${c.ficha_por_completar}`} caso={c} />
       {cambiando && t && <RegistrarCambio caso={c} trabajo={t} onListo={() => (setCambiando(false), setConfirmado(null), refrescar())} onCerrar={() => setCambiando(false)} />}
       {avanzar.error && <Aviso>{avanzar.error.message}</Aviso>}
@@ -405,49 +363,42 @@ export function CasoDetalle() {
       {marcandoUrgente && !c.urgente && <MarcarUrgente casoId={c.id} onListo={() => (setMarcandoUrgente(false), refrescar())} onCerrar={() => setMarcandoUrgente(false)} />}
       {cambiandoDespacho && puedeMoverDespacho && <CambiarDespacho caso={c} onListo={refrescar} onCerrar={() => setCambiandoDespacho(false)} />}
 
-      {vista === 'franja' ? (
-        <ProcesoCaso etapas={proceso} actual={actual} frenado={frenado} responsable={etapaActual ? NOMBRE_ROL[etapaActual.rol] ?? etapaActual.rol : 'Recepción'} seleccionada={sel} onElegir={(i) => setSel(sel === i ? null : i)} acciones={acciones} panelActual={panelActual}>
-          {sel !== null && E[sel] && (
-            <div role="region" aria-label={`Etapa ${E[sel].nombre}`} className="grid gap-3">
-              {/* En la etapa en curso el encabezado (y la X) los pone su panel, que va justo debajo. */}
-              {!(sel === actual && panelActual) && (
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink2 uppercase">
-                      Etapa {sel + 1}/{E.length} · {sel < actual ? 'hecha' : sel === actual ? (frenado ? 'frenada' : 'en curso') : 'pendiente'}
-                    </span>
-                    <h3 className="m-0 text-[19px] font-semibold">{E[sel].nombre}</h3>
-                    {/* Quién y las fechas van en los bloques de abajo: acá, solo cuánto llevó o desde cuándo está. */}
-                    <span className="text-[13.5px] text-ink2">{tiempoDe(t.etapas[sel])}</span>
-                  </div>
-                  <button type="button" aria-label="Cerrar la etapa" onClick={() => setSel(null)} className="grid size-11 place-items-center rounded-[12px] text-ink2 transition hover:bg-sf2 hover:text-ink">
-                    <X aria-hidden className="size-5" />
-                  </button>
+      <ProcesoCaso etapas={proceso} actual={actual} frenado={frenado} responsable={etapaActual ? NOMBRE_ROL[etapaActual.rol] ?? etapaActual.rol : 'Recepción'} seleccionada={sel} onElegir={(i) => setSel(sel === i ? null : i)} acciones={acciones} panelActual={panelActual}>
+        {sel !== null && E[sel] && (
+          <div role="region" aria-label={`Etapa ${E[sel].nombre}`} className="grid gap-3">
+            {/* En la etapa en curso el encabezado (y la X) los pone su panel, que va justo debajo. */}
+            {!(sel === actual && panelActual) && (
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink2 uppercase">
+                    Etapa {sel + 1}/{E.length} · {sel < actual ? 'hecha' : sel === actual ? (frenado ? 'frenada' : 'en curso') : 'pendiente'}
+                  </span>
+                  <h3 className="m-0 text-[19px] font-semibold">{E[sel].nombre}</h3>
+                  {/* Quién y las fechas van en los bloques de abajo: acá, solo cuánto llevó o desde cuándo está. */}
+                  <span className="text-[13.5px] text-ink2">{tiempoDe(t.etapas[sel])}</span>
                 </div>
-              )}
-              {t?.etapas[sel] && <QuienYCuando caso={c} t={t} e={t.etapas[sel]} />}
-              {/* La etapa en curso se comenta y se termina en su panel, que va justo debajo. */}
-              {!(sel === actual && panelActual) && (
-                <DetalleEtapa
-                  e={E[sel]}
-                  pendiente={sel > actual}
-                  comentarios={comentarios[sel] ?? []}
-                  notas={notasEtapa[sel] ?? 0}
-                  onFoto={(f) => subirFotoEtapa(sel, f)}
-                  onComentar={(txt) => comentarEtapa(sel, txt)}
-                  onAbrirFoto={setGrande}
-                  ancho
-                />
-              )}
-            </div>
-          )}
-        </ProcesoCaso>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center justify-end gap-2">{acciones}</div>
-          {panelActual}
-        </>
-      )}
+                <button type="button" aria-label="Cerrar la etapa" onClick={() => setSel(null)} className="grid size-11 place-items-center rounded-[12px] text-ink2 transition hover:bg-sf2 hover:text-ink">
+                  <X aria-hidden className="size-5" />
+                </button>
+              </div>
+            )}
+            {t?.etapas[sel] && <QuienYCuando caso={c} t={t} e={t.etapas[sel]} />}
+            {/* La etapa en curso se comenta y se termina en su panel, que va justo debajo. */}
+            {!(sel === actual && panelActual) && (
+              <DetalleEtapa
+                e={E[sel]}
+                pendiente={sel > actual}
+                comentarios={comentarios[sel] ?? []}
+                notas={notasEtapa[sel] ?? 0}
+                onFoto={(f) => subirFotoEtapa(sel, f)}
+                onComentar={(txt) => comentarEtapa(sel, txt)}
+                onAbrirFoto={setGrande}
+                ancho
+              />
+            )}
+          </div>
+        )}
+      </ProcesoCaso>
 
       <EsperasCaso casoId={c.id} />
 
@@ -523,45 +474,11 @@ export function CasoDetalle() {
         )
       )}
 
-      {vista === 'franja' ? (
-        // Franja: el recorrido vive en la cabecera; al lado del escaneo queda la conversación.
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,440px)]">
-          {escaneo}
-          <div className="min-w-0 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:rounded-ficha">{conversacion}</div>
-        </div>
-      ) : (
-        <>
-          {/* Lista: el escaneo a la izquierda y el recorrido vertical a la derecha; la conversación abajo. */}
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,430px)]">
-            {escaneo}
-            <div className="min-w-0 xl:sticky xl:top-4">
-              <Card aria-label="Recorrido" role="region" className="grid gap-3 p-4 sm:p-5 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
-                <div className="grid gap-0.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="m-0 text-[18px] font-semibold">Recorrido</h2>
-                    <span className="font-mono text-[11.5px] text-ink3">
-                      Etapa {Math.min(actual + 1, E.length)} de {E.length}
-                    </span>
-                  </div>
-                  <span className="text-[13.5px] text-ink3">Abrí una etapa para ver sus comentarios, las notas del escaneo y las fotos.</span>
-                </div>
-                <RecorridoCaso
-                  etapas={E}
-                  actual={actual}
-                  frenada={frenado}
-                  comentarios={comentarios}
-                  notas={notasEtapa}
-                  onFoto={subirFotoEtapa}
-                  onComentar={comentarEtapa}
-                  onAbrirFoto={setGrande}
-                  ruta={(i) => t?.etapas[i] && <QuienYCuando caso={c} t={t} e={t.etapas[i]} />}
-                />
-              </Card>
-            </div>
-          </div>
-          {conversacion}
-        </>
-      )}
+      {/* El recorrido vive arriba; al lado del escaneo queda la conversación. */}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(380px,440px)]">
+        {escaneo}
+        <div className="min-w-0 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:rounded-ficha">{conversacion}</div>
+      </div>
 
       <Lightbox foto={grande} onClose={cerrarFoto} />
     </>

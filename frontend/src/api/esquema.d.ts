@@ -504,6 +504,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/casos/{id}/confirmar-pedido": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Recepción toma el pedido que cargó el odontólogo (D30). */
+        post: operations["casos_confirmar_pedido_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/casos/{id}/despachar": {
         parameters: {
             query?: never;
@@ -2231,6 +2248,7 @@ export interface components {
             readonly llega_impresion: boolean;
             readonly segundos_carga: number | null;
             readonly ficha_por_completar: boolean;
+            readonly por_confirmar: boolean;
             readonly semaforo: components["schemas"]["Semaforo"];
             readonly trabajos: components["schemas"]["Trabajo"][];
         };
@@ -2272,6 +2290,11 @@ export interface components {
             segundos_carga?: number | null;
             /** @default false */
             pasar_a_revision: boolean;
+            /**
+             * @description Lo cargó el odontólogo.
+             * @default false
+             */
+            por_confirmar: boolean;
             /** @default false */
             urgente: boolean;
             /** @default  */
@@ -2291,6 +2314,14 @@ export interface components {
             plantillas_etapas: components["schemas"]["PlantillaEtapas"][];
             plantillas_checklist: components["schemas"]["PlantillaChecklist"][];
         };
+        /**
+         * @description * `fija` - Prótesis fija
+         *     * `implantes` - Sobre implantes
+         *     * `removible` - Prótesis removible
+         *     * `otros` - Otros trabajos
+         * @enum {string}
+         */
+        CategoriaEnum: "fija" | "implantes" | "removible" | "otros";
         CausaDeRetraso: {
             parte: components["schemas"]["ParteEnum"];
             nombre: string;
@@ -2376,6 +2407,12 @@ export interface components {
         };
         ConfigDelPizarronRequest: {
             tipos: string[];
+        };
+        ConfirmarPedidoRequest: {
+            /** Format: date */
+            fecha_prometida?: string | null;
+            /** Format: time */
+            hora_despacho?: string | null;
         };
         ConfirmarRequest: {
             /** @default false */
@@ -2675,6 +2712,7 @@ export interface components {
             color?: string;
             orden?: number;
             activa?: boolean;
+            categoria?: components["schemas"]["CategoriaEnum"];
         };
         FamiliaDelDia: {
             nombre: string;
@@ -2692,6 +2730,7 @@ export interface components {
             color?: string;
             orden?: number;
             activa?: boolean;
+            categoria?: components["schemas"]["CategoriaEnum"];
         };
         Ficha: {
             readonly version: number;
@@ -3314,6 +3353,7 @@ export interface components {
             color?: string;
             orden?: number;
             activa?: boolean;
+            categoria?: components["schemas"]["CategoriaEnum"];
         };
         PatchedItemRequest: {
             /** Format: uuid */
@@ -4767,6 +4807,33 @@ export interface operations {
                 "application/json": components["schemas"]["CompletarFichaRequest"];
                 "application/x-www-form-urlencoded": components["schemas"]["CompletarFichaRequest"];
                 "multipart/form-data": components["schemas"]["CompletarFichaRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Caso"];
+                };
+            };
+        };
+    };
+    casos_confirmar_pedido_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmarPedidoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConfirmarPedidoRequest"];
+                "multipart/form-data": components["schemas"]["ConfirmarPedidoRequest"];
             };
         };
         responses: {

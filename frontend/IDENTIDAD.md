@@ -4,6 +4,9 @@ Sale de la cabecera del caso (`components/CabeceraCaso.tsx`, `cabecera-caso.css`
 herramientas del caso (`components/ui/herramienta.tsx`). Toda pantalla nueva o que se toque
 usa estas piezas (`src/identidad.css`) en lugar de inventar estilos sueltos.
 
+Qué le gusta al usuario y qué componente va con cada tipo de dato: skill `interfaz-lupa`
+(`.claude/skills/interfaz-lupa/SKILL.md`). Control: `npm run identidad`.
+
 ## Lo que la hace reconocible
 
 1. **Rótulo mono + dato en exhibición.** El nombre del dato va en `.rotulo` (IBM Plex Mono,
@@ -31,6 +34,17 @@ usa estas piezas (`src/identidad.css`) en lugar de inventar estilos sueltos.
    trabajo, el material y los avisos menores van al vistazo (`ConVistazo`, con `detalle`).
 8. **Movimiento con resorte y corto**: subir 2 px al pasar el mouse, "pop" al elegir. Todo se
    apaga con `prefers-reduced-motion`.
+9. **Cada cosa se parece a lo que es.** Personas con avatar, trabajos con su dibujo, piezas como
+   dientes, días como hojas de calendario, horas con reloj. Nada de cuadraditos iguales.
+10. **Azul es lo que se toca.** El botón principal es azul siempre (`.azul-marca`), también adentro
+    de un caso, donde `--ac` es el color de la familia. Ese color pinta la cabecera, no los controles.
+
+## Medidas
+
+- **Letra** (px): 11 rótulo · 13 pie · 14 secundario · 15 cuerpo · 18 dato · 22 título · 28 cifra.
+  De 32 para arriba es exhibición y es libre. El valor de un campo mide 16 para que el iPhone no
+  haga zoom (lo pone `.campo-nombre`).
+- **Radio** (px): 12 chico · 14 bloque · 15 botón · 18 ficha · 22 tarjeta · `full` píldora.
 
 ## Piezas
 
@@ -38,7 +52,19 @@ usa estas piezas (`src/identidad.css`) en lugar de inventar estilos sueltos.
 | --- | --- |
 | `.ficha` + `tono-*` | Un dato del caso: disco, rótulo, valor, pie. Si se puede cambiar es un `<button>` que abre su lámina (aparece el lápiz). |
 | `.lamina-edicion` + `tono-*` | El editor que se abre debajo de una ficha. Título en `.lamina-titulo`. |
-| `.chip` (index.css) | Elegir entre opciones: personas, días, horas. Elegido = azul sólido. |
+| `.chip` (index.css) | Elegir entre opciones. Elegido = azul suave con una tilde en la esquina (`aria-pressed`); `data-sin-tilde` para los que se quitan con una cruz. |
+| `<Field>`, `<FieldTexto>` | Todo campo de texto: el nombre va adentro. `falta` lo marca punteado; `error` y `hint` van abajo. |
+| `<BuscadorOpciones>` | Elegir de una lista que crece (odontólogos, catálogo). Agrupa, muestra lo frecuente antes de escribir y se maneja con el teclado. |
+| `<SelectorTrabajo>` | Elegir un trabajo: buscador, frecuentes y ramas → familias → tipos. |
+| `<SelectorPiezas>`, `<MiniOdontograma>`, `<Diente>` | Piezas FDI dibujadas como dientes. |
+| `<DibujoTrabajo>` | El dibujo de un trabajo, con el color de su familia. Se elige por el nombre. |
+| `.chip.hoja-dia` | Un día para elegir: día de la semana, número, carga en barra y palabra. |
+| `<Reloj>` + `momentoDelDia` | Un horario. |
+| `<DienteColor>` | Un color de la guía VITA. |
+| `<Segmented>` | Cambiar de vista entre pocas opciones cortas. Es el único selector segmentado. |
+| `<Interruptor>` | Sí o no que se aplica al tocarlo. |
+| `.boton-decision` | La decisión que cierra una pantalla (aprobar, devolver), con `data-tono`. |
+| `.paso-boton` + `.flecha-paso` + `.plegable` | Algo que se despliega: toda la cabecera es el botón, la flecha gira y el cuerpo crece de alto. Con `aria-expanded`, `data-abierto` e `inert` cerrado. Ver `Seccion` en `nuevo-caso.tsx`. |
 | `.segmentos` | Pocas opciones chicas pegadas a otra elección (los minutos de la hora). |
 | `Herramienta` | Acción del caso con su tono. |
 | `.boton-tono` + `tono-*` | Botón secundario que lleva el color de su ficha. |

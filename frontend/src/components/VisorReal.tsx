@@ -1,4 +1,4 @@
-import { House, MapPin, MapPinOff, Maximize2, Minimize2, Minus, PanelRightClose, PanelRightOpen, Plus } from 'lucide-react'
+import { House, MapPin, MapPinOff, Maximize2, Minimize2, Minus, NotebookText, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -7,6 +7,7 @@ import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { cn } from '../lib/utils'
 import { CuerpoLupa, R_CRISTAL, R_LUPA } from './LupaFisica'
+import { Segmented } from './ui/segmented'
 
 export type Vista = 'inferior' | 'superior' | 'mordida'
 type V3 = [number, number, number]
@@ -27,15 +28,27 @@ export type CapaDef = {
   opMordida?: number
 }
 
-/** Direcciones de cámara en coordenadas de exocad (Z arriba). */
-export const VISTAS_CAMARA: { id: string; label: string; dir: V3 }[] = [
-  { id: 'oclusal', label: 'Oclusal', dir: [0.001, 0.001, 1] },
+const ARCADAS: { id: Vista; label: string }[] = [
+  { id: 'inferior', label: 'Inferior' },
+  { id: 'superior', label: 'Superior' },
+  { id: 'mordida', label: 'Mordida' },
+]
+
+/**
+ * Direcciones de cámara en coordenadas de exocad (Z arriba). En oclusal y base la x va en 0: con
+ * cualquier otro valor el arco sale girado en diagonal.
+ */
+const VISTAS_CAMARA: { id: string; label: string; dir: V3 }[] = [
+  { id: 'oclusal', label: 'Oclusal', dir: [0, -0.001, 1] },
   { id: 'frontal', label: 'Frontal', dir: [0, -1, 0.18] },
   { id: 'posterior', label: 'Posterior', dir: [0, 1, 0.18] },
   { id: 'izquierda', label: 'Izquierda', dir: [-1, 0, 0.18] },
   { id: 'derecha', label: 'Derecha', dir: [1, 0, 0.18] },
-  { id: 'base', label: 'Base', dir: [0.001, 0.001, -1] },
+  { id: 'base', label: 'Base', dir: [0, -0.001, -1] },
 ]
+
+/** Los dientes de arriba muerden hacia abajo: en la superior, oclusal se mira desde abajo y base desde arriba. */
+const direccion = (d: V3, vista: Vista): V3 => (vista === 'superior' && Math.abs(d[2]) === 1 ? [d[0], d[1], -d[2]] : d)
 
 /** Lee STL, PLY u OBJ y devuelve una geometría lista para dibujar. */
 function parsear(buf: ArrayBuffer, ext: string): THREE.BufferGeometry {
@@ -114,6 +127,7 @@ function IconoLupa({ className }: { className?: string }) {
 export function VisorReal({
   capas,
   vista,
+  onVista,
   notas,
   notaSel,
   onPickNota,
@@ -133,9 +147,11 @@ export function VisorReal({
 }: {
   capas: CapaDef[]
   vista: Vista
+  onVista: (v: Vista) => void
   notas: NotaReal[]
   notaSel: number | null
-  onPickNota: (n: number) => void
+  /** null = cerrar el globo de la nota que estaba abierta. */
+  onPickNota: (n: number | null) => void
   modoNota?: boolean
   onAdd?: (punto: V3, normal: V3) => void
   /** Si se pasa, se puede soltar un archivo sobre el visor (crea una versión nueva). */
@@ -235,6 +251,9 @@ export function VisorReal({
     let sucio = true
     let vivo = true
     let ficha = 0
+    // Alto que tapa el panel de arriba (arcada y ángulos): la escena se centra en lo que queda libre.
+    let tapado = 0
+    const barra = el.querySelector<HTMLElement>('[data-arriba]')
     // Estado de la lupa física: posición suavizada, inclinación por inercia y resorte de entrada.
     const L = { tam: 1, activa: false, dentro: true, tieneMouse: false, aumento: 3, aumentoVis: 3, x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, ang: 40, swing: 0, esc: 0, ev: 0, luz: 0 }
     // Tamaño elegido (chica, media, grande), sin pasarse de lo que entra en el visor.
@@ -257,7 +276,8 @@ export function VisorReal({
       if (caja.isEmpty()) return null
       const centro = caja.getCenter(new THREE.Vector3())
       const tam = caja.getSize(new THREE.Vector3()).length()
-      const dist = (tam / 2 / Math.tan((camera.fov * Math.PI) / 360)) * 0.95
+      const libre = el.clientHeight / Math.max(1, el.clientHeight - tapado / 2)
+      const dist = (tam / 2 / Math.tan((camera.fov * Math.PI) / 360)) * 0.95 * libre
       camera.near = Math.max(0.5, dist / 100)
       camera.far = dist * 20
       camera.updateProjectionMatrix()
@@ -335,8 +355,17 @@ export function VisorReal({
         const s = selPos as { x: number; y: number; oculto: boolean } | null
         if (s && !s.oculto) {
           g.style.display = ''
-          g.style.left = `${s.x > w * 0.6 ? s.x - 272 : s.x + 26}px`
-          g.style.top = `${Math.min(s.y, h * 0.7) - 18}px`
+          // El globo entra siempre en el visor y no se mete bajo la columna de herramientas (68 px):
+          // si no, la cruz para cerrarlo queda cortada. A un costado de la marca y, si no hay lugar, debajo o encima.
+          const ancho = Math.min(250, w - 80)
+          g.style.width = `${ancho}px`
+          const alto = g.offsetHeight
+          const derecha = s.x + 26 + ancho <= w - 68
+          const costado = derecha || s.x - 26 - ancho >= 8
+          const x = !costado ? Math.max(8, Math.min(s.x - ancho / 2, w - 68 - ancho)) : derecha ? s.x + 26 : s.x - 26 - ancho
+          const y = costado ? s.y - 18 : s.y + 28 + alto > h - 40 ? s.y - 28 - alto : s.y + 28
+          g.style.left = `${x}px`
+          g.style.top = `${Math.max(tapado + 8, Math.min(y, h - alto - 8))}px`
         } else g.style.display = 'none'
       }
     }
@@ -516,7 +545,7 @@ export function VisorReal({
       lensCam.near = camera.near
       lensCam.far = camera.far
       lensCam.aspect = w / h
-      lensCam.setViewOffset(w, h, L.x - ventana / 2, L.y - ventana / 2, ventana, ventana)
+      lensCam.setViewOffset(w, h, L.x - ventana / 2, L.y - ventana / 2 - tapado / 2, ventana, ventana)
       lensCam.updateProjectionMatrix()
       renderer.setRenderTarget(rt)
       renderer.render(scene, lensCam)
@@ -571,11 +600,12 @@ export function VisorReal({
       const w = el.clientWidth
       const h = el.clientHeight
       renderer.setSize(w, h, false)
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
+      tapado = barra ? barra.offsetHeight + 12 : 0
+      camera.setViewOffset(w, h, 0, -tapado / 2, w, h) // también ajusta el aspecto y la proyección
       sucio = true
     })
     ro.observe(el)
+    if (barra) ro.observe(barra)
 
     // Se dibuja solo cuando algo cambia (cámara, vista, notas): no gasta batería en reposo.
     let raf = 0
@@ -725,7 +755,7 @@ export function VisorReal({
               else pines.current.delete(n.n)
             }}
             type="button"
-            onClick={() => onPickNota(n.n)}
+            onClick={() => onPickNota(on ? null : n.n)}
             aria-label={`Nota ${n.n}: ${n.texto}`}
             aria-pressed={on}
             className="absolute z-10 grid size-[34px] place-items-center rounded-[50%_50%_50%_4px] border-[3px] border-white bg-ac text-[14px] font-bold text-acI transition-opacity"
@@ -746,18 +776,76 @@ export function VisorReal({
         className="pointer-events-none absolute z-20 grid w-[250px] gap-1 rounded-[14px] border border-ln bg-sf p-3 shadow-[0_10px_30px_rgba(20,30,40,.16)]"
         style={{ display: 'none' }}
       >
-        <span className="text-[13px] text-ink2">{activa ? `Nota ${activa.n} · ${activa.autor}` : ''}</span>
+        <span className="pr-8 text-[13px] text-ink2">{activa ? `Nota ${activa.n} · ${activa.autor}` : ''}</span>
         <span className="text-[15px] leading-snug">{activa?.texto}</span>
+        {/* El globo deja pasar el mouse para poder girar el modelo; solo la cruz lo recibe. */}
+        <button data-no-lupa type="button" aria-label="Cerrar la nota" onClick={() => onPickNota(null)} className="pointer-events-auto absolute top-0 right-0 grid size-11 cursor-pointer place-items-center rounded-[14px] text-ink2 hover:bg-sf2 hover:text-ink">
+          <X aria-hidden className="size-4" />
+        </button>
       </div>}
 
-      {/* Ángulos de cámara */}
-      <div data-no-lupa role="toolbar" aria-label="Ángulos de cámara" className="absolute top-3 right-[68px] left-3 z-30 flex cursor-default gap-0.5 overflow-x-auto max-sm:grid max-sm:grid-cols-3 rounded-[18px] border border-ln bg-sf/75 p-1 shadow-[0_1px_0_rgb(255_255_255/.8)_inset,0_10px_24px_-10px_rgba(20,30,40,.3)] backdrop-blur-md">
-        {VISTAS_CAMARA.map((vc) => (
-          <button key={vc.id} type="button" onClick={() => motor.current?.irA(vc.dir)} className={cn(botonVisor, 'shrink-0')}>
-            {vc.label}
-          </button>
-        ))}
+      {/* Arriba del escaneo: qué arcada se ve y desde dónde. Lo de la lupa y el aviso de nota se apilan debajo. */}
+      <div className="pointer-events-none absolute top-3 right-[68px] left-3 z-30 flex flex-col items-start gap-2">
+        <div data-no-lupa data-arriba className="pointer-events-auto flex max-w-full cursor-default flex-wrap max-sm:w-full items-center gap-x-4 gap-y-1 rounded-[18px] border border-ln bg-sf/80 p-1.5 shadow-[0_1px_0_rgb(255_255_255/.8)_inset,0_10px_24px_-10px_rgba(20,30,40,.3)] backdrop-blur-md">
+          <div className="flex max-w-full items-center gap-2 max-sm:w-full">
+            <span aria-hidden className="rotulo w-[70px] pl-1.5 max-sm:hidden">Arcada</span>
+            <Segmented<Vista> label="Qué arcada ver" value={vista} onChange={onVista} options={ARCADAS} className="w-[290px] max-w-full max-sm:w-full" />
+          </div>
+          <div role="toolbar" aria-label="Ángulos de cámara" className="flex max-w-full items-center gap-2 max-sm:w-full">
+            <span aria-hidden className="rotulo w-[70px] shrink-0 pl-1.5 max-sm:hidden">Ver desde</span>
+            <div className="flex flex-wrap gap-0.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+              {VISTAS_CAMARA.map((vc) => (
+                <button key={vc.id} type="button" onClick={() => motor.current?.irA(direccion(vc.dir, vista))} className={cn(botonVisor, 'px-2.5 max-sm:px-0.5')}>
+                  {vc.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {lupa && (
+          <div data-no-lupa role="group" aria-label="Ajustes de la lupa" className="pointer-events-auto grid max-w-full cursor-default gap-1.5 rounded-[18px] border border-ln bg-sf/85 p-2 shadow-[0_10px_22px_-10px_rgba(20,30,40,.35)] backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="grid size-8 place-items-center rounded-full bg-gradient-to-b from-[color-mix(in_srgb,var(--ac)_80%,white)] to-ac text-acI">
+                <IconoLupa className="size-4.5" />
+              </span>
+              <span className="px-1 text-[13px] font-semibold text-ink2">Potencia</span>
+              {AUMENTOS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={Math.round(aumento) === n}
+                  onClick={() => {
+                    setAumento(n)
+                    motor.current?.aumento(n)
+                  }}
+                  className="chip min-h-9 min-w-11 rounded-full px-2.5 font-mono text-[13px] font-semibold"
+                >
+                  ×{n}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="w-8" />
+              <span className="px-1 text-[13px] font-semibold text-ink2">Tamaño</span>
+              {TAMANOS.map((t) => (
+                <button key={t.id} type="button" aria-pressed={tam === t.id} onClick={() => setTam(t.id)} className="chip min-h-9 rounded-full px-3 text-[13px] font-semibold">
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <span className="hidden px-1 text-[13px] text-ink2 sm:block">
+              Rueda = potencia · <kbd className="font-mono">Shift</kbd> + rueda = zoom
+            </span>
+          </div>
+        )}
+        {modoNota && (
+          <span className="pointer-events-none self-center rounded-full bg-ac px-3.5 py-2 text-center text-[14px] font-semibold text-acI">
+            {lupa ? 'Tocá con la lupa donde va la nota' : 'Tocá el escaneo donde va la nota'}
+          </span>
+        )}
       </div>
+
       {/* Herramientas: cada grupo separado por una línea, con su nombre al pasar el mouse o con el foco. */}
       <div data-no-lupa role="toolbar" aria-label="Herramientas del visor" aria-orientation="vertical" className="absolute top-3 right-3 z-30 flex cursor-default flex-col rounded-[18px] border border-ln bg-sf/75 p-1 shadow-[0_1px_0_rgb(255_255_255/.8)_inset,0_10px_24px_-10px_rgba(20,30,40,.3)] backdrop-blur-md">
         <BotonHerramienta tip={lupa ? 'Guardar la lupa' : 'Lupa: mirá un detalle de cerca'} activo={lupa} onClick={() => setLupa(!lupa)}>
@@ -776,13 +864,16 @@ export function VisorReal({
         </BotonHerramienta>
         {(onToggleNotas || onTogglePanel) && <span aria-hidden className="mx-2 my-1 h-px bg-ln" />}
         {onToggleNotas && (
-          <BotonHerramienta tip={notasVisibles ? 'Ocultar notas' : 'Mostrar notas'} activo={!notasVisibles} onClick={onToggleNotas}>
+          <BotonHerramienta tip={notasVisibles ? 'Ocultar notas del escaneo' : 'Mostrar notas del escaneo'} activo={!notasVisibles} onClick={onToggleNotas}>
             {notasVisibles ? <MapPin aria-hidden className="size-5" /> : <MapPinOff aria-hidden className="size-5" />}
           </BotonHerramienta>
         )}
         {onTogglePanel && (
-          <BotonHerramienta tip={panelVisible ? 'Ocultar panel lateral' : 'Mostrar panel lateral'} activo={!panelVisible} onClick={onTogglePanel}>
-            {panelVisible ? <PanelRightClose aria-hidden className="size-5" /> : <PanelRightOpen aria-hidden className="size-5" />}
+          <BotonHerramienta tip={`${panelVisible ? 'Cerrar' : 'Abrir'} panel lateral${notas.length ? ` (${notas.length} ${notas.length === 1 ? 'nota' : 'notas'})` : ''}`} activo={panelVisible} onClick={onTogglePanel}>
+            <NotebookText aria-hidden className="size-5" />
+            {notas.length > 0 && (
+              <span aria-hidden className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-ac px-1 text-[11px] leading-none font-bold text-acI">{notas.length}</span>
+            )}
           </BotonHerramienta>
         )}
         {onToggleMax && (
@@ -795,47 +886,6 @@ export function VisorReal({
         )}
       </div>
 
-      {lupa && (
-        <div data-no-lupa role="group" aria-label="Ajustes de la lupa" className="absolute top-[68px] left-3 z-30 grid max-w-[calc(100%-84px)] cursor-default gap-1.5 rounded-[20px] border border-ln bg-sf/85 p-2 shadow-[0_10px_22px_-10px_rgba(20,30,40,.35)] backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="grid size-8 place-items-center rounded-full bg-gradient-to-b from-[color-mix(in_srgb,var(--ac)_80%,white)] to-ac text-acI">
-              <IconoLupa className="size-4.5" />
-            </span>
-            <span className="px-1 text-[12px] font-semibold text-ink2">Potencia</span>
-            {AUMENTOS.map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={Math.round(aumento) === n}
-                onClick={() => {
-                  setAumento(n)
-                  motor.current?.aumento(n)
-                }}
-                className="chip min-h-9 min-w-11 rounded-full px-2.5 font-mono text-[13px] font-semibold"
-              >
-                ×{n}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="w-8" />
-            <span className="px-1 text-[12px] font-semibold text-ink2">Tamaño</span>
-            {TAMANOS.map((t) => (
-              <button key={t.id} type="button" aria-pressed={tam === t.id} onClick={() => setTam(t.id)} className="chip min-h-9 rounded-full px-3 text-[13px] font-semibold">
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <span className="hidden px-1 text-[12px] text-ink2 sm:block">
-            Rueda = potencia · <kbd className="font-mono">Shift</kbd> + rueda = zoom
-          </span>
-        </div>
-      )}
-      {modoNota && (
-        <span className="pointer-events-none absolute top-[72px] left-1/2 z-30 -translate-x-1/2 rounded-full bg-ac px-3.5 py-2 text-[14px] font-semibold whitespace-nowrap text-acI">
-          {lupa ? 'Tocá con la lupa donde va la nota' : 'Tocá el escaneo donde va la nota'}
-        </span>
-      )}
       {/* La lupa física: el cristal es transparente y debajo está el canvas con el escaneo ampliado. */}
       <CuerpoLupa refs={{ raiz: lupaRaiz, giro: lupaGiro, barrido: lupaBarrido, lectura: lupaLectura }} estilo={{ display: 'none' }} lectura="×3,0" />
       {cargando && !error && (
@@ -854,7 +904,7 @@ export function VisorReal({
         </div>
       )}
 
-      <span aria-hidden className="pointer-events-none absolute bottom-3 left-4 max-w-[40%] text-[12px] leading-tight text-ink2">{lupa ? 'Arrastrá: girar · Rueda: potencia de la lupa · Clic derecho: mover' : 'Arrastrá: girar · Rueda: zoom · Clic derecho: mover'}</span>
+      <span aria-hidden className="pointer-events-none absolute bottom-3 left-4 max-w-[40%] text-[13px] leading-tight text-ink2 max-sm:hidden">{lupa ? 'Arrastrá: girar · Rueda: potencia de la lupa · Clic derecho: mover' : 'Arrastrá: girar · Rueda: zoom · Clic derecho: mover'}</span>
       <span className="pointer-events-none absolute right-4 bottom-3 max-w-[55%] text-right text-[13px] leading-tight text-ink2">{info}</span>
     </div>
   )

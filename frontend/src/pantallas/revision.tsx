@@ -21,6 +21,7 @@ import { Segmented } from '../components/ui/segmented'
 import { atrasado, coloresDeFamilia, estadoCaso, fechaCorta, habilesHasta, ordenar, piezasDe, TONO_ESTADO, TONOS_VITA, type Caso } from '../lib/casos'
 import { cuando, useEscaneo } from '../lib/escaneo'
 import { useYo } from '../lib/sesion'
+import { subirArchivo } from '../lib/subir'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
 
@@ -47,6 +48,8 @@ const OPCIONES: { id: DecisionRevision; t: string; s: string; tono: Tono; Icono:
   { id: 'consulta', t: 'Aprobar con nota técnica', s: 'Pasa a diseño; la duda queda marcada en el escaneo para CAD.', tono: 'wa', Icono: MessageSquareWarning },
   { id: 'pedir', t: 'Pedir lo que falta', s: 'Queda en espera del odontólogo hasta que llegue.', tono: 'ba', Icono: Hourglass },
 ]
+/** En "Falta" no impide aprobar: la orden puede llegar después (D20). Misma regla que NO_FRENAN en casos/servicios.py. */
+const frena = (punto: string) => punto.trim().toLowerCase() !== 'orden firmada'
 const BOTON: Record<DecisionRevision, string> = { aprobar: 'Aprobar y pasar a diseño', pedir: 'Pedir por WhatsApp y dejar en espera', consulta: 'Aprobar con nota técnica' }
 const RESULTADO: Record<DecisionRevision, { titulo: string; detalle: string; tono: Tono }> = {
   aprobar: { titulo: 'Aprobado: pasó a la bandeja de diseño', detalle: 'CAD lo ve con tus marcas sobre el escaneo.', tono: 'ok' },
@@ -174,7 +177,7 @@ export function ColaRevision() {
           </p>
         </div>
         {primero && (
-          <Button variant="ink" size="lg" asChild>
+          <Button variant="primary" size="lg" asChild>
             <Link to={`/revision/${primero.id}`}>
               {primeros.length ? 'Empezar por el más urgente' : 'Empezar por el primero'}
               <ArrowRight aria-hidden className="size-5" />
@@ -291,7 +294,7 @@ function TiraCola({ actual, cola }: { actual: string; cola: Caso[] }) {
   )
 }
 
-function datosRevision(c: Caso, estado: EstadoRevision, archivos: number, revisa: string): DatosRevision {
+function datosRevision(c: Caso, estado: EstadoRevision, archivos: number, conFotoOrden: boolean, revisa: string): DatosRevision {
   const t = c.trabajos[0]
   const est = estadoCaso(c)
   const faltan = c.fecha_prometida ? habilesHasta(c.fecha_prometida) : null
@@ -306,7 +309,10 @@ function datosRevision(c: Caso, estado: EstadoRevision, archivos: number, revisa
     clinica: c.cliente.nombre,
     matricula: sinPrefijo(estado.matricula),
     paciente: c.paciente || '—',
-    orden: c.orden_origen ? { codigo: c.orden_numero || ORIGEN[c.orden_origen] || 'Orden', estado: c.orden_firmada ? 'firmada' : 'sin firma' } : null,
+    orden:
+      c.orden_origen || conFotoOrden
+        ? { codigo: c.orden_numero || ORIGEN[c.orden_origen] || 'Cargada', estado: c.orden_firmada ? 'firmada' : conFotoOrden ? 'en los archivos' : 'sin foto', ok: c.orden_firmada || conFotoOrden }
+        : null,
     archivos: archivos === 1 ? '1 archivo' : `${archivos} archivos`,
     piezas: Object.keys((t?.piezas as Record<string, unknown>) ?? {}).sort(),
     entrega: fechaCorta(c.fecha_prometida),
@@ -392,8 +398,9 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
   const poner = (i: number, v: Exclude<Marca, ''>) => setMarcas((ms) => ms.map((m, j) => (j === i ? (m === v ? '' : v) : m)))
   const hechos = marcas.filter(Boolean).length
   const faltan = ITEMS.filter((_, i) => marcas[i] === 'falta')
+  const frenan = faltan.filter(frena)
   const dudas = ITEMS.filter((_, i) => marcas[i] === 'duda')
-  const sugerida: DecisionRevision = faltan.length ? 'pedir' : dudas.length ? 'consulta' : 'aprobar'
+  const sugerida: DecisionRevision = frenan.length ? 'pedir' : dudas.length ? 'consulta' : 'aprobar'
   const decision = elegida || sugerida
   const opcion = OPCIONES.find((o) => o.id === decision) ?? OPCIONES[0]
   const sugerido = `Hola ${c.profesional.nombre}, para ${t ? `el trabajo de la ${piezasDe(t)}` : 'el caso'}${c.paciente ? ` de ${c.paciente}` : ''} (${c.codigo}) nos falta: ${faltan.map((f) => f.toLowerCase()).join(', ') || 'un dato'}. ¿Nos lo podés mandar? El caso queda en espera hasta que llegue.`
@@ -403,8 +410,8 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
   // Las mismas reglas que el backend: hay que revisar todos los puntos y no se aprueba con algo en "Falta".
   const motivoBloqueo = sinTerminar.length
     ? `Marcá los ${total} puntos para decidir. Falta revisar: ${sinTerminar.join(', ').toLowerCase()}.`
-    : decision === 'aprobar' && faltan.length
-      ? `No se aprueba con puntos en "Falta" (${faltan.join(', ').toLowerCase()}). Pedilos o aprobá con nota técnica.`
+    : decision === 'aprobar' && frenan.length
+      ? `No se aprueba con puntos en "Falta" (${frenan.join(', ').toLowerCase()}). Pedilos o aprobá con nota técnica.`
       : decision === 'pedir' && !mensaje.trim()
         ? 'Escribí qué le pedís al odontólogo.'
         : ''
@@ -416,6 +423,12 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
   const llego = useMutation({
     mutationFn: () => pedir(api.POST('/api/casos/{id}/revision/llego', { params: { path: { id: c.id } } })),
     onSuccess: refrescar,
+  })
+
+  // La orden en papel no se pide al crear el caso (se carga en una computadora): la foto se saca acá, con el celular.
+  const subirOrden = useMutation({
+    mutationFn: (f: File) => subirArchivo(c.id, f, { tipo: 'orden', categoria: 'Orden en papel' }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: ['archivos', c.id] }),
   })
 
   const confirmar = () => {
@@ -445,7 +458,8 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
 
   const cuenta = { ok: marcas.filter((m) => m === 'ok').length, falta: faltan.length, duda: dudas.length }
   const listaArchivos = (archivos.data ?? []).filter((a) => a.estado === 'listo')
-  const datos = datosRevision(c, estado, listaArchivos.length, nombre)
+  const conFotoOrden = listaArchivos.some((a) => a.tipo === 'orden' || /orden/i.test(a.categoria))
+  const datos = datosRevision(c, estado, listaArchivos.length, conFotoOrden, nombre)
   const marcasCabecera: Marca[] = revision ? (revision.items.map((x) => x.marca) as Marca[]) : marcas
 
   return (
@@ -481,6 +495,7 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
           decidido={revision?.decision}
           verArchivos={verArchivos}
           onVerArchivos={() => setVerArchivos(!verArchivos)}
+          fotoOrden={archivos.data && !conFotoOrden && yo?.permisos.includes('comentar') ? { subir: (f) => subirOrden.mutate(f), subiendo: subirOrden.isPending, error: subirOrden.error?.message } : undefined}
           acciones={
             <>
               <Button variant="secondary" className="min-h-10 px-3.5 text-[14px]" asChild>
@@ -489,7 +504,7 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
                   Ver la ficha
                 </Link>
               </Button>
-              <Button variant="ink" className="min-h-10 px-3.5 text-[14px]" asChild>
+              <Button variant="primary" className="min-h-10 px-3.5 text-[14px]" asChild>
                 <a
                   href="#conversacion"
                   onClick={(e) => {
@@ -665,7 +680,7 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
 
             {revision ? (
               <div className="grid gap-4" role="status">
-                <div data-tono={RESULTADO[revision.decision].tono} className="boton-tono grid gap-1 rounded-[18px] p-4">
+                <div data-tono={RESULTADO[revision.decision].tono} className="boton-decision grid gap-1 rounded-[18px] p-4">
                   <strong className="display text-[21px] leading-tight font-semibold">{RESULTADO[revision.decision].titulo}</strong>
                   <span className="text-white/92">{RESULTADO[revision.decision].detalle}</span>
                   <span className="font-mono text-[12px] text-white/80">
@@ -694,7 +709,7 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
                 )}
                 {llego.error && <Aviso>{llego.error.message}</Aviso>}
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="ink" asChild>
+                  <Button variant="primary" asChild>
                     <Link to="/revision">
                       Volver a la bandeja <ArrowRight aria-hidden className="size-4" />
                     </Link>
@@ -766,7 +781,7 @@ function RevisionCaso({ c, estado }: { c: Caso; estado: EstadoRevision }) {
                 )}
                 {c.cambio_pendiente && <Aviso>Hay un cambio de ficha sin confirmar: primero tiene que leerlo Revisión técnica, desde el caso.</Aviso>}
                 {revisar.error && <Aviso>{revisar.error.message}</Aviso>}
-                <button type="button" data-tono={opcion.tono} disabled={!!motivoBloqueo || revisar.isPending || total === 0} onClick={confirmar} className="boton-tono flex min-h-[58px] w-full items-center justify-between rounded-[18px] px-5 text-[17px] font-semibold disabled:pointer-events-none disabled:opacity-45">
+                <button type="button" data-tono={opcion.tono} disabled={!!motivoBloqueo || revisar.isPending || total === 0} onClick={confirmar} className="boton-decision flex min-h-[58px] w-full items-center justify-between rounded-[18px] px-5 text-[18px] font-semibold disabled:pointer-events-none disabled:opacity-45">
                   {revisar.isPending ? 'Guardando…' : BOTON[decision]}
                   <ArrowRight aria-hidden className="flecha size-5" />
                 </button>

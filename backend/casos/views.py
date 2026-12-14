@@ -231,6 +231,7 @@ class CasoSerializer(serializers.ModelSerializer):
             'llega_impresion',
             'segundos_carga',
             'ficha_por_completar',
+            'por_confirmar',
             'semaforo',
             'trabajos',
         ]
@@ -301,6 +302,7 @@ class CasoNuevoSerializer(serializers.Serializer):
     llega_impresion = serializers.BooleanField(required=False, default=False)
     segundos_carga = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=0)
     pasar_a_revision = serializers.BooleanField(required=False, default=False)
+    por_confirmar = serializers.BooleanField(required=False, default=False, help_text='Lo cargó el odontólogo.')
     urgente = serializers.BooleanField(required=False, default=False)
     urgente_motivo = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
     urgente_con_recargo = serializers.BooleanField(required=False, default=False)
@@ -320,6 +322,10 @@ class CasoNuevoSerializer(serializers.Serializer):
         if fecha is not None and fecha < timezone.localdate():
             raise serializers.ValidationError({'fecha_prometida': ['La fecha prometida ya pasó.']})
         validar_horario(self.context['laboratorio'], fecha, datos.get('hora_despacho'))
+        if datos.get('por_confirmar') and (datos.get('pasar_a_revision') or datos.get('urgente')):
+            raise serializers.ValidationError(
+                {'por_confirmar': ['Un pedido por confirmar no pasa a revisión ni entra como urgente.']}
+            )
         return datos
 
 
@@ -533,6 +539,30 @@ class QuitarUrgenteView(LaboratorioScopedMixin, APIView):
     @extend_schema(request=None, responses=CasoSerializer)
     def post(self, request, pk):
         servicios.quitar_urgente(request, self.get_scoped_object(request, Caso, pk=pk))
+        return Response(CasoSerializer(get_caso(self, request, pk)).data)
+
+
+class ConfirmarPedidoSerializer(serializers.Serializer):
+    fecha_prometida = serializers.DateField(required=False, allow_null=True, default=None)
+    hora_despacho = serializers.TimeField(required=False, allow_null=True, default=None)
+
+    def validate(self, datos):
+        fecha = datos['fecha_prometida']
+        if fecha is not None and fecha < timezone.localdate():
+            raise serializers.ValidationError({'fecha_prometida': ['La fecha prometida ya pasó.']})
+        validar_horario(self.context['laboratorio'], fecha, datos['hora_despacho'])
+        return datos
+
+
+class ConfirmarPedidoView(LaboratorioScopedMixin, APIView):
+    """Recepción toma el pedido que cargó el odontólogo (D30)."""
+
+    @extend_schema(request=ConfirmarPedidoSerializer, responses=CasoSerializer)
+    def post(self, request, pk):
+        caso = self.get_scoped_object(request, Caso, pk=pk)
+        datos = ConfirmarPedidoSerializer(data=request.data, context={'laboratorio': self.get_laboratorio(request)})
+        datos.is_valid(raise_exception=True)
+        servicios.confirmar_pedido(request, caso, **datos.validated_data)
         return Response(CasoSerializer(get_caso(self, request, pk)).data)
 
 

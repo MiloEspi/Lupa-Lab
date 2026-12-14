@@ -1,6 +1,6 @@
 /** Tipos de trabajo: cuánto tarda cada uno al lado de lo que se promete, y escaneo al lado de impresión. */
 import { Layers, ScanLine } from 'lucide-react'
-import { COLOR, dias, entero, pct, type Indicadores } from './datos'
+import { COLOR, colorTipo, dias, entero, pct, type Indicadores } from './datos'
 import { Luces, Marca, Seccion, Tabla, Vacio } from './piezas'
 import { ProbarPlazo } from './plazo'
 
@@ -32,7 +32,7 @@ function Plazos({ tipos }: { tipos: Tipo[] }) {
                 <Marca
                   etiqueta={`${t.nombre}: la mitad sale en ${dias(t.dias_mediana)}; 85 de cada 100, en ${dias(t.dias_p85)}. Se prometen ${dias(t.dias_prometidos)}.`}
                   className="!absolute h-3.5 min-w-3.5 rounded-full"
-                  style={{ left: en(t.dias_mediana), width: en(t.dias_p85 - t.dias_mediana), background: t.color }}
+                  style={{ left: en(t.dias_mediana), width: en(t.dias_p85 - t.dias_mediana), background: colorTipo(t.color) }}
                 />
                 {t.dias_prometidos != null && <span aria-hidden className="pointer-events-none absolute h-6 w-[3px] -translate-x-1/2 rounded bg-ink ring-2 ring-sf" style={{ left: en(t.dias_prometidos) }} />}
               </span>
@@ -116,7 +116,7 @@ export function Trabajos({ d }: { d: Indicadores }) {
           clave={(t) => t.familia}
           inicial={{ id: 'e', desc: true }}
           columnas={[
-            { id: 'n', titulo: 'Tipo', celda: (t) => <span className="inline-flex items-center gap-2 font-semibold"><span aria-hidden className="size-2.5 flex-none rounded-full" style={{ background: t.color }} />{t.nombre}</span> },
+            { id: 'n', titulo: 'Tipo', celda: (t) => <span className="inline-flex items-center gap-2 font-semibold"><span aria-hidden className="size-2.5 flex-none rounded-full" style={{ background: colorTipo(t.color) }} />{t.nombre}</span> },
             { id: 'e', titulo: 'Entregados', celda: (t) => entero(t.entregados), orden: (t) => t.entregados, numero: true },
             { id: 'a', titulo: 'En fecha', celda: (t) => pct(t.a_tiempo), orden: (t) => t.a_tiempo, numero: true },
             { id: 'm', titulo: 'Tarda', celda: (t) => dias(t.dias_mediana), orden: (t) => t.dias_mediana, numero: true },

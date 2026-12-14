@@ -76,6 +76,7 @@ api = [
     path('casos/rapida', vr.AltaRapidaView.as_view()),
     path('planes', vp.PlanesView.as_view()),
     path('casos/<uuid:pk>', cs.CasoView.as_view()),
+    path('casos/<uuid:pk>/confirmar-pedido', cs.ConfirmarPedidoView.as_view()),
     path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/avanzar', cs.AvanzarView.as_view()),
     path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/iniciar', cs.IniciarView.as_view()),
     path('casos/<uuid:pk>/trabajos/<uuid:trabajo>/problema', cs.ProblemaView.as_view()),

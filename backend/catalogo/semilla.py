@@ -402,12 +402,29 @@ D_REPARACION = ['Qué se rompió', 'Fotos']
 D_3D = ['Archivo', 'Cantidad', 'Material']
 D_TITANIO = ['Pieza o arcada', 'Marca y conexión', 'Escaneo']
 
+# En qué rama del alta va cada familia (hipótesis hasta confirmarla con el laboratorio).
+CATEGORIAS = {
+    'Pernos': 'fija',
+    'Incrustaciones': 'fija',
+    'Coronas metalocerámicas': 'fija',
+    'Coronas libres de metal': 'fija',
+    'Carillas': 'fija',
+    'Implantes': 'implantes',
+    'Prótesis híbrida': 'implantes',
+    'Estructuras en titanio': 'implantes',
+    'Rodete de registro': 'removible',
+    'Prótesis de acrílico': 'removible',
+    'Prótesis de nylon (Deflex)': 'removible',
+    'Prótesis de cromo': 'removible',
+    'PPR fresadas en PMMA': 'removible',
+}
+
 # Cada familia sigue una sección del tarifario. Una familia tiene una ruta por defecto; un
 # ítem puede traer la suya como cuarto elemento (si no, usa la de la familia).
 # nombre, letra, color, ruta, checklist, datos, días mínimos, [(ítem, código, materiales[, ruta])]
 FAMILIAS = [
     (
-        'Prótesis fija',
+        'Pernos',
         'F',
         '#7A5C2E',
         COLADO,
@@ -702,7 +719,14 @@ def cargar_catalogo(laboratorio):
         for nombre, items in CHECKLISTS.items()
     }
     for orden, (nombre, letra, color, ruta, checklist, datos, dias, items) in enumerate(FAMILIAS):
-        familia = Familia.objects.create(laboratorio=laboratorio, nombre=nombre, letra=letra, color=color, orden=orden)
+        familia = Familia.objects.create(
+            laboratorio=laboratorio,
+            nombre=nombre,
+            letra=letra,
+            color=color,
+            orden=orden,
+            categoria=CATEGORIAS.get(nombre, 'otros'),
+        )
         for item, codigo, materiales, *ruta_propia in items:
             ItemCatalogo.objects.create(
                 laboratorio=laboratorio,

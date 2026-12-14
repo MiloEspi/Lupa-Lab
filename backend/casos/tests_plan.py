@@ -349,6 +349,16 @@ def test_todo_el_equipo_ve_todos_los_planes(equipo, crear):
     _planes(equipo['tele'], esperado=403)
 
 
+def test_el_plan_dice_donde_esta_hoy_el_trabajo(equipo, crear):
+    # Pedro toma el Sinterizado, que todavía no le llegó: el trabajo sigue en el Fresado.
+    caso, trabajo = crear()
+    _con_hora(trabajo, FRESADO, 2, equipo['juan'].membresia)
+    _tomar(equipo['pedro'], caso, trabajo, orden=SINTERIZADO, para=_en(3))
+    item = _de(_planes(equipo['rita']), equipo['pedro'])['items'][0]
+    assert (item['etapa'], item['esta_en']) == ('Sinterizado', 'Fresado')
+    assert item['esta_con'] == equipo['juan'].membresia.usuario.nombre_visible
+
+
 def test_el_plan_trae_tambien_lo_que_ya_termino_hoy(equipo, crear):
     caso, trabajo = crear(en=FRESADO)
     _tomar(equipo['pedro'], caso, trabajo)

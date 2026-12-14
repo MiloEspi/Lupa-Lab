@@ -306,11 +306,13 @@ def planes(laboratorio, quien_mira, ahora=None):
         .exclude(trabajo__caso__estado=Caso.Estado.CANCELADO)
         .filter(pendientes | hechas_hoy)
         .select_related('trabajo__caso', 'trabajo__item__familia')
-        .prefetch_related('trabajo__caso__trabajos__item__familia', 'compromisos')
+        .prefetch_related('trabajo__caso__trabajos__item__familia', 'trabajo__etapas__asignada_a__usuario', 'compromisos')
     )
     por_persona = {}
     for etapa in etapas:
         trabajo, caso = etapa.trabajo, etapa.trabajo.caso
+        # Dónde está hoy el trabajo: la etapa del plan es la que le toca a la persona, que puede no haber llegado.
+        actual = next((e for e in trabajo.etapas.all() if e.estado == EtapaTrabajo.Estado.EN_CURSO), None)
         primero = next(
             (c for c in etapa.compromisos.all() if c.vigente and c.membresia_id == etapa.asignada_a_id), None
         )
@@ -325,6 +327,8 @@ def planes(laboratorio, quien_mira, ahora=None):
                 'color_familia': trabajo.item.familia.color,
                 'pieza': _piezas(trabajo),
                 'etapa': etapa.nombre,
+                'esta_en': actual.nombre if actual is not None else None,
+                'esta_con': _nombre(actual.asignada_a) if actual is not None and actual.asignada_a_id else None,
                 'estado': etapa.estado,
                 'para': etapa.compromiso,
                 'iniciada': etapa.iniciada_en is not None,

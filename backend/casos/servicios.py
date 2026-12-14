@@ -39,6 +39,11 @@ class EnEspera(APIException):
     default_detail = 'El caso está en espera del odontólogo: avanza cuando llegue lo que se pidió.'
 
 
+class PorConfirmar(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'El pedido lo cargó el odontólogo: primero lo tiene que confirmar Recepción.'
+
+
 class CasoPausado(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = 'El caso está pausado: Recepción lo tiene que reanudar para que siga.'
@@ -112,6 +117,28 @@ def crear_caso(
     return caso
 
 
+@transaction.atomic
+def confirmar_pedido(request, caso, *, fecha_prometida=None, hora_despacho=None):
+    """Recepción toma el pedido que cargó el odontólogo: puede mover la fecha que pidió, y
+    el caso pasa a Revisión técnica."""
+    exigir(request.membresia, Accion.CREAR_CASO, 'Los pedidos los confirma Recepción.')
+    caso = Caso.objects.select_for_update().get(pk=caso.pk)
+    _exigir_abierto(caso)
+    if not caso.por_confirmar:
+        raise ValidationError({'detail': 'Este pedido ya está confirmado.'})
+    caso.por_confirmar = False
+    if fecha_prometida is not None:
+        caso.fecha_prometida, caso.hora_despacho = fecha_prometida, hora_despacho
+    caso.save(update_fields=['por_confirmar', 'fecha_prometida', 'hora_despacho', 'actualizado'])
+    calcular_vencimientos(caso)
+    registrar(request, 'pedido_confirmado', caso, despues={'fecha_prometida': str(caso.fecha_prometida or '')})
+    for trabajo in caso.trabajos.all():
+        actual = trabajo.etapa_actual
+        if actual is not None and actual.rol == Rol.RECEPCION and puede_avanzar_etapa(request.membresia, actual):
+            avanzar(request, trabajo)
+    return caso
+
+
 def _exigir_abierto(caso):
     if caso.estado != Caso.Estado.ABIERTO:
         raise ValidationError({'detail': f'El caso está {caso.get_estado_display().lower()}: no se puede cambiar.'})
@@ -125,6 +152,8 @@ def avanzar(request, trabajo, *, desde_revision=False):
     no, "Falta" no frenaría nada."""
     caso = Caso.objects.select_for_update().get(pk=trabajo.caso_id)
     _exigir_abierto(caso)
+    if caso.por_confirmar:
+        raise PorConfirmar()
     if caso.cambio_pendiente_id:
         raise CambioSinConfirmar()
     if caso.en_espera:
@@ -167,6 +196,8 @@ def iniciar_etapa(request, trabajo):
     (o Supervisión) y no con un cambio sin confirmar ni en espera del odontólogo."""
     caso = Caso.objects.select_for_update().get(pk=trabajo.caso_id)
     _exigir_abierto(caso)
+    if caso.por_confirmar:
+        raise PorConfirmar()
     if caso.cambio_pendiente_id:
         raise CambioSinConfirmar()
     if caso.en_espera:
@@ -670,6 +701,16 @@ def en_revision(caso):
     return trabajos, items
 
 
+#: Puntos del checklist que se marcan y quedan registrados, pero en "Falta" no impiden aprobar:
+#: la orden firmada puede llegar después (D20). Si el laboratorio le cambia el texto al punto,
+#: vuelve a frenar como cualquier otro. La pantalla repite la regla en pantallas/revision.tsx.
+NO_FRENAN = {'orden firmada'}
+
+
+def _frena(texto):
+    return texto.strip().lower() not in NO_FRENAN
+
+
 def _lista(textos):
     return ', '.join(textos).lower()
 
@@ -678,8 +719,9 @@ def _lista(textos):
 def revisar(request, caso, *, marcas, decision, mensaje=''):
     """
     Cierra una pasada de la revisión técnica. Reglas: se marcan todos los puntos; con algo
-    en "Falta" no se aprueba (se pide o se aprueba con nota técnica); "pedir" deja el caso
-    en espera y el mensaje en la conversación (lo manda una persona por WhatsApp, D15).
+    en "Falta" no se aprueba (se pide o se aprueba con nota técnica), salvo los puntos de
+    NO_FRENAN; "pedir" deja el caso en espera y el mensaje en la conversación (lo manda una
+    persona por WhatsApp, D15).
     """
     exigir(request.membresia, Accion.REVISAR, 'La revisión técnica la hace Revisión técnica.')
     caso = Caso.objects.select_for_update().get(pk=caso.pk)
@@ -699,9 +741,10 @@ def revisar(request, caso, *, marcas, decision, mensaje=''):
         raise ValidationError({'marcas': [f'Marcá todos los puntos. Falta revisar: {_lista(sin_marcar)}.']})
     faltan = [t for t, m in pares if m == RevisionTecnica.Marca.FALTA]
     dudas = [t for t, m in pares if m == RevisionTecnica.Marca.DUDA]
-    if decision == RevisionTecnica.Decision.APROBAR and faltan:
+    frenan = [t for t in faltan if _frena(t)]
+    if decision == RevisionTecnica.Decision.APROBAR and frenan:
         raise ValidationError(
-            {'decision': [f'No se aprueba con puntos en "Falta" ({_lista(faltan)}). Pedilos o aprobá con nota.']}
+            {'decision': [f'No se aprueba con puntos en "Falta" ({_lista(frenan)}). Pedilos o aprobá con nota.']}
         )
     mensaje = mensaje.strip()
     pedir = decision == RevisionTecnica.Decision.PEDIR

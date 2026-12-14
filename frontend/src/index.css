@@ -174,6 +174,16 @@ body {
   box-shadow: inset 0 1px 2px rgb(24 32 44 / .05), 0 0 0 4px color-mix(in srgb, var(--ac) 18%, transparent);
 }
 
+/* Campo con su nombre adentro (ver components/ui/field.tsx): se lee como una ficha del caso. */
+.campo-nombre { display: grid; align-content: center; gap: 1px; min-height: 60px; padding: 8px 14px; cursor: text; }
+.campo-nombre > .nombre { font-size: 13px; line-height: 1.3; font-weight: 500; color: var(--ink2); }
+.campo-nombre:focus-within > .nombre { color: var(--acT); }
+.campo-nombre > input, .campo-nombre > textarea { width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; font-size: 16px; font-weight: 600; color: var(--ink); outline: none; }
+.campo-nombre > textarea { font-weight: 400; line-height: 1.5; }
+.campo-nombre > ::placeholder { font-weight: 400; color: var(--ink3); }
+.campo-nombre[data-error="true"] { border-color: var(--ba); }
+.campo-nombre[data-falta="true"] { border-style: dashed; border-color: var(--wa); }
+
 /* ---------------------------------------------------------------------------------------------
    Chips y piezas: relieve, elevación al pasar el mouse y un "pop" al elegirlos.
    --------------------------------------------------------------------------------------------- */
@@ -192,12 +202,18 @@ body {
   box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 10px 18px -10px color-mix(in srgb, var(--ac) 65%, transparent);
 }
 .chip:active { transform: translateY(0) scale(.96); }
+/* Elegido: fondo suave, borde del color y una tilde en la esquina (el color solo no alcanza para leerlo). */
 .chip[aria-pressed="true"], .chip[aria-checked="true"] {
-  color: var(--acI);
-  border-color: color-mix(in srgb, var(--ac) 75%, black);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 84%, white), var(--ac) 55%, color-mix(in srgb, var(--ac) 88%, black));
-  box-shadow: 0 1px 0 rgb(255 255 255 / .4) inset, 0 -1px 0 rgb(0 0 0 / .18) inset, 0 10px 20px -8px var(--ac), 0 0 0 4px color-mix(in srgb, var(--ac) 18%, transparent);
+  color: var(--acT);
+  border-color: var(--ac);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acS) 60%, white), var(--acS));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 0 0 1px var(--ac), 0 10px 20px -12px var(--ac);
   animation: pop .38s cubic-bezier(.34, 1.56, .64, 1);
+}
+.chip[aria-pressed="true"]:not([data-sin-tilde])::after, .chip[aria-checked="true"]:not([data-sin-tilde])::after {
+  content: ""; position: absolute; top: -7px; right: -5px; width: 20px; height: 20px; border-radius: 9999px; pointer-events: none;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 10.4 2.7 2.6L14 7.4'/%3E%3C/svg%3E") center / 100%, var(--ac);
+  box-shadow: 0 0 0 2px var(--sf), 0 4px 8px -3px var(--ac);
 }
 @keyframes pop { 0% { transform: scale(.88); } 100% { transform: scale(1); } }
 
@@ -272,19 +288,19 @@ body {
 .opcion[aria-checked="true"] .opcion-sub { color: rgb(255 255 255 / .92); }
 
 /* Botón que toma el color de la decisión elegida */
-.boton-tono {
+.boton-decision {
   --t: var(--ok);
   color: #fff;
   background: linear-gradient(180deg, color-mix(in srgb, var(--t) 90%, white), var(--t) 55%, color-mix(in srgb, var(--t) 84%, black));
   box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 -1px 0 rgb(0 0 0 / .18) inset, 0 16px 28px -14px var(--t);
   transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s, background .3s, filter .2s;
 }
-.boton-tono:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 22px 34px -14px var(--t); }
-.boton-tono:active:not(:disabled) { transform: translateY(0) scale(.99); }
-.boton-tono[data-tono="wa"] { --t: var(--wa); }
-.boton-tono[data-tono="ba"] { --t: var(--ba); }
-.boton-tono .flecha { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
-.boton-tono:hover:not(:disabled) .flecha { transform: translateX(5px); }
+.boton-decision:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 22px 34px -14px var(--t); }
+.boton-decision:active:not(:disabled) { transform: translateY(0) scale(.99); }
+.boton-decision[data-tono="wa"] { --t: var(--wa); }
+.boton-decision[data-tono="ba"] { --t: var(--ba); }
+.boton-decision .flecha { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.boton-decision:hover:not(:disabled) .flecha { transform: translateX(5px); }
 
 /* Fila del checklist: se tiñe con el estado y tiene una barra de color a la izquierda. */
 .fila-check {
@@ -303,23 +319,26 @@ body {
 .fila-check .burbuja { animation: pop .4s cubic-bezier(.34, 1.56, .64, 1); }
 
 /* Pieza dental seleccionable (ver selector-piezas.tsx) */
+/* Cada pieza es su diente, con el número del lado de la corona. El número es texto: se lee sin depender del dibujo. */
 .pieza {
-  position: relative;
-  border: 1px solid color-mix(in srgb, var(--ctl) 80%, transparent);
-  border-radius: 11px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sf) 92%, white), color-mix(in srgb, var(--sf) 50%, var(--bg2)));
-  box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 3px 5px -2px rgb(24 32 44 / .2);
-  color: var(--ink2);
-  transition: transform .12s ease-out, box-shadow .2s, background .2s, color .2s, border-color .2s;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 0; flex-basis: 0; padding: 3px 0; border-radius: 12px;
+  transition: transform .12s ease-out, background .2s;
   will-change: transform;
 }
-.pieza:hover { color: var(--ink); border-color: var(--acT); }
-.pieza[aria-pressed="true"] {
-  color: var(--acI);
-  border-color: color-mix(in srgb, var(--ac) 78%, black);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 82%, white), var(--ac) 50%, color-mix(in srgb, var(--ac) 86%, black));
-  box-shadow: 0 1px 0 rgb(255 255 255 / .4) inset, 0 12px 22px -8px var(--ac), 0 0 0 4px color-mix(in srgb, var(--ac) 20%, transparent);
-}
+.pieza[data-abajo] { flex-direction: column-reverse; }
+.pieza .numero { border-radius: 99px; padding: 1px 5px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--ink); }
+.pieza .diente { width: 100%; height: 54px; }
+.diente { overflow: visible; }
+.diente path { stroke: color-mix(in srgb, var(--ctl) 75%, var(--ink2)); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: fill .2s, stroke .2s; }
+.diente .raiz { fill: color-mix(in srgb, var(--wa) 12%, var(--sf)); }
+.diente .corona { fill: white; }
+.pieza:hover .corona { fill: var(--acS); }
+.pieza:hover .diente path, .pieza[aria-pressed="true"] .diente path, [data-on="true"] > .diente path { stroke: var(--ac); }
+.pieza[aria-pressed="true"] .corona, [data-on="true"] > .diente .corona { fill: var(--ac); }
+.pieza[aria-pressed="true"] .raiz { fill: var(--acS); }
+.pieza[aria-pressed="true"] .numero { background: var(--ac); color: var(--acI); }
+.pieza[aria-pressed="true"] .diente { filter: drop-shadow(0 5px 7px color-mix(in srgb, var(--ac) 45%, transparent)); }
 
 /* Botón de la ficha lateral y varios */
 .brillo-borde { position: relative; }

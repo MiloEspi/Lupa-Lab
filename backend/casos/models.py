@@ -59,8 +59,8 @@ class Caso(ModeloDeLaboratorio):
         CAJA = 'caja', 'Viene con la caja'
         DIGITAL = 'digital', 'La cargó el odontólogo'
 
-    #: La orden firmada es obligación legal (Decreto 1630/71). En papel la transcribe
-    #: recepción mirando la foto (D20); la foto va como archivo de tipo "orden".
+    #: La orden firmada no frena el alta del caso (D20): la foto se suma después, en Revisión
+    #: y con el celular, como archivo de tipo "orden".
     orden_origen = models.CharField(max_length=10, choices=OrigenOrden.choices, blank=True, default='')
     orden_numero = models.CharField(max_length=30, blank=True)
     orden_fecha = models.DateField(null=True, blank=True)
@@ -72,6 +72,8 @@ class Caso(ModeloDeLaboratorio):
     #: Alta rápida (S14e): entró con lo mínimo (odontólogo, trabajo, pieza, día) y falta el resto de
     #: la ficha. No frena: Recepción la completa cuando llega la impresión (`rapida.completar_ficha`).
     ficha_por_completar = models.BooleanField(default=False)
+    #: Lo cargó el odontólogo (D30) y Recepción todavía no lo confirmó: no avanza hasta entonces.
+    por_confirmar = models.BooleanField(default=False)
     #: La última versión que nadie confirmó todavía. Mientras haya una, el caso no avanza
     #: ("cambio sin confirmar" no es un estado: es una marca que frena en cualquier etapa).
     cambio_pendiente = models.ForeignKey(

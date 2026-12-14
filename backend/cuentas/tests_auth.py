@@ -44,6 +44,17 @@ def test_contrasena_incorrecta_da_el_mismo_error_que_mail_inexistente(cliente, r
     assert mal.json() == nadie.json()
 
 
+def test_limite_por_cuenta_aunque_cambie_la_ip(cliente, recepcion, crear_persona, laboratorio):
+    def probar(email, n):
+        datos = {'email': email, 'password': 'otra-cosa-123'}
+        return cliente.post('/api/auth/ingresar', datos, format='json', HTTP_X_FORWARDED_FOR=f'10.0.0.{n}').status_code
+
+    assert [probar('rita@lab-a.test', n) for n in range(20)] == [400] * 20
+    assert probar('RITA@lab-a.test', 99) == 429
+    # A otra persona no la afecta.
+    assert probar('ada@lab-a.test', 100) == 400
+
+
 def test_dado_de_baja_no_entra(cliente, laboratorio, crear_persona):
     baja = crear_persona(laboratorio, 'baja@lab-a.test', [Rol.CAD], activa=False)
     respuesta = cliente.post('/api/auth/ingresar', {'email': baja.usuario.email, 'password': PASSWORD}, format='json')

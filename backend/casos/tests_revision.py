@@ -100,6 +100,20 @@ def test_falta_no_deja_aprobar(equipo, caso):
     assert _etapa(equipo['revision'], caso) == 'Revisión técnica'
 
 
+def test_sin_la_orden_firmada_se_aprueba_y_queda_registrado(equipo, caso):
+    checklist = _estado(equipo['revision'], caso)['checklist']
+    marcas = ['falta' if t == 'Orden firmada' else 'ok' for t in checklist]
+    assert 'falta' in marcas
+    # Si además falta otra cosa, frena esa y solo esa.
+    r = _revisar(equipo['revision'], caso, ['falta', *marcas[1:]], 'aprobar')
+    assert r.status_code == 400
+    assert 'orden firmada' not in r.json()['decision'][0]
+    r = _revisar(equipo['revision'], caso, marcas, 'aprobar')
+    assert r.status_code == 201, r.content
+    assert _etapa(equipo['revision'], caso) == 'Diseño exocad'
+    assert 'Falta: orden firmada' in Mensaje.objects.get(caso_id=caso['id'], tipo='sistema').texto
+
+
 def test_con_falta_se_puede_aprobar_con_nota_tecnica(equipo, caso):
     checklist = _estado(equipo['revision'], caso)['checklist']
     marcas = ['ok'] * len(checklist)

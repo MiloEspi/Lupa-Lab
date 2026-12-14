@@ -1,4 +1,4 @@
-import { Box, Download, Eye, EyeOff, Layers, Lock, MapPinPlus, PanelRightClose, PanelRightOpen, Upload } from 'lucide-react'
+import { Box, Download, Eye, EyeOff, Layers, Lock, MapPinPlus, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { descargarMalla, descargarVersion, useEscaneo, type ArchivoCaso, type NotaCaso } from '../lib/escaneo'
 import { cn } from '../lib/utils'
@@ -9,11 +9,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { VisorReal, extDe, type CapaDef, type EstiloCapa, type Vista } from './VisorReal'
 
 const FORMATOS = ['stl', 'ply', 'obj']
-const VISTAS: { id: Vista; label: string }[] = [
-  { id: 'inferior', label: 'Arcada inferior' },
-  { id: 'superior', label: 'Superior' },
-  { id: 'mordida', label: 'Mordida' },
-]
 // Un color por versión para distinguirlas cuando se superponen.
 const TINTES = ['#6FA8E8', '#EFC98A', '#6FCFB8', '#C79BE8', '#EE9F9F']
 const CATEGORIAS = ['Arcada inferior', 'Arcada superior', 'Mordida', 'Muñón / preparación']
@@ -300,7 +295,7 @@ export function PanelEscaneo({
                   </div>
                 ) : (
                   <div className={cn('flex items-start gap-1 rounded-[14px] border transition', on ? 'border-ac bg-acS' : 'border-ln bg-sf hover:bg-sf2')}>
-                    <button type="button" aria-pressed={on} onClick={() => setNotaSel(n.n)} className="flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2.5 text-left">
+                    <button type="button" aria-pressed={on} onClick={() => (setNotaSel(n.n), setNotasVisibles(true))} className="flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2.5 text-left">
                       <span aria-hidden className="grid size-[26px] shrink-0 place-items-center rounded-[50%_50%_50%_4px] bg-ac text-[13px] font-bold text-acI">{n.n}</span>
                       <span className="grid gap-0.5">
                         <span className="text-[15px]">{n.texto}</span>
@@ -345,27 +340,17 @@ export function PanelEscaneo({
       </TabsContent>
 
       <TabsContent value="capas" className="grid gap-2.5">
-        {puedeComparar && (
-          <div className="grid gap-2 rounded-[14px] bg-sf2 p-3">
-            <Button variant={comparar ? 'primary' : 'secondary'} aria-pressed={comparar} onClick={alternarComparar} className="w-full">
-              <Layers aria-hidden className="size-4" />
-              {comparar ? 'Dejar de comparar' : 'Comparar versiones'}
-            </Button>
-            {comparar ? (
-              <fieldset className="m-0 grid gap-1 border-0 p-0">
-                <legend className="mb-1 text-[13px] font-semibold text-ink2">Versiones a superponer</legend>
-                {archivos.map((a) => (
-                  <label key={a.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-1 hover:bg-sf">
-                    <input type="checkbox" className="size-5 accent-ac" checked={seleccion.includes(a.id)} onChange={() => alternarVersion(a.id)} />
-                    <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-ink3/40" style={{ background: TINTES[a.version % TINTES.length] }} />
-                    <span className="min-w-0 flex-1 truncate text-[14px]">{a.tipo === 'inicial' ? 'Escaneo inicial' : `v${a.version} · ${a.nombre}`}</span>
-                  </label>
-                ))}
-              </fieldset>
-            ) : (
-              <p className="m-0 text-[13px] text-ink3">Apila las versiones en el mismo lugar: bajá la opacidad de una capa para ver la que está debajo.</p>
-            )}
-          </div>
+        {enComparacion && (
+          <fieldset className="m-0 grid gap-1 rounded-[14px] border-0 bg-sf2 p-3">
+            <legend className="float-left mb-1 w-full text-[13px] font-semibold text-ink2">Versiones a superponer</legend>
+            {archivos.map((a) => (
+              <label key={a.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[12px] px-1 hover:bg-sf">
+                <input type="checkbox" className="size-5 accent-ac" checked={seleccion.includes(a.id)} onChange={() => alternarVersion(a.id)} />
+                <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-ink3/40" style={{ background: TINTES[a.version % TINTES.length] }} />
+                <span className="min-w-0 flex-1 truncate text-[14px]">{a.tipo === 'inicial' ? 'Escaneo inicial' : `v${a.version} · ${a.nombre}`}</span>
+              </label>
+            ))}
+          </fieldset>
         )}
 
         <ul className="m-0 grid list-none gap-2 p-0" aria-label="Capas del escaneo">
@@ -555,7 +540,18 @@ export function PanelEscaneo({
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
         {pildoras ?? <h2 className="m-0 text-[18px] font-semibold">{titulo}</h2>}
-        {!compacto && <Segmented<Vista> label="Qué arcada ver" value={vista} onChange={setVista} options={VISTAS} className="flex-[0_1_380px]" />}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {puedeComparar && (
+            <Button variant={comparar ? 'primary' : 'secondary'} aria-pressed={comparar} title="Apila las versiones en el mismo lugar para ver qué cambió" className="min-h-10" onClick={alternarComparar}>
+              <Layers aria-hidden className="size-4" />
+              {comparar ? 'Dejar de comparar' : compacto ? 'Comparar' : 'Comparar versiones'}
+            </Button>
+          )}
+          <Button variant="secondary" className="min-h-10" title="Descargar para abrir en exocad" onClick={() => void bajar()}>
+            <Download aria-hidden className="size-4" />
+            {compacto ? 'Descargar' : 'Descargar para exocad'}
+          </Button>
+        </div>
       </div>
 
       {permitirVersiones && !compacto && (
@@ -629,37 +625,18 @@ export function PanelEscaneo({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
-        <span className={cn('min-w-0 flex-[1_1_300px] text-ink2', compacto && !enComparacion && 'sr-only')}>
-          {enComparacion ? (
-            <>Comparando {versionesVistas.length} {versionesVistas.length === 1 ? 'versión' : 'versiones'} apiladas. Cada una tiene su color; ajustá la opacidad en la pestaña Capas.</>
-          ) : activo.tipo === 'inicial' ? (
-            <>
-              <Lock aria-hidden className="mr-1 inline size-4 align-[-3px]" />
-              Original del odontólogo, solo lectura. Las notas se pueden agregar, el archivo no se toca.
-            </>
-          ) : (
-            <>Versión {activo.version}{base ? `, parte de «${base.nombre}»` : ''}. Las notas de esta versión no aparecen en el original.</>
-          )}
-        </span>
-        <div className="flex flex-wrap items-center gap-2">
-          {compacto && <Segmented<Vista> label="Qué arcada ver" value={vista} onChange={setVista} options={VISTAS} className="w-[370px]" />}
-          <Button variant="secondary" className="min-h-10" aria-pressed={panelVisible} onClick={() => setPanelVisible(!panelVisible)}>
-            {panelVisible ? <PanelRightClose aria-hidden className="size-4" /> : <PanelRightOpen aria-hidden className="size-4" />}
-            {panelVisible ? (compacto ? 'Ocultar notas' : 'Ocultar notas y capas') : compacto ? `Notas (${delVisor.length})` : `Notas (${delVisor.length}) y capas`}
-          </Button>
-          {puedeComparar && (
-            <Button variant={comparar ? 'primary' : 'secondary'} aria-pressed={comparar} className="min-h-10" onClick={alternarComparar}>
-              <Layers aria-hidden className="size-4" />
-              {comparar ? 'Dejar de comparar' : compacto ? 'Comparar' : 'Comparar versiones'}
-            </Button>
-          )}
-          <Button variant="secondary" className="min-h-10" title="Descargar para abrir en exocad" onClick={() => void bajar()}>
-            <Download aria-hidden className="size-4" />
-            {compacto ? 'Descargar' : 'Descargar para exocad'}
-          </Button>
-        </div>
-      </div>
+      <p className={cn('m-0 text-[14px] text-ink2', compacto && !enComparacion && 'sr-only')}>
+        {enComparacion ? (
+          <>Comparando {versionesVistas.length} {versionesVistas.length === 1 ? 'versión' : 'versiones'} apiladas. Cada una tiene su color; ajustá la opacidad en la pestaña Capas.</>
+        ) : activo.tipo === 'inicial' ? (
+          <>
+            <Lock aria-hidden className="mr-1 inline size-4 align-[-3px]" />
+            Original del odontólogo, solo lectura. Las notas se pueden agregar, el archivo no se toca.
+          </>
+        ) : (
+          <>Versión {activo.version}{base ? `, parte de «${base.nombre}»` : ''}. Las notas de esta versión no aparecen en el original.</>
+        )}
+      </p>
       <p role="status" className={cn('m-0 text-[13px] text-ink2', !aviso && 'sr-only')}>{aviso}</p>
 
       <div
@@ -670,11 +647,12 @@ export function PanelEscaneo({
           <VisorReal
             capas={capasVisor}
             vista={vista}
+            onVista={setVista}
             notas={delVisor}
             notaSel={notaSel}
             onPickNota={(n) => {
               setNotaSel(n)
-              setPestana('notas')
+              if (n !== null) setPestana('notas')
             }}
             modoNota={modoNota}
             onAdd={nuevaNota}

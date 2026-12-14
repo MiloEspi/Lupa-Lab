@@ -99,7 +99,7 @@ export function FichaPedido({ caso, archivos, original, onAbrirFoto, onCerrar }:
     ...(t?.soporte === 'implante' ? [['Implante', [t.implante_marca, t.implante_diametro && `Ø ${t.implante_diametro}`, t.implante_conexion].filter(Boolean).join(' · ') || 'Sin datos'] as [string, string]] : []),
     ...(t?.soporte === 'munon' ? [['Soporte', 'Muñón (diente tallado)'] as [string, string]] : []),
     ...(caso.orden_numero || caso.orden_origen
-      ? [['Orden', [caso.orden_numero && `N.º ${caso.orden_numero}`, caso.orden_firmada ? 'firmada' : 'sin firmar', ORIGEN[caso.orden_origen]].filter(Boolean).join(' · ')] as [string, string]]
+      ? [['Orden', [caso.orden_numero && `N.º ${caso.orden_numero}`, caso.orden_firmada && 'firmada', ORIGEN[caso.orden_origen]].filter(Boolean).join(' · ')] as [string, string]]
       : []),
     ...(caso.llega_impresion ? [['Escaneo', 'No hay archivo: llega una impresión con el cadete'] as [string, string]] : []),
   ]

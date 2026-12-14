@@ -5,6 +5,8 @@ Las únicas vistas con AllowAny son las de este archivo que lo declaran: el rest
 API exige sesión por defecto (REST_FRAMEWORK en config/settings.py).
 """
 
+import hashlib
+
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.sessions.models import Session
@@ -19,7 +21,7 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 from auditoria.servicios import ip_de, registrar
@@ -43,6 +45,18 @@ from .serializers import (
 
 _CREDENCIALES_MAL = 'El mail o la contraseña no coinciden.'
 _LINK_VENCIDO = 'El link no sirve: venció o ya se usó. Pedí uno nuevo.'
+
+
+class LimitePorCuenta(SimpleRateThrottle):
+    """Frena probar muchas contraseñas contra un mismo mail, vengan de la IP que vengan."""
+
+    scope = 'ingresar_cuenta'
+
+    def get_cache_key(self, request, view):
+        email = str(request.data.get('email', '')).strip().lower() if hasattr(request.data, 'get') else ''
+        if not email:
+            return None
+        return self.cache_format % {'scope': self.scope, 'ident': hashlib.sha256(email.encode()).hexdigest()}
 
 
 def _abrir_sesion(request, usuario):
@@ -88,7 +102,7 @@ class CsrfView(APIView):
 
 class IngresarView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, LimitePorCuenta]
     throttle_scope = 'ingresar'
 
     @extend_schema(request=IngresarSerializer, responses=YoSerializer)

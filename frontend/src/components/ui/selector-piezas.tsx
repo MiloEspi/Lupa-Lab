@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useRef, useState, type PointerEvent } from 'react'
 import { useCelular } from '../../lib/pantalla'
 import { cn } from '../../lib/utils'
+import { anchoDiente, Diente } from './diente'
 
 export const SUPERIOR = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28].map(String)
 export const INFERIOR = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38].map(String)
@@ -52,20 +53,20 @@ export function SelectorPiezas({
   const fila = (piezas: string[], etiquetas?: [string, string], arriba = false) => (
     <div className="grid gap-1.5 max-sm:gap-0.5">
       {etiquetas && arriba && (
-        <div className="grid grid-cols-2 gap-3 font-mono text-[10.5px] tracking-[0.1em] text-ink3 uppercase">
+        <div className="grid grid-cols-2 gap-3 font-mono text-[11px] tracking-[0.1em] text-ink2 uppercase">
           <span className="text-center">{etiquetas[0]}</span>
           <span className="text-center">{etiquetas[1]}</span>
         </div>
       )}
       <div
-        className={cn('grid py-2', piezas.length === 8 ? 'grid-cols-8 gap-1' : 'grid-cols-[repeat(8,minmax(0,1fr))_14px_repeat(8,minmax(0,1fr))] gap-1.5')}
+        className="flex gap-0.5 py-1.5"
         onPointerMove={(e) => lupa(e, piezas)}
         onPointerLeave={() => soltar(piezas)}
         onPointerCancel={() => soltar(piezas)}
       >
         {piezas.map((n, i) => (
           <span key={n} className="contents">
-            {i === 8 && <span aria-hidden className="mx-auto h-full w-px bg-gradient-to-b from-transparent via-ctl/50 to-transparent" />}
+            {i === 8 && <span aria-hidden className="mx-1.5 w-px shrink-0 self-stretch bg-gradient-to-b from-transparent via-ctl/50 to-transparent" />}
             <button
               ref={(b) => {
                 if (b) botones.current.set(n, b)
@@ -75,15 +76,18 @@ export function SelectorPiezas({
               aria-pressed={seleccion.includes(n)}
               aria-label={`Pieza ${n}`}
               onClick={() => onToggle(n)}
-              className="pieza min-h-11 font-mono text-[13px] font-semibold"
+              className="pieza"
+              data-abajo={n[0] >= '3' || undefined}
+              style={{ flexGrow: anchoDiente(n) }}
             >
-              {n}
+              <Diente n={n} />
+              <span className="numero">{n}</span>
             </button>
           </span>
         ))}
       </div>
       {etiquetas && !arriba && (
-        <div className="grid grid-cols-2 gap-3 font-mono text-[10.5px] tracking-[0.1em] text-ink3 uppercase">
+        <div className="grid grid-cols-2 gap-3 font-mono text-[11px] tracking-[0.1em] text-ink2 uppercase">
           <span className="text-center">{etiquetas[0]}</span>
           <span className="text-center">{etiquetas[1]}</span>
         </div>
@@ -102,7 +106,7 @@ export function SelectorPiezas({
   return (
     <div className="grid gap-3">
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <span className="text-[14px] text-ink2">{seleccion.length ? (multiple ? 'Piezas:' : 'Pieza:') : 'Ninguna pieza elegida. Tocá los dientes que alcanza el trabajo.'}</span>
+        <span className="text-[14px] text-ink2">{seleccion.length ? (multiple ? 'Piezas:' : 'Pieza:') : multiple ? 'Ninguna pieza elegida. Tocá todos los dientes que alcanza el trabajo.' : 'Ninguna pieza elegida.'}</span>
         {seleccion.map((n) => (
           <button
             key={n}
@@ -111,20 +115,21 @@ export function SelectorPiezas({
             aria-label={`Quitar la pieza ${n}`}
             className="chip inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 font-mono text-[14px] font-semibold"
             aria-pressed
+            data-sin-tilde
           >
             {n}
             <X aria-hidden className="size-3.5" />
           </button>
         ))}
         {seleccion.length > 0 && (
-          <button type="button" onClick={() => onCambiar([])} className="ml-auto min-h-9 rounded-[10px] px-2 text-[13px] font-medium text-acT hover:bg-acS">
+          <button type="button" onClick={() => onCambiar([])} className="ml-auto min-h-9 rounded-[12px] px-2 text-[13px] font-medium text-acT hover:bg-acS">
             Limpiar
           </button>
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-[20px] border border-ln bg-[radial-gradient(90%_100%_at_50%_0%,color-mix(in_srgb,var(--sf)_70%,transparent),transparent),linear-gradient(180deg,color-mix(in_srgb,var(--bg2)_70%,var(--sf)),color-mix(in_srgb,var(--bg2)_90%,var(--sf)))] p-3 shadow-[inset_0_2px_10px_rgb(24_32_44/.08),0_1px_0_rgb(255_255_255/.8)]">
-        <div role="group" aria-label="Piezas dentales" className="grid gap-1 sm:min-w-[600px]">
+      <div className="overflow-x-auto rounded-[18px] border border-ln bg-[radial-gradient(90%_100%_at_50%_0%,color-mix(in_srgb,var(--sf)_70%,transparent),transparent),linear-gradient(180deg,color-mix(in_srgb,var(--bg2)_70%,var(--sf)),color-mix(in_srgb,var(--bg2)_90%,var(--sf)))] p-3 shadow-[inset_0_2px_10px_rgb(24_32_44/.08),0_1px_0_rgb(255_255_255/.8)]">
+        <div role="group" aria-label="Piezas dentales" className="grid gap-1 sm:min-w-[500px]">
           {celular ? (
             <>
               {cuadrante(SUPERIOR.slice(0, 8), '1 · Superior derecho')}
@@ -143,7 +148,7 @@ export function SelectorPiezas({
       </div>
 
       <label className={cn('flex items-center gap-3 text-[14px] text-ink2')}>
-        <span className="shrink-0">O escribilas</span>
+        <span className="shrink-0">{multiple ? 'O escribilas' : 'O escribila'}</span>
         <input
           value={texto}
           onChange={(e) => {
@@ -151,7 +156,7 @@ export function SelectorPiezas({
             const n = leerPiezas(e.target.value)
             onCambiar(multiple ? n : n.slice(0, 1))
           }}
-          placeholder="21, 22, 23"
+          placeholder={multiple ? '21, 22, 23' : '36'}
           inputMode="numeric"
           className="campo min-h-11 min-w-0 flex-1 px-3.5 font-mono text-[15px]"
         />

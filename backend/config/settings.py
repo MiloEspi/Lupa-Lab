@@ -25,6 +25,9 @@ DEBUG = env('DEBUG')
 SECRET_KEY = env('SECRET_KEY', default='solo-para-desarrollo-cambiar-en-produccion' if DEBUG else None)
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
 CSRF_TRUSTED_ORIGINS = env('CSRF_TRUSTED_ORIGINS')
+# Railway avisa su dominio solo; el segundo es desde donde mira si el servidor levantó.
+if env('RAILWAY_PUBLIC_DOMAIN', default=''):
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, env('RAILWAY_PUBLIC_DOMAIN'), 'healthcheck.railway.app']
 
 #: A dónde apuntan los links de los mails (invitación, recuperar contraseña).
 FRONTEND_URL = env('FRONTEND_URL').rstrip('/')
@@ -54,6 +57,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Sirve los estilos del admin en producción; el front vive en Vercel.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -133,6 +138,10 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+    }
 
 # --- Archivos ---
 # 'local' en desarrollo y tests (carpeta del proyecto); 'r2' en producción (Cloudflare R2).
@@ -146,7 +155,10 @@ R2_SECRETO = env('R2_SECRETO', default='')
 DATA_UPLOAD_MAX_MEMORY_SIZE = 310 * 1024 * 1024
 
 # --- Mail ---
+# En producción, por API y no por SMTP: 'anymail.backends.resend.EmailBackend' (o el proveedor
+# que se use en Anymail, con su clave en ANYMAIL).
 EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+ANYMAIL = {'RESEND_API_KEY': env('RESEND_API_KEY', default='')}
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Lupa Lab <no-responder@lupalab.local>')
 
 # --- API ---
@@ -159,6 +171,8 @@ REST_FRAMEWORK = {
         # Por IP. Un laboratorio entero sale por la misma IP: holgado para 15
         # personas entrando a la mañana, inviable para probar contraseñas.
         'ingresar': '30/hour',
+        # Por mail: la IP se puede falsear mandando otra en X-Forwarded-For, la cuenta no.
+        'ingresar_cuenta': '20/hour',
         # Cada pedido manda un mail: es un techo contra usar el endpoint de spam.
         'recuperar': '5/hour',
         'invitacion_publica': '60/hour',

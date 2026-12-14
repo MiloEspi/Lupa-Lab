@@ -17,6 +17,7 @@ import { Cargando, ConSesion } from './ui/con-sesion'
 import { Marco } from './ui/marco'
 
 // El caso trae el visor 3D (three.js): se carga aparte, solo cuando se abre un caso.
+const Portal = lazy(() => import('./pantallas/portal').then((m) => ({ default: m.Portal })))
 const CasoDetalle = lazy(() => import('./pantallas/caso').then((m) => ({ default: m.CasoDetalle })))
 const Etiqueta = lazy(() => import('./pantallas/etiqueta').then((m) => ({ default: m.Etiqueta })))
 const Produccion = lazy(() => import('./pantallas/produccion').then((m) => ({ default: m.Produccion })))
@@ -63,6 +64,10 @@ export function App() {
           </ConSesion>
         }
       />
+      {/* Demo del portal del odontólogo (D30): sin el menú del laboratorio, pero todavía con su sesión. */}
+      <Route element={<ConSesion><ConPermiso accion="crear_caso" /></ConSesion>}>
+        <Route path="portal" element={<Suspense fallback={<Cargando />}><Portal /></Suspense>} />
+      </Route>
       <Route element={<ConSesion><ConPermiso accion="ver_hoy" /></ConSesion>}>
         <Route path="hoy/tele" element={<Suspense fallback={<Cargando />}><HoyTele /></Suspense>} />
       </Route>

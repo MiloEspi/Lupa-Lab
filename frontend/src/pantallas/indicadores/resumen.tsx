@@ -1,6 +1,6 @@
 /** Resumen: el laboratorio en tarjetas. Muestra cómo funciona; qué hacer con eso lo decide el laboratorio. */
 import { UserRound } from 'lucide-react'
-import { COLOR, PARTES, colorArea, dias, entero, fondoDe, horas, pct, plural, semanaCorta, type Indicadores } from './datos'
+import { COLOR, PARTES, colorArea, colorTipo, dias, entero, fondoDe, horas, pct, plural, semanaCorta, type Indicadores } from './datos'
 import { Leyenda, Lineas, Numero, Rayitas, Tarjeta, Vacio } from './piezas'
 import { ProbarPlazo } from './plazo'
 import { Recorrido } from './recorrido'
@@ -54,7 +54,7 @@ function Trabajos({ d }: { d: Indicadores }) {
   const tipos = d.tipos.slice(0, 6)
   const mayor = Math.max(...tipos.map((t) => t.entregados), 1)
   return tipos.length ? (
-    <Renglones filas={tipos.map((t) => ({ nombre: t.nombre, texto: `${plural(t.entregados, 'caso', 'casos')} · ${dias(t.dias_mediana)}`, parte: t.entregados / mayor, color: t.color }))} />
+    <Renglones filas={tipos.map((t) => ({ nombre: t.nombre, texto: `${plural(t.entregados, 'caso', 'casos')} · ${dias(t.dias_mediana)}`, parte: t.entregados / mayor, color: colorTipo(t.color) }))} />
   ) : (
     <Vacio>No se entregaron casos en este período.</Vacio>
   )

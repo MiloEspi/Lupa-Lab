@@ -153,7 +153,7 @@ export function PanelEtapaActual({ etapa, posicion, modo, hrefRevision, desplega
           </Button>
         )}
         {modo === 'revision' && hrefRevision && (
-          <Button variant="ink" size="lg" asChild>
+          <Button variant="primary" size="lg" asChild>
             <Link to={hrefRevision}>
               Ir a la revisión técnica <ArrowRight aria-hidden className="size-5" />
             </Link>

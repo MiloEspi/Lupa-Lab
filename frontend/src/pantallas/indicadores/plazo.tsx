@@ -1,7 +1,7 @@
 /** Probar un plazo: se elige cuántos días y se ve qué parte de los casos ya entregados entraba. */
 import { Minus, Plus } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import { COLOR, dias, entero, pct, type Indicadores } from './datos'
+import { COLOR, colorTipo, dias, entero, pct, type Indicadores } from './datos'
 import { Vacio } from './piezas'
 
 export function ProbarPlazo({ d, conTipo }: { d: Indicadores; conTipo?: boolean }) {
@@ -31,7 +31,7 @@ export function ProbarPlazo({ d, conTipo }: { d: Indicadores; conTipo?: boolean 
           <button type="button" aria-label="Un día más" disabled={n >= curva.length} onClick={() => setElegido(n + 1)}><Plus size={17} /></button>
         </div>
       </div>
-      <div className="plazo-dias" data-grande={!!conTipo} style={{ '--c': uno?.color ?? COLOR.trabajo } as CSSProperties}>
+      <div className="plazo-dias" data-grande={!!conTipo} style={{ '--c': uno ? colorTipo(uno.color) : COLOR.trabajo } as CSSProperties}>
         {curva.map((p, i) => (
           <button key={i} type="button" tabIndex={-1} aria-hidden title={`${dias(i + 1)}: ${pct(p)}`} data-entra={i < n} onClick={() => setElegido(i + 1)}>
             {conTipo && curva.length <= 16 && <em>{pct(p)}</em>}

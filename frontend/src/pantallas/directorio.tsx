@@ -11,7 +11,8 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Field } from '../components/ui/field'
 import { Aviso, Titulo } from '../ui/marco'
-import { Interruptor, Segmentado } from '../ui/segmentado'
+import { Interruptor } from '../components/ui/interruptor'
+import { Segmented } from '../components/ui/segmented'
 
 type Cliente = Esquemas['Cliente']
 type Profesional = Esquemas['Profesional']
@@ -74,13 +75,13 @@ export function Directorio() {
         Clientes y profesionales
       </Titulo>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Segmentado
-          etiqueta="Qué mostrar"
-          valor={vista}
+        <Segmented
+          label="Qué mostrar"
+          value={vista}
           onChange={cambiarVista}
-          opciones={[
-            { valor: 'clientes', texto: 'Clientes' },
-            { valor: 'profesionales', texto: 'Profesionales' },
+          options={[
+            { id: 'clientes', label: 'Clientes' },
+            { id: 'profesionales', label: 'Profesionales' },
           ]}
         />
         <label className="campo flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3.5 sm:max-w-sm">

@@ -1,4 +1,4 @@
-import { CalendarClock, Check, ChevronDown, FileStack, FileText } from 'lucide-react'
+import { CalendarClock, Camera, Check, ChevronDown, FileStack, FileText } from 'lucide-react'
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import '../cabecera-caso.css'
 import { MiniOdontograma } from './ui/mini-odontograma'
@@ -19,7 +19,7 @@ export type DatosRevision = {
   clinica: string
   matricula: string
   paciente: string
-  orden: { codigo: string; estado: string } | null
+  orden: { codigo: string; estado: string; ok: boolean } | null
   archivos: string
   piezas: string[]
   entrega: string
@@ -39,6 +39,8 @@ type Props = {
   decidido?: DecisionRevision
   verArchivos: boolean
   onVerArchivos: () => void
+  /** Si el caso todavía no tiene la foto de la orden: en el celular abre la cámara. */
+  fotoOrden?: { subir: (f: File) => void; subiendo: boolean; error?: string }
   /** Botones (ver la ficha, hablar con el odontólogo). */
   acciones?: ReactNode
   /** A la derecha de la fila de abajo: el tamaño del escaneo. */
@@ -60,7 +62,7 @@ const TEXTO_DECISION: Record<DecisionRevision, string> = { aprobar: 'Aprobado', 
  *  A la derecha, la pieza en el odontograma. El fondo: tipo arriba a la izquierda, luz cálida que sale del
  *  paso actual (ámbar si vence pronto) y verde que crece a medida que se completa el checklist.
  */
-export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchivos, acciones, accion, children }: Props) {
+export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchivos, fotoOrden, acciones, accion, children }: Props) {
   const tipo = c.tipo
   const pieza = c.piezas[0] ?? '—'
   const hechos = marcas.filter(Boolean).length
@@ -152,14 +154,33 @@ export function CabeceraRevision({ c, marcas, decidido, verArchivos, onVerArchiv
                 <FileText aria-hidden className="size-3.5 text-acT" />
                 Orden
               </dt>
-              <dd className="m-0 font-semibold">
+              <dd className="m-0 flex flex-wrap items-baseline gap-x-1.5 font-semibold">
                 {c.orden ? (
-                  <>
-                    {c.orden.codigo} <span className="text-[13px] font-medium text-ok">{c.orden.estado}</span>
-                  </>
+                  <span>
+                    {c.orden.codigo} <span className={cn('text-[13px] font-medium', c.orden.ok ? 'text-ok' : 'text-ink2')}>{c.orden.estado}</span>
+                  </span>
                 ) : (
-                  <span className="font-medium text-ink3">sin orden</span>
+                  !fotoOrden && <span className="font-medium text-ink3">sin orden</span>
                 )}
+                {fotoOrden && (
+                  <label className={cn('-my-2.5 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[12px] px-1.5 text-[14px] font-semibold text-acT hover:bg-acS focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-fo', fotoOrden.subiendo && 'pointer-events-none opacity-70')}>
+                    <Camera aria-hidden className="size-4" />
+                    {fotoOrden.subiendo ? 'Subiendo…' : 'Sumar foto'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png"
+                      capture="environment"
+                      disabled={fotoOrden.subiendo}
+                      className="sr-only"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (f) fotoOrden.subir(f)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                )}
+                {fotoOrden?.error && <span role="alert" className="basis-full text-[13px] font-medium text-ba">{fotoOrden.error}</span>}
               </dd>
             </div>
             <div className="flex items-baseline gap-1.5">

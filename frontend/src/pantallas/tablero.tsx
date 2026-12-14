@@ -14,7 +14,7 @@ import { Segmented } from '../components/ui/segmented'
 import { momento, despachoTexto, fechaCorta, fechaLocal, haceCuanto, NOMBRE_ROL } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
-import { colorArea } from './indicadores/datos'
+import { colorArea, colorTipo } from './indicadores/datos'
 
 type Tablero = Esquemas['Tablero']
 type Periodo = Tablero['periodo']
@@ -85,7 +85,7 @@ function estadoDia(d: Dia, capacidad: number) {
 function Barras({ dias, capacidad }: { dias: Dia[]; capacidad: number }) {
   const tope = Math.max(capacidad * 1.2, ...dias.map((d) => d.trabajos * 1.08))
   const alto = (n: number) => `${(n / tope) * 100}%`
-  const tipos = [...new Map(dias.flatMap((d) => d.familias).map((f) => [f.nombre, f.color]))]
+  const tipos = [...new Map(dias.flatMap((d) => d.familias).map((f) => [f.nombre, colorTipo(f.color)]))]
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[14px] text-ink2">
@@ -104,7 +104,7 @@ function Barras({ dias, capacidad }: { dias: Dia[]; capacidad: number }) {
                 {d.trabajos}
               </span>
               <span aria-hidden className={cn('flex w-[78%] max-w-[38px] flex-col-reverse gap-0.5 overflow-hidden rounded-t-[6px]', d.futuro && 'opacity-55')} style={{ height: alto(d.trabajos) }}>
-                {d.familias.map((f) => <i key={f.nombre} className="block min-h-0.5" style={{ flex: `${f.trabajos} 1 0`, background: f.color }} />)}
+                {d.familias.map((f) => <i key={f.nombre} className="block min-h-0.5" style={{ flex: `${f.trabajos} 1 0`, background: colorTipo(f.color) }} />)}
               </span>
             </div>
           )

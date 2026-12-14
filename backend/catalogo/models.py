@@ -14,8 +14,19 @@ from comun.modelos import ModeloDeLaboratorio
 from cuentas.models import Rol
 
 
+class CategoriaTrabajo(models.TextChoices):
+    """Las ramas de la prótesis dental: agrupan las familias para encontrarlas rápido en el alta."""
+
+    FIJA = 'fija', 'Prótesis fija'
+    IMPLANTES = 'implantes', 'Sobre implantes'
+    REMOVIBLE = 'removible', 'Prótesis removible'
+    OTROS = 'otros', 'Otros trabajos'
+
+
 class Familia(ModeloDeLaboratorio):
     nombre = models.CharField(max_length=80)
+    #: Dónde se muestra en el alta. Las ramas son del oficio; a cuál va cada familia lo decide el laboratorio.
+    categoria = models.CharField(max_length=12, choices=CategoriaTrabajo.choices, default=CategoriaTrabajo.OTROS)
     #: Letra del código visible del caso (C-0412 para coronas). Hipótesis de diseño: se
     #: confirma con el laboratorio.
     letra = models.CharField(max_length=2)

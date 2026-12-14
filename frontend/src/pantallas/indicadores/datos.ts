@@ -24,6 +24,17 @@ export const COLOR = { trabajo: '#1F5BD8', fila: '#4A7BE0', odontologo: '#0B8F7A
 const AREAS: Record<string, string> = { recepcion: '#C77700', revision: '#0B8F7A', cad: '#5C31A3', produccion: '#2F6FE8', control: '#A3235A' }
 export const colorArea = (rol: string | null | undefined) => AREAS[rol ?? ''] ?? COLOR.gris
 
+/**
+ * El color de un tipo de trabajo en los gráficos. El del catálogo es oscuro porque lleva texto encima;
+ * llenando una barra pesa demasiado, así que acá va su versión clara. Un color que eligió el
+ * laboratorio se aclara solo.
+ */
+const SUAVES: Record<string, string> = {
+  '#6B3FA0': '#7580F2', '#66701F': '#7AD6BF', '#B0307A': '#E0568A', '#B4532A': '#F9BC66', '#475163': '#A7B0C0', '#5A48D0': '#A594F5', '#7A5C2E': '#D9B382',
+  '#0B6F8C': '#5DB6D3', '#8C2F39': '#E98A8F', '#4F7A2B': '#A5CC7A', '#5B6B33': '#C9CF86', '#3F7A52': '#8CCBA0', '#8A5300': '#E8A24E', '#1B50C2': '#6FA0F5',
+}
+export const colorTipo = (color: string) => SUAVES[color.toUpperCase()] ?? `oklch(from ${color} calc(l + .2) c h)`
+
 /** Los tonos de una ficha (ver identidad.css) sacados del color del área. */
 export function tonoArea(rol: string) {
   const c = colorArea(rol)
