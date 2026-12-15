@@ -64,10 +64,8 @@ export function App() {
           </ConSesion>
         }
       />
-      {/* Demo del portal del odontólogo (D30): sin el menú del laboratorio, pero todavía con su sesión. */}
-      <Route element={<ConSesion><ConPermiso accion="crear_caso" /></ConSesion>}>
-        <Route path="portal" element={<Suspense fallback={<Cargando />}><Portal /></Suspense>} />
-      </Route>
+      {/* El portal del odontólogo (D30): su propio ingreso, fuera de la sesión del laboratorio. */}
+      <Route path="portal" element={<Suspense fallback={<Cargando />}><Portal /></Suspense>} />
       <Route element={<ConSesion><ConPermiso accion="ver_hoy" /></ConSesion>}>
         <Route path="hoy/tele" element={<Suspense fallback={<Cargando />}><HoyTele /></Suspense>} />
       </Route>

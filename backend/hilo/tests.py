@@ -85,7 +85,9 @@ def test_no_se_etiqueta_a_otro_laboratorio_ni_a_una_baja(cliente, caso, laborato
         assert r.status_code == 400, r.content
 
 
-def test_mencionables_lista_solo_al_equipo_activo_de_este_laboratorio(cliente, caso, laboratorio, otro_laboratorio, crear_persona):
+def test_mencionables_lista_solo_al_equipo_activo_de_este_laboratorio(
+    cliente, caso, laboratorio, otro_laboratorio, crear_persona
+):
     crear_persona(laboratorio, 'cami@lab-a.test', [Rol.CAD])
     crear_persona(laboratorio, 'beto@lab-a.test', [Rol.CAD], activa=False)
     crear_persona(otro_laboratorio, 'ana@lab-b.test', [Rol.RECEPCION])

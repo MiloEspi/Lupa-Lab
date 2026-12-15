@@ -19,6 +19,7 @@ from django.db import transaction
 from cuentas.models import Rol
 
 from .models import Familia, ItemCatalogo, PasoPlantilla, PlantillaChecklist, PlantillaEtapas
+from .pedido import clasificar
 
 REC, REV, CAD, PROD, CTRL = Rol.RECEPCION, Rol.REVISION, Rol.CAD, Rol.PRODUCCION, Rol.CONTROL
 
@@ -485,6 +486,7 @@ FAMILIAS = [
             ('Casquete metálico', 'COR-CAS', ['Metal'], COLADO),
             ('Bizcochado de porcelana', 'COR-BIZ', ['Porcelana']),
             ('Bizcochado con encía rosa', 'COR-BEP', ['Porcelana']),
+            ('Puente metalocerámico', 'PUE-MC', ['Porcelana']),
         ],
     ),
     (
@@ -500,6 +502,12 @@ FAMILIAS = [
             ('Zirconio estratificada', 'COR-ZE', ['Zirconio'], ZIRCONIO_EST),
             ('Disilicato de litio', 'COR-DS', ['Disilicato']),
             ('Monolítica de zirconio', 'COR-ZM', ['Zirconio']),
+            # Puentes: varias piezas unidas, un solo caso. Ruta y días de la corona del mismo material
+            # hasta confirmarlos con el laboratorio.
+            ('Puente provisorio (PMMA)', 'PUE-PRV', ['PMMA'], FRESADO),
+            ('Puente de zirconio estratificado', 'PUE-ZE', ['Zirconio'], ZIRCONIO_EST),
+            ('Puente de disilicato de litio', 'PUE-DS', ['Disilicato']),
+            ('Puente de zirconio monolítico', 'PUE-ZM', ['Zirconio']),
         ],
     ),
     (
@@ -728,13 +736,18 @@ def cargar_catalogo(laboratorio):
             categoria=CATEGORIAS.get(nombre, 'otros'),
         )
         for item, codigo, materiales, *ruta_propia in items:
+            grupo, que_es, donde = clasificar(codigo, nombre, familia.categoria, datos)
             ItemCatalogo.objects.create(
+                grupo=grupo,
+                que_es=que_es,
+                donde=donde,
+                # La guía de datos dice "Piezas" donde van varias (un puente sale de la familia de coronas).
+                datos_pedidos=['Piezas' if d == 'Pieza' and donde == 'piezas' else d for d in datos],
                 laboratorio=laboratorio,
                 familia=familia,
                 nombre=item,
                 codigo=codigo,
                 materiales=materiales,
-                datos_pedidos=datos,
                 plantilla_etapas=rutas[ruta_propia[0] if ruta_propia else ruta],
                 plantilla_checklist=checklists[checklist],
                 dias_minimos=dias,

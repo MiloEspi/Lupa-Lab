@@ -102,11 +102,17 @@ def exigir_que_llegue(etapa, para):
     if anterior is None or anterior.estado != EtapaTrabajo.Estado.EN_CURSO:
         donde = f'está en {actual.nombre}' if actual is not None else 'no está en curso'
         raise ValidationError(
-            {'detail': f'Todavía no: el trabajo {donde}. "{etapa.nombre}" se planifica cuando le llegue a la etapa anterior.'}
+            {
+                'detail': f'Todavía no: el trabajo {donde}. '
+                f'"{etapa.nombre}" se planifica cuando le llegue a la etapa anterior.'
+            }
         )
     if anterior.compromiso is None:
         raise ValidationError(
-            {'detail': f'Todavía no: "{anterior.nombre}" no tiene hora. Se toma cuando quien la tiene diga para cuándo la termina.'}
+            {
+                'detail': f'Todavía no: "{anterior.nombre}" no tiene hora. '
+                'Se toma cuando quien la tiene diga para cuándo la termina.'
+            }
         )
     if para <= anterior.compromiso:
         raise ValidationError({'para': [f'Te llega el {_texto(anterior.compromiso)}: elegí una hora posterior.']})
@@ -148,7 +154,10 @@ def tomar(request, etapa, *, para, membresia=None):
             {'para': [f'El plan llega hasta el {_texto(hasta)}. Lo que sigue se planifica más adelante.']}
         )
     exigir_que_llegue(etapa, para)
-    antes = {'asignada_a': _nombre(etapa.asignada_a), 'para': etapa.compromiso.isoformat() if etapa.compromiso else None}
+    antes = {
+        'asignada_a': _nombre(etapa.asignada_a),
+        'para': etapa.compromiso.isoformat() if etapa.compromiso else None,
+    }
     anotar_compromiso(etapa, quien, para, yo, ahora)
     # Si se la pasan a quien colaboraba, ahora es el responsable: deja de figurar como colaborador.
     etapa.colaboraciones.filter(membresia=quien).delete()
@@ -179,7 +188,10 @@ def soltar(request, etapa):
         raise ValidationError({'detail': f'"{etapa.nombre}" no la tiene nadie.'})
     if etapa.asignada_a_id != yo.pk and not puede(yo, Accion.REASIGNAR):
         raise PermissionDenied('La suelta quien la tomó, o Supervisión.')
-    antes = {'asignada_a': _nombre(etapa.asignada_a), 'para': etapa.compromiso.isoformat() if etapa.compromiso else None}
+    antes = {
+        'asignada_a': _nombre(etapa.asignada_a),
+        'para': etapa.compromiso.isoformat() if etapa.compromiso else None,
+    }
     etapa.asignada_a = etapa.asignada_por = etapa.asignada_en = None
     etapa.compromiso = etapa.compromiso_por = etapa.compromiso_en = None
     etapa.save(
@@ -191,7 +203,13 @@ def soltar(request, etapa):
     etapa.colaboraciones.all().delete()
     if colaboradores:
         antes['colaboradores'] = colaboradores
-    registrar(request, 'etapa_soltada', caso, antes={'etapa': etapa.nombre, **antes}, despues={'trabajo': str(etapa.trabajo_id)})
+    registrar(
+        request,
+        'etapa_soltada',
+        caso,
+        antes={'etapa': etapa.nombre, **antes},
+        despues={'trabajo': str(etapa.trabajo_id)},
+    )
     return etapa
 
 
@@ -285,8 +303,7 @@ def _cumplimiento(etapa, primero, ahora):
 
 
 def _piezas(trabajo, tope=3):
-    claves = list((trabajo.piezas or {}).keys())
-    return ', '.join(claves[:tope]) + ('…' if len(claves) > tope else '')
+    return trabajo.donde(tope)
 
 
 def planes(laboratorio, quien_mira, ahora=None):
@@ -297,8 +314,10 @@ def planes(laboratorio, quien_mira, ahora=None):
     desde = timezone.localtime(ahora).replace(hour=0, minute=0, second=0, microsecond=0)
     con_cumplimiento = puede(quien_mira, Accion.VER_CUMPLIMIENTO)
 
-    pendientes = ~Q(estado=EtapaTrabajo.Estado.HECHA) & Q(trabajo__caso__estado=Caso.Estado.ABIERTO) & (
-        Q(compromiso__lte=hasta) | Q(compromiso__isnull=True, estado=EtapaTrabajo.Estado.EN_CURSO)
+    pendientes = (
+        ~Q(estado=EtapaTrabajo.Estado.HECHA)
+        & Q(trabajo__caso__estado=Caso.Estado.ABIERTO)
+        & (Q(compromiso__lte=hasta) | Q(compromiso__isnull=True, estado=EtapaTrabajo.Estado.EN_CURSO))
     )
     hechas_hoy = Q(estado=EtapaTrabajo.Estado.HECHA, fin__gte=desde)
     etapas = (
@@ -306,7 +325,9 @@ def planes(laboratorio, quien_mira, ahora=None):
         .exclude(trabajo__caso__estado=Caso.Estado.CANCELADO)
         .filter(pendientes | hechas_hoy)
         .select_related('trabajo__caso', 'trabajo__item__familia')
-        .prefetch_related('trabajo__caso__trabajos__item__familia', 'trabajo__etapas__asignada_a__usuario', 'compromisos')
+        .prefetch_related(
+            'trabajo__caso__trabajos__item__familia', 'trabajo__etapas__asignada_a__usuario', 'compromisos'
+        )
     )
     por_persona = {}
     for etapa in etapas:
@@ -350,7 +371,9 @@ def planes(laboratorio, quien_mira, ahora=None):
         items.sort(key=lambda i: (i['hecha'] is not None, i['para'] is None, i['para'] or ahora, i['codigo']))
         cumplimiento = None
         if con_cumplimiento:
-            cumplimiento = {clave: sum(i['cumplimiento'] == clave for i in items) for clave in ('a_tiempo', 'tarde', 'no_llego')}
+            cumplimiento = {
+                clave: sum(i['cumplimiento'] == clave for i in items) for clave in ('a_tiempo', 'tarde', 'no_llego')
+            }
         personas.append(
             {
                 'membresia': membresia.pk,

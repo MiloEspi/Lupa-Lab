@@ -114,9 +114,13 @@ export function habilesHasta(iso: string, hoy = new Date()) {
 }
 
 /** Piezas del primer trabajo: "36", "24 a 26" o "11, 21". */
+/** "Corona · Libres de metal", pero "Placas" a secas si la familia ya dice qué es: no repetir. */
+export const rotuloDeTrabajo = (queEs: string, familia: string) => (!queEs || familia.toLowerCase().startsWith(queEs.toLowerCase().slice(0, 5)) ? familia : `${queEs} · ${familia}`)
+
 export function piezasDe(t?: Trabajo) {
   const lista = Object.keys((t?.piezas as Record<string, unknown>) ?? {}).sort()
-  if (lista.length === 0) return '—'
+  // Lo que va en una arcada entera no tiene piezas: se dice cuál.
+  if (lista.length === 0) return ({ superior: 'Arcada sup.', inferior: 'Arcada inf.', ambas: 'Las dos arcadas' } as Record<string, string>)[t?.arcada ?? ''] ?? '—'
   const nums = lista.map(Number)
   const seguidas = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1)
   return lista.length > 2 && seguidas ? `${lista[0]} a ${lista[lista.length - 1]}` : lista.join(', ')

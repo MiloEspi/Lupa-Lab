@@ -29,4 +29,6 @@ class Command(BaseCommand):
         for usuario in usuarios:
             usuario.set_password(password)
             usuario.save(update_fields=['password'])
-        self.stdout.write(self.style.SUCCESS(f'{len(usuarios)} usuarios de demo con la contraseña de SEMILLA_PASSWORD.'))
+        self.stdout.write(
+            self.style.SUCCESS(f'{len(usuarios)} usuarios de demo con la contraseña de SEMILLA_PASSWORD.')
+        )

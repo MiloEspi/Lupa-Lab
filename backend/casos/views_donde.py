@@ -18,7 +18,18 @@ class SemaforoSerializer(serializers.Serializer):
     color = serializers.ChoiceField(choices=['bien', 'atencion', 'problema', 'cerrado'])
     #: Qué lo explica: sirve para elegir el ícono; la frase es lo que se lee.
     motivo = serializers.ChoiceField(
-        choices=['bien', 'listo', 'sin_leer', 'pausa', 'espera', 'demorada', 'no_llega', 'atrasado', 'entregado', 'cancelado']
+        choices=[
+            'bien',
+            'listo',
+            'sin_leer',
+            'pausa',
+            'espera',
+            'demorada',
+            'no_llega',
+            'atrasado',
+            'entregado',
+            'cancelado',
+        ]
     )
     frase = serializers.CharField()
 
@@ -51,7 +62,9 @@ class BuscarView(LaboratorioScopedMixin, APIView):
     """El buscador de todas las pantallas (Ctrl+K): contesta en una línea dónde está cada caso."""
 
     @extend_schema(
-        parameters=[OpenApiParameter('q', str, required=True, description='Número, paciente, odontólogo, clínica o pieza')],
+        parameters=[
+            OpenApiParameter('q', str, required=True, description='Número, paciente, odontólogo, clínica o pieza')
+        ],
         responses=BusquedaSerializer,
     )
     def get(self, request):

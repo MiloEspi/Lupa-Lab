@@ -1690,6 +1690,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_codigo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/entrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_entrar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/pedidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_pedidos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/pedidos/{id}/archivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_pedidos_archivos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/pedidos/{id}/archivos/{archivo}/listo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_pedidos_archivos_listo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/pedidos/{id}/cerrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_pedidos_cerrar_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/salir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["portal_salir_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/yo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["portal_yo_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profesionales": {
         parameters: {
             query?: never;
@@ -2026,6 +2154,14 @@ export interface components {
             llega_impresion: boolean;
             segundos_carga?: number | null;
         };
+        /**
+         * @description * `` - No aplica
+         *     * `superior` - Superior
+         *     * `inferior` - Inferior
+         *     * `ambas` - Las dos
+         * @enum {string}
+         */
+        ArcadaEnum: "superior" | "inferior" | "ambas";
         Archivo: {
             /** Format: uuid */
             readonly id: string;
@@ -2161,7 +2297,7 @@ export interface components {
             /** Format: uuid */
             trabajo: string;
             motivo: string;
-            /** @description Campos que cambian: piezas, material, color, soporte, implante_marca, implante_diametro, implante_conexion, observaciones */
+            /** @description Campos que cambian: piezas, arcada, material, color, soporte, implante_marca, implante_diametro, implante_conexion, observaciones */
             cambios: {
                 [key: string]: unknown;
             };
@@ -2249,6 +2385,8 @@ export interface components {
             readonly segundos_carga: number | null;
             readonly ficha_por_completar: boolean;
             readonly por_confirmar: boolean;
+            /** Format: date */
+            readonly fecha_pedida: string | null;
             readonly semaforo: components["schemas"]["Semaforo"];
             readonly trabajos: components["schemas"]["Trabajo"][];
         };
@@ -2327,6 +2465,13 @@ export interface components {
             nombre: string;
             casos: number;
         };
+        CerrarRequest: {
+            /**
+             * Format: uuid
+             * @description Imagen de la orden firmada.
+             */
+            firma?: string | null;
+        };
         Cliente: {
             /** Format: uuid */
             readonly id: string;
@@ -2363,9 +2508,23 @@ export interface components {
             /** Razón social o nombre */
             razon_social: string;
         };
+        Clinica: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Razón social o nombre */
+            razon_social: string;
+        };
         Cobertura: {
             etapas: string[];
             personas: components["schemas"]["PersonaCobertura"][];
+        };
+        CodigoEnviado: {
+            /** @description Solo en la demo local, que no manda mails. */
+            codigo_demo: string | null;
+        };
+        CodigoRequest: {
+            /** Format: email */
+            email: string;
         };
         ColaboradorRequest: {
             /**
@@ -2510,6 +2669,14 @@ export interface components {
             antes: unknown;
             despues: unknown;
         };
+        /**
+         * @description * `pieza` - Una pieza
+         *     * `piezas` - Varias piezas
+         *     * `arcada` - Una arcada
+         *     * `ninguno` - No lleva pieza
+         * @enum {string}
+         */
+        DondeEnum: "pieza" | "piezas" | "arcada" | "ninguno";
         Ejemplo: {
             /** Format: uuid */
             caso: string;
@@ -2570,6 +2737,9 @@ export interface components {
             /** Format: double */
             con_reclamo: number | null;
             como: components["schemas"]["ComoEnum"];
+        };
+        EntrarRequest: {
+            codigo: string;
         };
         Entregas: {
             prometidos: number;
@@ -2801,7 +2971,7 @@ export interface components {
             urgente_motivo: string;
             urgente_con_recargo: boolean;
             prioridad_odontologo: components["schemas"]["NivelEnum"];
-            grupo: components["schemas"]["GrupoEnum"];
+            grupo: components["schemas"]["Grupo531Enum"];
             motivos: components["schemas"]["MotivosEnum"][];
             le_toca: boolean;
         };
@@ -2814,7 +2984,7 @@ export interface components {
          *     * `esperando` - esperando
          * @enum {string}
          */
-        GrupoEnum: "urgente" | "sin_leer" | "demorada" | "no_llega" | "atrasado" | "esperando";
+        Grupo531Enum: "urgente" | "sin_leer" | "demorada" | "no_llega" | "atrasado" | "esperando";
         HechaRequest: {
             hecha: boolean;
         };
@@ -2945,6 +3115,11 @@ export interface components {
             plantilla_etapas: string;
             /** Format: uuid */
             plantilla_checklist?: string | null;
+            grupo?: components["schemas"]["ItemGrupoEnum"] | components["schemas"]["BlankEnum"];
+            /** Qué es */
+            que_es?: string;
+            /** Dónde */
+            donde?: components["schemas"]["DondeEnum"] | components["schemas"]["BlankEnum"];
             dias_minimos?: number;
             activo?: boolean;
         };
@@ -2960,6 +3135,8 @@ export interface components {
             color_familia: string;
             pieza: string;
             etapa: string;
+            esta_en: string | null;
+            esta_con: string | null;
             estado: components["schemas"]["EstadoB33Enum"];
             /** Format: date-time */
             para: string | null;
@@ -2972,6 +3149,16 @@ export interface components {
             urgente: boolean;
             cumplimiento: (components["schemas"]["CumplimientoEnum"] | components["schemas"]["NullEnum"]) | null;
         };
+        /**
+         * @description * `fijos` - Dientes fijos
+         *     * `removible` - Prótesis removible
+         *     * `implantes` - Sobre implantes
+         *     * `placas` - Placas y protectores
+         *     * `arreglos` - Arreglos
+         *     * `consultorio` - Para el consultorio
+         * @enum {string}
+         */
+        ItemGrupoEnum: "fijos" | "removible" | "implantes" | "placas" | "arreglos" | "consultorio";
         ItemRequest: {
             /** Format: uuid */
             familia: string;
@@ -2984,6 +3171,11 @@ export interface components {
             plantilla_etapas: string;
             /** Format: uuid */
             plantilla_checklist?: string | null;
+            grupo?: components["schemas"]["ItemGrupoEnum"] | components["schemas"]["BlankEnum"];
+            /** Qué es */
+            que_es?: string;
+            /** Dónde */
+            donde?: components["schemas"]["DondeEnum"] | components["schemas"]["BlankEnum"];
             dias_minimos?: number;
             activo?: boolean;
         };
@@ -3238,6 +3430,15 @@ export interface components {
             ocupacion: number | null;
             fila_total: number;
         };
+        Odontologo: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            apellido: string;
+            nombre_completo: string;
+            email: string;
+            clientes_detalle: components["schemas"]["Clinica"][];
+        };
         OdontologoMedido: {
             /** Format: uuid */
             id: string;
@@ -3367,6 +3568,11 @@ export interface components {
             plantilla_etapas?: string;
             /** Format: uuid */
             plantilla_checklist?: string | null;
+            grupo?: components["schemas"]["ItemGrupoEnum"] | components["schemas"]["BlankEnum"];
+            /** Qué es */
+            que_es?: string;
+            /** Dónde */
+            donde?: components["schemas"]["DondeEnum"] | components["schemas"]["BlankEnum"];
             dias_minimos?: number;
             activo?: boolean;
         };
@@ -3424,6 +3630,24 @@ export interface components {
         };
         PausarRequest: {
             motivo: string;
+        };
+        PedidoCreado: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+        };
+        PedidoNuevoRequest: {
+            /** Format: uuid */
+            cliente: string;
+            /** @description Solo iniciales: son datos de salud. */
+            paciente: string;
+            /** Format: date */
+            fecha_pedida?: string | null;
+            /** @default  */
+            observaciones: string;
+            /** @default false */
+            llega_impresion: boolean;
+            trabajos: components["schemas"]["TrabajoNuevoRequest"][];
         };
         PedidoSubidaRequest: {
             tipo: components["schemas"]["TipoArchivo"];
@@ -3524,6 +3748,15 @@ export interface components {
         PlantillaEtapasRequest: {
             nombre: string;
             pasos: components["schemas"]["PasoRequest"][];
+        };
+        /** @description Todo lo que el formulario necesita, y nada del laboratorio que el odontólogo no deba ver. */
+        PortalYo: {
+            profesional: components["schemas"]["Odontologo"];
+            laboratorio: string;
+            familias: components["schemas"]["Familia"][];
+            items: components["schemas"]["Item"][];
+            feriados: string[];
+            frecuentes: string[];
         };
         PrioridadDelPerfil: {
             nivel: components["schemas"]["NivelEnum"];
@@ -3969,6 +4202,7 @@ export interface components {
             readonly familia: string;
             readonly color_familia: string;
             readonly piezas: unknown;
+            readonly arcada: components["schemas"]["ArcadaEnum"] | components["schemas"]["BlankEnum"];
             readonly material: string;
             readonly color: string;
             readonly soporte: components["schemas"]["SoporteEnum"] | components["schemas"]["BlankEnum"];
@@ -3984,6 +4218,7 @@ export interface components {
             /** Format: uuid */
             trabajo: string;
             piezas?: unknown;
+            arcada?: components["schemas"]["ArcadaEnum"] | components["schemas"]["BlankEnum"];
             material?: string;
             color?: string;
             soporte?: components["schemas"]["SoporteEnum"] | components["schemas"]["BlankEnum"];
@@ -4005,6 +4240,8 @@ export interface components {
             /** Format: uuid */
             item: string;
             piezas?: unknown;
+            /** @default  */
+            arcada: components["schemas"]["ArcadaEnum"] | components["schemas"]["BlankEnum"];
             /** @default  */
             material: string;
             /** @default  */
@@ -6530,6 +6767,199 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Planes"];
+                };
+            };
+        };
+    };
+    portal_codigo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodigoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CodigoRequest"];
+                "multipart/form-data": components["schemas"]["CodigoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodigoEnviado"];
+                };
+            };
+        };
+    };
+    portal_entrar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntrarRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EntrarRequest"];
+                "multipart/form-data": components["schemas"]["EntrarRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portal_pedidos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoNuevoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PedidoNuevoRequest"];
+                "multipart/form-data": components["schemas"]["PedidoNuevoRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoCreado"];
+                };
+            };
+        };
+    };
+    portal_pedidos_archivos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoSubidaRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PedidoSubidaRequest"];
+                "multipart/form-data": components["schemas"]["PedidoSubidaRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivoConSubida"];
+                };
+            };
+        };
+    };
+    portal_pedidos_archivos_listo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                archivo: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Archivo"];
+                };
+            };
+        };
+    };
+    portal_pedidos_cerrar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CerrarRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CerrarRequest"];
+                "multipart/form-data": components["schemas"]["CerrarRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portal_salir_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    portal_yo_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalYo"];
                 };
             };
         };

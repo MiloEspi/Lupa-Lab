@@ -11,7 +11,7 @@ from cuentas.permisos import LaboratorioScopedMixin
 from directorio.models import Cliente, Profesional
 
 from . import rapida
-from .models import CAMPOS_DE_FICHA, Caso, Trabajo
+from .models import CAMPOS_DE_FICHA, Arcada, Trabajo
 from .validadores import validar_piezas
 from .views import CasoSerializer, _validar_cambios, get_caso, validar_horario
 
@@ -59,6 +59,7 @@ class AltaRapidaSerializer(serializers.Serializer):
 class TrabajoACompletarSerializer(serializers.Serializer):
     trabajo = serializers.UUIDField()
     piezas = serializers.JSONField(required=False)
+    arcada = serializers.ChoiceField(choices=Arcada.choices, required=False)
     material = serializers.CharField(max_length=60, required=False, allow_blank=True)
     color = serializers.CharField(max_length=10, required=False, allow_blank=True)
     soporte = serializers.ChoiceField(choices=Trabajo.Soporte.choices, required=False)

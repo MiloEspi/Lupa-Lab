@@ -120,6 +120,8 @@ button.ficha:focus-visible { outline: 3px solid var(--fo); outline-offset: 2px; 
 .paso-boton:hover .flecha-paso > svg { transform: translateY(3px); }
 .paso-boton[aria-expanded="true"] .flecha-paso > svg { transform: rotate(180deg); }
 
+/* El aire de la tarjeta abierta cambia al mismo ritmo que el pliegue: si no, pega un salto al tocar. */
+.paso-tarjeta { transition: padding .34s cubic-bezier(.2, .7, .2, 1); }
 .plegable { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .34s cubic-bezier(.2, .7, .2, 1), opacity .24s; }
 .plegable > div { min-height: 0; min-width: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .34s; }
 .plegable[data-abierto="true"] { grid-template-rows: 1fr; opacity: 1; }
@@ -131,6 +133,6 @@ button.ficha:focus-visible { outline: 3px solid var(--fo); outline-offset: 2px; 
 @keyframes empuja { 50% { transform: translateX(5px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .plegable, .plegable > div, .flecha-paso > svg { transition: none !important; }
+  .paso-tarjeta, .plegable, .plegable > div, .flecha-paso > svg { transition: none !important; }
   .sigue > svg { animation: none; }
 }

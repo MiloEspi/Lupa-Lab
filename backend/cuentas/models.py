@@ -126,9 +126,7 @@ class Laboratorio(ModeloBase):
     #: Los tipos de nota del pizarrón del día (visita, consulta...). Son del laboratorio, no del código.
     tipos_de_nota = ArrayField(models.CharField(max_length=40), default=tipos_de_nota_por_defecto, blank=True)
     #: Los motivos de un reclamo sobre una pieza entregada (ajuste, color...). Del laboratorio, no del código.
-    motivos_de_reclamo = ArrayField(
-        models.CharField(max_length=40), default=motivos_de_reclamo_por_defecto, blank=True
-    )
+    motivos_de_reclamo = ArrayField(models.CharField(max_length=40), default=motivos_de_reclamo_por_defecto, blank=True)
     activo = models.BooleanField(default=True)
 
     def __str__(self):

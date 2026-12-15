@@ -29,7 +29,9 @@ class TomarSerializer(serializers.Serializer):
         super().__init__(*args, **kwargs)
         laboratorio = self.context.get('laboratorio')
         if laboratorio is not None:  # el generador del esquema lo arma sin contexto
-            self.fields['membresia'].queryset = Membresia.objects.filter(laboratorio=laboratorio).select_related('usuario')
+            self.fields['membresia'].queryset = Membresia.objects.filter(laboratorio=laboratorio).select_related(
+                'usuario'
+            )
 
 
 def _etapa(vista, request, pk, trabajo, orden):

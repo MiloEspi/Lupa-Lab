@@ -2951,6 +2951,194 @@ paths:
               schema:
                 $ref: '#/components/schemas/Planes'
           description: ''
+  /api/portal/codigo:
+    post:
+      operationId: portal_codigo_create
+      tags:
+      - portal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodigoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CodigoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CodigoRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodigoEnviado'
+          description: ''
+  /api/portal/entrar:
+    post:
+      operationId: portal_entrar_create
+      tags:
+      - portal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntrarRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EntrarRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EntrarRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          description: No response body
+  /api/portal/pedidos:
+    post:
+      operationId: portal_pedidos_create
+      tags:
+      - portal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoNuevoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PedidoNuevoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PedidoNuevoRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoCreado'
+          description: ''
+  /api/portal/pedidos/{id}/archivos:
+    post:
+      operationId: portal_pedidos_archivos_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - portal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoSubidaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PedidoSubidaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PedidoSubidaRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchivoConSubida'
+          description: ''
+  /api/portal/pedidos/{id}/archivos/{archivo}/listo:
+    post:
+      operationId: portal_pedidos_archivos_listo_create
+      parameters:
+      - in: path
+        name: archivo
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - portal
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Archivo'
+          description: ''
+  /api/portal/pedidos/{id}/cerrar:
+    post:
+      operationId: portal_pedidos_cerrar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - portal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CerrarRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CerrarRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CerrarRequest'
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/portal/salir:
+    post:
+      operationId: portal_salir_create
+      tags:
+      - portal
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/portal/yo:
+    get:
+      operationId: portal_yo_retrieve
+      tags:
+      - portal
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalYo'
+          description: ''
   /api/profesionales:
     get:
       operationId: profesionales_list
@@ -3457,6 +3645,17 @@ components:
       required:
       - item
       - profesional
+    ArcadaEnum:
+      enum:
+      - superior
+      - inferior
+      - ambas
+      type: string
+      description: |-
+        * `` - No aplica
+        * `superior` - Superior
+        * `inferior` - Inferior
+        * `ambas` - Las dos
     Archivo:
       type: object
       properties:
@@ -3825,8 +4024,8 @@ components:
         cambios:
           type: object
           additionalProperties: {}
-          description: 'Campos que cambian: piezas, material, color, soporte, implante_marca,
-            implante_diametro, implante_conexion, observaciones'
+          description: 'Campos que cambian: piezas, arcada, material, color, soporte,
+            implante_marca, implante_diametro, implante_conexion, observaciones'
       required:
       - cambios
       - motivo
@@ -4062,6 +4261,11 @@ components:
         por_confirmar:
           type: boolean
           readOnly: true
+        fecha_pedida:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
         semaforo:
           allOf:
           - $ref: '#/components/schemas/Semaforo'
@@ -4080,6 +4284,7 @@ components:
       - espera_desde
       - estado
       - fecha_ingreso
+      - fecha_pedida
       - fecha_prometida
       - ficha_por_completar
       - hora_despacho
@@ -4261,6 +4466,14 @@ components:
       - casos
       - nombre
       - parte
+    CerrarRequest:
+      type: object
+      properties:
+        firma:
+          type: string
+          format: uuid
+          nullable: true
+          description: Imagen de la orden firmada.
     Cliente:
       type: object
       properties:
@@ -4357,6 +4570,20 @@ components:
           maxLength: 160
       required:
       - razon_social
+    Clinica:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        razon_social:
+          type: string
+          title: Razón social o nombre
+          maxLength: 160
+      required:
+      - id
+      - razon_social
     Cobertura:
       type: object
       properties:
@@ -4371,6 +4598,24 @@ components:
       required:
       - etapas
       - personas
+    CodigoEnviado:
+      type: object
+      properties:
+        codigo_demo:
+          type: string
+          nullable: true
+          description: Solo en la demo local, que no manda mails.
+      required:
+      - codigo_demo
+    CodigoRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
     ColaboradorRequest:
       type: object
       properties:
@@ -4692,6 +4937,18 @@ components:
       - campo
       - despues
       - trabajo
+    DondeEnum:
+      enum:
+      - pieza
+      - piezas
+      - arcada
+      - ninguno
+      type: string
+      description: |-
+        * `pieza` - Una pieza
+        * `piezas` - Varias piezas
+        * `arcada` - Una arcada
+        * `ninguno` - No lleva pieza
     Ejemplo:
       type: object
       properties:
@@ -4855,6 +5112,15 @@ components:
       - dias_prometidos
       - entregados
       - tarde
+    EntrarRequest:
+      type: object
+      properties:
+        codigo:
+          type: string
+          minLength: 1
+          maxLength: 10
+      required:
+      - codigo
     Entregas:
       type: object
       properties:
@@ -5482,7 +5748,7 @@ components:
         prioridad_odontologo:
           $ref: '#/components/schemas/NivelEnum'
         grupo:
-          $ref: '#/components/schemas/GrupoEnum'
+          $ref: '#/components/schemas/Grupo531Enum'
         motivos:
           type: array
           items:
@@ -5514,7 +5780,7 @@ components:
       - urgente_con_recargo
       - urgente_motivo
       - vence
-    GrupoEnum:
+    Grupo531Enum:
       enum:
       - urgente
       - sin_leer
@@ -5893,6 +6159,19 @@ components:
           type: string
           format: uuid
           nullable: true
+        grupo:
+          oneOf:
+          - $ref: '#/components/schemas/ItemGrupoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        que_es:
+          type: string
+          title: Qué es
+          maxLength: 60
+        donde:
+          title: Dónde
+          oneOf:
+          - $ref: '#/components/schemas/DondeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         dias_minimos:
           type: integer
           maximum: 32767
@@ -5928,6 +6207,12 @@ components:
           type: string
         etapa:
           type: string
+        esta_en:
+          type: string
+          nullable: true
+        esta_con:
+          type: string
+          nullable: true
         estado:
           $ref: '#/components/schemas/EstadoB33Enum'
         para:
@@ -5958,6 +6243,8 @@ components:
       - codigo
       - color_familia
       - cumplimiento
+      - esta_con
+      - esta_en
       - estado
       - etapa
       - familia
@@ -5971,6 +6258,22 @@ components:
       - trabajo
       - urgente
       - vence
+    ItemGrupoEnum:
+      enum:
+      - fijos
+      - removible
+      - implantes
+      - placas
+      - arreglos
+      - consultorio
+      type: string
+      description: |-
+        * `fijos` - Dientes fijos
+        * `removible` - Prótesis removible
+        * `implantes` - Sobre implantes
+        * `placas` - Placas y protectores
+        * `arreglos` - Arreglos
+        * `consultorio` - Para el consultorio
     ItemRequest:
       type: object
       properties:
@@ -6005,6 +6308,19 @@ components:
           type: string
           format: uuid
           nullable: true
+        grupo:
+          oneOf:
+          - $ref: '#/components/schemas/ItemGrupoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        que_es:
+          type: string
+          title: Qué es
+          maxLength: 60
+        donde:
+          title: Dónde
+          oneOf:
+          - $ref: '#/components/schemas/DondeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         dias_minimos:
           type: integer
           maximum: 32767
@@ -6678,6 +6994,31 @@ components:
       - ocupacion
       - personas
       - rol
+    Odontologo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        apellido:
+          type: string
+        nombre_completo:
+          type: string
+        email:
+          type: string
+        clientes_detalle:
+          type: array
+          items:
+            $ref: '#/components/schemas/Clinica'
+      required:
+      - apellido
+      - clientes_detalle
+      - email
+      - id
+      - nombre
+      - nombre_completo
     OdontologoMedido:
       type: object
       properties:
@@ -6984,6 +7325,19 @@ components:
           type: string
           format: uuid
           nullable: true
+        grupo:
+          oneOf:
+          - $ref: '#/components/schemas/ItemGrupoEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        que_es:
+          type: string
+          title: Qué es
+          maxLength: 60
+        donde:
+          title: Dónde
+          oneOf:
+          - $ref: '#/components/schemas/DondeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         dias_minimos:
           type: integer
           maximum: 32767
@@ -7128,6 +7482,47 @@ components:
           maxLength: 200
       required:
       - motivo
+    PedidoCreado:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        codigo:
+          type: string
+      required:
+      - codigo
+      - id
+    PedidoNuevoRequest:
+      type: object
+      properties:
+        cliente:
+          type: string
+          format: uuid
+        paciente:
+          type: string
+          minLength: 1
+          description: 'Solo iniciales: son datos de salud.'
+          maxLength: 12
+        fecha_pedida:
+          type: string
+          format: date
+          nullable: true
+        observaciones:
+          type: string
+          default: ''
+          maxLength: 2000
+        llega_impresion:
+          type: boolean
+          default: false
+        trabajos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrabajoNuevoRequest'
+      required:
+      - cliente
+      - paciente
+      - trabajos
     PedidoSubidaRequest:
       type: object
       properties:
@@ -7435,6 +7830,40 @@ components:
       required:
       - nombre
       - pasos
+    PortalYo:
+      type: object
+      description: Todo lo que el formulario necesita, y nada del laboratorio que
+        el odontólogo no deba ver.
+      properties:
+        profesional:
+          $ref: '#/components/schemas/Odontologo'
+        laboratorio:
+          type: string
+        familias:
+          type: array
+          items:
+            $ref: '#/components/schemas/Familia'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        feriados:
+          type: array
+          items:
+            type: string
+            format: date
+        frecuentes:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - familias
+      - feriados
+      - frecuentes
+      - items
+      - laboratorio
+      - profesional
     PrioridadDelPerfil:
       type: object
       properties:
@@ -8610,6 +9039,11 @@ components:
           readOnly: true
         piezas:
           readOnly: true
+        arcada:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ArcadaEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         material:
           type: string
           readOnly: true
@@ -8647,6 +9081,7 @@ components:
             $ref: '#/components/schemas/Etapa'
           readOnly: true
       required:
+      - arcada
       - codigo_item
       - color
       - color_familia
@@ -8672,6 +9107,10 @@ components:
           type: string
           format: uuid
         piezas: {}
+        arcada:
+          oneOf:
+          - $ref: '#/components/schemas/ArcadaEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         material:
           type: string
           maxLength: 60
@@ -8731,6 +9170,11 @@ components:
           type: string
           format: uuid
         piezas: {}
+        arcada:
+          default: ''
+          oneOf:
+          - $ref: '#/components/schemas/ArcadaEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         material:
           type: string
           default: ''

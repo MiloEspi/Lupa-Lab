@@ -273,7 +273,9 @@ def buscar(laboratorio, texto, limite=RESULTADOS):
         filtrados = filtrados.filter(condicion)
     casos = (
         Caso.objects.filter(pk__in=filtrados.values('pk'))
-        .annotate(cerrado=Case(When(estado=Caso.Estado.ABIERTO, then=Value(0)), default=Value(1), output_field=IntegerField()))
+        .annotate(
+            cerrado=Case(When(estado=Caso.Estado.ABIERTO, then=Value(0)), default=Value(1), output_field=IntegerField())
+        )
         .order_by('cerrado', '-urgente', '-numero')
         .select_related('laboratorio', 'profesional', 'cliente')
         .prefetch_related(

@@ -106,16 +106,17 @@ def test_no_se_puede_anotar_para_alguien_de_otro_laboratorio(equipo, otro_labora
     assert _nota(equipo['recepcion'], para_membresia=str(ajena.id)).status_code == 400
 
 
-def test_odontologo_cliente_y_caso_son_opcionales_y_del_laboratorio(  # noqa: F811
-    equipo, alta, cliente_y_profesional, otro_laboratorio
+def test_odontologo_cliente_y_caso_son_opcionales_y_del_laboratorio(
+    equipo,  # noqa: F811
+    alta,  # noqa: F811
+    cliente_y_profesional,
+    otro_laboratorio,
 ):
     from directorio.models import Cliente, Profesional
 
     clinica, profesional = cliente_y_profesional
     caso = alta(_miercoles_que_viene())
-    r = _nota(
-        equipo['recepcion'], profesional=str(profesional.id), cliente=str(clinica.id), caso=caso['id']
-    )
+    r = _nota(equipo['recepcion'], profesional=str(profesional.id), cliente=str(clinica.id), caso=caso['id'])
     assert r.status_code == 201, r.content
     nota = r.json()
     assert nota['profesional_nombre'] == 'Julián Gómez'
@@ -200,7 +201,9 @@ def test_lo_de_otro_solo_lo_cambia_supervision(equipo):  # noqa: F811
     nota = _nota(equipo['recepcion']).json()
     assert equipo['produccion'].patch(f'{NOTAS}/{nota["id"]}', {'texto': 'otra cosa'}, format='json').status_code == 403
     assert equipo['produccion'].delete(f'{NOTAS}/{nota["id"]}').status_code == 403
-    assert equipo['supervision'].patch(f'{NOTAS}/{nota["id"]}', {'texto': 'otra cosa'}, format='json').status_code == 200
+    assert (
+        equipo['supervision'].patch(f'{NOTAS}/{nota["id"]}', {'texto': 'otra cosa'}, format='json').status_code == 200
+    )
     assert equipo['supervision'].delete(f'{NOTAS}/{nota["id"]}').status_code == 204
 
 
@@ -321,7 +324,9 @@ def test_hoy_no_mezcla_laboratorios(equipo, otro_laboratorio, crear_persona):  #
 # --- La pantalla de la tele: solo lee "Hoy" ---------------------------------------------------------
 
 
-@pytest.mark.parametrize('ruta', ['/api/casos', '/api/clientes', '/api/profesionales', '/api/vistas/mis-cajas', '/api/vistas/despacho'])
+@pytest.mark.parametrize(
+    'ruta', ['/api/casos', '/api/clientes', '/api/profesionales', '/api/vistas/mis-cajas', '/api/vistas/despacho']
+)
 def test_la_pantalla_no_lee_nada_mas(pantalla, ruta):
     assert pantalla.get(ruta).status_code == 403
 

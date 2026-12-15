@@ -18,8 +18,14 @@ def foto(nota) -> dict:
     """La nota tal como está, para la auditoría (antes y después)."""
     valores = {}
     for campo in _CAMPOS:
-        valor = getattr(nota, f'{campo}_id', None) if campo in ('profesional', 'cliente', 'caso', 'para_membresia') else getattr(nota, campo)
-        valores[campo] = valor.strftime('%H:%M') if isinstance(valor, time) else (str(valor) if valor is not None else None)
+        valor = (
+            getattr(nota, f'{campo}_id', None)
+            if campo in ('profesional', 'cliente', 'caso', 'para_membresia')
+            else getattr(nota, campo)
+        )
+        valores[campo] = (
+            valor.strftime('%H:%M') if isinstance(valor, time) else (str(valor) if valor is not None else None)
+        )
     return valores
 
 

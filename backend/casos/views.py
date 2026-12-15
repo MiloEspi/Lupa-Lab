@@ -8,11 +8,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from catalogo.models import ItemCatalogo
+from catalogo.pedido import Donde
 from cuentas.permisos import LaboratorioScopedMixin
 from directorio.models import Cliente, Profesional
 
 from . import donde, servicios
-from .models import CAMPOS_DE_FICHA, Caso, EtapaTrabajo, RevisionFicha, RevisionTecnica, Trabajo
+from .models import CAMPOS_DE_FICHA, Arcada, Caso, EtapaTrabajo, RevisionFicha, RevisionTecnica, Trabajo
 from .plazos import no_llega
 from .validadores import normalizar_color, validar_piezas
 from .views_donde import SemaforoSerializer
@@ -115,6 +116,7 @@ class TrabajoSerializer(serializers.ModelSerializer):
             'familia',
             'color_familia',
             'piezas',
+            'arcada',
             'material',
             'color',
             'soporte',
@@ -232,6 +234,7 @@ class CasoSerializer(serializers.ModelSerializer):
             'segundos_carga',
             'ficha_por_completar',
             'por_confirmar',
+            'fecha_pedida',
             'semaforo',
             'trabajos',
         ]
@@ -252,6 +255,7 @@ class CasoSerializer(serializers.ModelSerializer):
 class TrabajoNuevoSerializer(serializers.Serializer):
     item = serializers.PrimaryKeyRelatedField(queryset=ItemCatalogo.objects.all())
     piezas = serializers.JSONField(required=False, default=dict)
+    arcada = serializers.ChoiceField(choices=Arcada.choices, required=False, default='')
     material = serializers.CharField(max_length=60, required=False, allow_blank=True, default='')
     color = serializers.CharField(max_length=10, required=False, allow_blank=True, default='')
     soporte = serializers.ChoiceField(choices=Trabajo.Soporte.choices, required=False, default='')
@@ -280,6 +284,14 @@ class TrabajoNuevoSerializer(serializers.Serializer):
             )
         if datos['soporte'] == Trabajo.Soporte.IMPLANTE and not datos['implante_marca']:
             raise serializers.ValidationError({'implante_marca': ['Sobre implante hace falta la marca.']})
+        _, que_es, donde = item.como_se_pide()
+        # Una corona por caso: varias piezas unidas son un puente, y separadas, un caso cada una.
+        if donde == Donde.PIEZA and len(datos['piezas']) > 1:
+            raise serializers.ValidationError(
+                {'piezas': [f'{que_es} lleva una sola pieza. Si van unidas es un puente; si no, un caso por pieza.']}
+            )
+        if donde != Donde.ARCADA:
+            datos['arcada'] = ''
         return datos
 
 
@@ -355,7 +367,11 @@ class CancelarSerializer(serializers.Serializer):
 def _con_todo(queryset):
     return queryset.select_related(
         # El laboratorio: el semáforo calcula la hora del despacho con su fin de jornada.
-        'laboratorio', 'cliente', 'profesional', 'cambio_pendiente__creada_por', 'urgente_por__usuario'
+        'laboratorio',
+        'cliente',
+        'profesional',
+        'cambio_pendiente__creada_por',
+        'urgente_por__usuario',
     ).prefetch_related(
         Prefetch(
             'trabajos',

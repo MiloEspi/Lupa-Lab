@@ -31,6 +31,8 @@ const ENCIA: CSSProperties = { fill: 'color-mix(in srgb, var(--encia) 72%, white
 
 const DIBUJOS = {
   perno: <><path d={MUELA} {...DIENTE} /><path d="M19 12h10v8h-3l-1 15h-2l-1-15h-3z" {...METAL} /></>,
+  // Tres coronas unidas: solo las de las puntas tienen diente debajo.
+  puente: <><path d="M9 26l1.500 13c.400 2.400 4.600 2.400 5 0L17 26zM31 26l1.500 13c.400 2.400 4.600 2.400 5 0L39 26z" {...DIENTE} /><path d="M4 16c0-4 2.500-6 5.500-6 2.500 0 3.500 1.500 4.500 1.500S16 10 19 10h10c3 0 4 1.500 5 1.500s2-1.500 4.500-1.500c3 0 5.500 2 5.500 6v4c0 3-1 5.500-2.500 7H6.500C5 25.500 4 23 4 20z" {...TINTA} /><path d="M17.500 14v9M30.500 14v9" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></>,
   incrustacion: <><path d={MUELA} {...DIENTE} /><path d="M15 6.800c3 0 5 1.800 9 1.800s6-1.800 9-1.800l-2 8.200c-3 2.500-11 2.500-14 0z" {...TINTA} /></>,
   implante: <><path d="M15 5h18l-2 10H17z" {...TINTA} /><Implante x={24} y={17} e={1.25} /></>,
   coronaMetal: <><path d="M15 26c0-5 3-9 9-9s9 4 9 9v15H15z" {...DIENTE} /><path d={CORONA} {...TINTA} /><path d="M9.500 23.500c4.500 2.200 24.500 2.200 29 0l-.800 4c-5 2-22.400 2-27.400 0z" {...METAL} /></>,
@@ -64,14 +66,19 @@ export type Dibujo = keyof typeof DIBUJOS
  * coincide (una familia nueva), queda la muela. El orden importa: lo más específico va primero.
  */
 const POR_NOMBRE: [RegExp, Dibujo][] = [
+  [/puente/i, 'puente'], [/barra/i, 'titanio'], [/pilar|ucla/i, 'implante'], [/sobredent/i, 'hibrida'], [/completa/i, 'acrilico'], [/parcial/i, 'cromo'],
   [/repara/i, 'reparacion'], [/impresi|3d/i, 'impresion'], [/titanio/i, 'titanio'], [/h[ií]brida/i, 'hibrida'], [/implante/i, 'implante'],
   [/placa|protector|f[eé]rula/i, 'placa'], [/rodete/i, 'rodete'], [/nylon|deflex/i, 'nylon'], [/cromo/i, 'cromo'], [/ppr|fresad/i, 'fresada'], [/acr[ií]lico/i, 'acrilico'],
   [/incrusta/i, 'incrustacion'], [/carilla/i, 'carilla'], [/metalocer/i, 'coronaMetal'], [/corona/i, 'corona'], [/fija|perno/i, 'perno'],
 ]
 const dibujoDe = (nombre: string): Dibujo => POR_NOMBRE.find(([r]) => r.test(nombre))?.[1] ?? 'muela'
 
-/** El trabajo dibujado sobre una mancha del color de su familia. `nombre` es el de la familia, o un dibujo puntual con `dibujo`. */
-export function DibujoTrabajo({ nombre = '', dibujo, color = 'var(--ac)', className }: { nombre?: string; dibujo?: Dibujo; color?: string; className?: string }) {
+/**
+ * El trabajo dibujado sobre una mancha del color de su familia. `nombre` es el de la familia, o un dibujo puntual con `dibujo`.
+ * `queEs` ("Puente", "Placa") manda si tiene dibujo propio; si no ("Corona"), se dibuja por la familia.
+ */
+export function DibujoTrabajo({ nombre = '', queEs = '', dibujo, color = 'var(--ac)', className }: { nombre?: string; queEs?: string; dibujo?: Dibujo; color?: string; className?: string }) {
+  if (!dibujo && queEs && POR_NOMBRE.some(([r]) => r.test(queEs))) nombre = queEs
   return (
     <span aria-hidden style={{ '--c': color } as CSSProperties} className={cn('dibujo inline-grid size-14 shrink-0 place-items-center', className)}>
       <svg viewBox="0 0 48 48" className="size-[74%] overflow-visible">{DIBUJOS[dibujo ?? dibujoDe(nombre)]}</svg>

@@ -121,7 +121,10 @@ class MotivosView(LaboratorioScopedMixin, APIView):
         laboratorio.motivos_de_reclamo = datos.validated_data['motivos']
         laboratorio.save(update_fields=['motivos_de_reclamo'])
         registrar(
-            request, 'motivos_de_reclamo_cambiados', laboratorio, antes=antes,
+            request,
+            'motivos_de_reclamo_cambiados',
+            laboratorio,
+            antes=antes,
             despues={'motivos': laboratorio.motivos_de_reclamo},
         )
         return Response(MotivosSerializer({'motivos': laboratorio.motivos_de_reclamo}).data)

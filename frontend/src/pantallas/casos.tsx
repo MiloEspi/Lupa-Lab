@@ -8,12 +8,12 @@ import { AlarmClock, AlertCircle, CalendarClock, LayoutGrid, Rows3, Search, Stet
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { api, pedir } from '../api/cliente'
+import { Portada } from '../components/Portada'
 import { CintaUrgente } from '../components/Urgente'
 import { ConVistazo } from '../components/VistazoCaso'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { Rotulo } from '../components/ui/flotante'
-import { CampoLuz, CodigoVivo, luzPuntero } from '../components/ui/luz'
+import { Kpi } from '../components/ui/kpi'
 import { ProgresoEtapas } from '../components/ui/progreso-etapas'
 import { Segmented } from '../components/ui/segmented'
 import {
@@ -47,12 +47,12 @@ function Estado({ c }: { c: Caso }) {
 }
 
 /** El código con la letra del tipo en su color: C-0412. */
-function Codigo({ c, className, degradado = false }: { c: Caso; className?: string; degradado?: boolean }) {
+function Codigo({ c, className }: { c: Caso; className?: string }) {
   const [letra, numero] = c.codigo.split('-')
   return (
     <span className={cn('display inline-flex items-baseline gap-0.5 leading-none font-bold tracking-tight', className)}>
       <span style={{ color: c.trabajos[0]?.color_familia }}>{letra}-</span>
-      <span className={cn(degradado && 'bg-gradient-to-br from-ink via-ink to-acT bg-clip-text text-transparent transition-[filter] duration-300 group-hover:[filter:drop-shadow(0_0_10px_color-mix(in_srgb,var(--ac)_45%,transparent))]')}>{numero}</span>
+      <span>{numero}</span>
     </span>
   )
 }
@@ -64,14 +64,13 @@ function TarjetaCaso({ c, i }: { c: Caso; i: number }) {
   return (
     <Link
       to={`/casos/${c.id}`}
-      onPointerMove={luzPuntero}
       data-tono={tono === 'normal' ? 'base' : 'calido'}
       style={{ '--d': Math.min(i, 12) } as CSSProperties}
-      className={cn('lamina lamina-viva entra group grid content-between gap-3.5 p-4 text-ink no-underline transition duration-200 hover:-translate-y-1', c.urgente && 'shadow-[0_0_0_2px_color-mix(in_srgb,var(--ba)_60%,transparent),var(--shadow-ficha)]')}
+      className={cn('lamina entra grid content-between gap-3.5 p-4 text-ink no-underline transition duration-200 hover:-translate-y-0.5', c.urgente && 'shadow-[0_0_0_2px_color-mix(in_srgb,var(--ba)_60%,transparent),var(--shadow-ficha)]')}
     >
       <span className="flex items-start justify-between gap-3">
         <span className="grid justify-items-start gap-2">
-          <Codigo c={c} degradado className="gap-1 text-[34px]" />
+          <Codigo c={c} className="gap-1 text-[34px]" />
           {c.urgente && <CintaUrgente />}
         </span>
         <span className="grid min-w-[52px] justify-items-center rounded-[14px] bg-gradient-to-b from-[color-mix(in_srgb,var(--ac)_80%,white)] to-ac px-2.5 py-1.5 text-acI shadow-boton">
@@ -106,7 +105,7 @@ const COLUMNAS = 'md:grid-cols-[minmax(150px,1.05fr)_minmax(0,1.5fr)_minmax(190p
 function FilaCaso({ c }: { c: Caso }) {
   const t = c.trabajos[0]
   return (
-    <Link to={`/casos/${c.id}`} onPointerMove={luzPuntero} className={cn('lamina-viva relative grid items-center gap-x-5 gap-y-2 border-b border-ln/70 px-4 py-3 text-ink no-underline', COLUMNAS)}>
+    <Link to={`/casos/${c.id}`} className={cn('relative grid items-center gap-x-5 gap-y-2 border-b border-ln/70 px-4 py-3 text-ink no-underline hover:bg-acS/50', COLUMNAS)}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Codigo c={c} className="text-[24px]" />
         <span className="rounded-md bg-bg2/80 px-1.5 py-0.5 font-mono text-[12px] font-semibold text-ink2">{piezasDe(t)}</span>
@@ -127,24 +126,8 @@ function FilaCaso({ c }: { c: Caso }) {
   )
 }
 
-/** Un número grande que además filtra: tocarlo muestra esos casos. */
-function Medida({ valor, etiqueta, tono, filtro, activo }: { valor: number; etiqueta: string; tono?: 'wa' | 'ba'; filtro: FiltroCasos; activo: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={() => vistaCasos.poner({ filtro: activo ? 'todos' : filtro })}
-      className={cn(
-        'group grid min-w-[112px] gap-0.5 rounded-[18px] border border-ln/80 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--sf)_80%,transparent),color-mix(in_srgb,var(--sf)_40%,transparent))] px-4 py-3 text-left shadow-[0_1px_0_rgb(255_255_255/.8)_inset] backdrop-blur transition duration-200 hover:-translate-y-1 hover:shadow-[0_18px_30px_-18px_var(--ac)] aria-pressed:border-ac aria-pressed:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ac)_20%,transparent)]',
-        tono === 'ba' && 'hover:shadow-[0_18px_30px_-18px_var(--ba)] aria-pressed:border-ba aria-pressed:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ba)_22%,transparent)]',
-        tono === 'wa' && 'hover:shadow-[0_18px_30px_-18px_var(--wa)] aria-pressed:border-wa aria-pressed:shadow-[0_0_0_3px_color-mix(in_srgb,var(--wa)_22%,transparent)]',
-      )}
-    >
-      <span className={cn('display text-[34px] leading-none font-bold tracking-tight', tono === 'ba' ? 'text-ba' : tono === 'wa' ? 'text-wa' : 'text-ink')}>{valor}</span>
-      <span className="font-mono text-[10.5px] tracking-[0.1em] text-ink3 uppercase">{etiqueta}</span>
-    </button>
-  )
-}
+/** Los filtros que en pantallas anchas ya son una tarjeta con su número. */
+const EN_TARJETA: FiltroCasos[] = ['urgentes', 'atrasados', 'pronto']
 
 export function Casos() {
   const v = useVistaCasos()
@@ -176,32 +159,26 @@ export function Casos() {
   const atrasados = contarFiltro(casos, 'atrasados')
   const pronto = contarFiltro(casos, 'pronto')
   const hayFiltro = v.filtro !== 'todos' || !!v.q
+  // Tocar el número muestra esos casos; tocarlo de nuevo vuelve a todos.
+  const medida = (filtro: FiltroCasos) => ({
+    activo: v.filtro === filtro,
+    onClick: () => vistaCasos.poner({ filtro: v.filtro === filtro ? 'todos' : filtro }),
+  })
 
   return (
     <>
       <PedidosPorConfirmar />
       {/* En el celular, la lista va primero: sin portada ni segundo buscador (el de arriba ya busca casos). */}
-      <Card tono="tinte" className="relative grid gap-5 p-5 max-sm:hidden sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <CampoLuz />
-        <div className="grid gap-3">
-          <Rotulo>Casos · todo lo que hay en el laboratorio</Rotulo>
-          <h1 className="m-0 my-2 flex leading-none">
-            <CodigoVivo numero="Casos" className="text-[clamp(56px,8vw,104px)]" />
-          </h1>
-          <p className="m-0 max-w-[520px] text-[17px] text-ink2">
-            <strong className="font-semibold text-ink">{casos.length} casos</strong> en marcha. Buscá por número, doctor o pieza, o tocá un filtro para ver en qué etapa está cada uno.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <Medida valor={casos.length} etiqueta="Activos" filtro="todos" activo={false} />
-          <Medida valor={urgentes} etiqueta="Urgentes" tono={urgentes ? 'ba' : undefined} filtro="urgentes" activo={v.filtro === 'urgentes'} />
-          <Medida valor={atrasados} etiqueta="Atrasados" tono={atrasados ? 'ba' : undefined} filtro="atrasados" activo={v.filtro === 'atrasados'} />
-          <Medida valor={pronto} etiqueta="Vencen pronto" tono={pronto ? 'wa' : undefined} filtro="pronto" activo={v.filtro === 'pronto'} />
-        </div>
-      </Card>
+      <Portada titulo="Casos" bajada="Todo lo que hay en el laboratorio y en qué etapa está cada uno." className="max-sm:hidden" />
+      <section aria-label="Filtrar por estado" className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 max-sm:hidden">
+        <Kpi label="Casos activos" valor={casos.length} hint="abiertos en el laboratorio" {...medida('todos')} activo={false} />
+        <Kpi label="Urgentes" valor={urgentes} tono={urgentes ? 'ba' : undefined} hint={urgentes ? 'van primero' : 'ninguno'} {...medida('urgentes')} />
+        <Kpi label="Atrasados" valor={atrasados} tono={atrasados ? 'ba' : undefined} hint={atrasados ? 'pasaron su fecha' : 'ninguno'} {...medida('atrasados')} />
+        <Kpi label="Vencen pronto" valor={pronto} tono={pronto ? 'wa' : undefined} hint={pronto ? 'salen en estos días' : 'ninguno'} {...medida('pronto')} />
+      </section>
 
-      <div className={cn('buscador-vivo', !v.q && 'max-sm:hidden')}>
-        <label className="flex min-h-[62px] items-center gap-3 rounded-[20.5px] bg-[color-mix(in_srgb,var(--sf)_94%,var(--acS))] px-5">
+      <div className={cn(!v.q && 'max-sm:hidden')}>
+        <label data-tono="base" className="lamina flex min-h-14 items-center gap-3 px-5 focus-within:outline-3 focus-within:outline-fo">
           <Search aria-hidden className="size-5 shrink-0 text-acT" />
           <span className="sr-only">Buscar caso</span>
           <input
@@ -227,7 +204,7 @@ export function Casos() {
         <h1 className="display m-0 text-[28px] leading-none font-bold tracking-tight sm:hidden">Casos</h1>
         <div role="group" aria-label="Filtros" className="flex flex-wrap gap-2 max-sm:order-last max-sm:w-full max-sm:gap-1.5">
           {FILTROS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={v.filtro === f.id} onClick={() => vistaCasos.poner({ filtro: f.id })} className="chip min-h-10 rounded-full px-3.5 text-[14px] font-medium max-sm:px-3 max-sm:text-[13.5px]">
+            <button key={f.id} type="button" aria-pressed={v.filtro === f.id} onClick={() => vistaCasos.poner({ filtro: f.id })} className={cn('chip min-h-11 rounded-full px-3.5 text-[14px] font-medium max-sm:px-3', EN_TARJETA.includes(f.id) && 'sm:hidden')}>
               {f.label}
               <span className="ml-1.5 font-mono text-[12px] opacity-75">{contarFiltro(casos, f.id)}</span>
             </button>

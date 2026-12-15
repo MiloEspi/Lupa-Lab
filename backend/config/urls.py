@@ -21,6 +21,7 @@ from reclamos import views as rc
 
 api = [
     path('salud', c.SaludView.as_view()),
+    path('portal/', include('portal.urls')),
     path('auth/csrf', c.CsrfView.as_view()),
     path('auth/ingresar', c.IngresarView.as_view()),
     path('auth/salir', c.SalirView.as_view()),

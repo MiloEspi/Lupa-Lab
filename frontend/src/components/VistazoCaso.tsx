@@ -5,15 +5,16 @@
  * En el celular no hay hover: la flecha de cada caja abre el caso.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Box, Camera, MessageSquare, Package, Siren } from 'lucide-react'
+import { Box, CalendarClock, Package, Siren } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { api, pedir } from '../api/cliente'
 import '../cabecera-caso.css'
-import { coloresDeFamilia, describirPieza, fechaCorta, momento, TONOS_VITA } from '../lib/casos'
+import { coloresDeFamilia, fechaCorta, momento, TONOS_VITA } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Avatar } from './Avatar'
 import { MarcaPrioridad } from './Odontologo'
+import { DibujoTrabajo, DienteColor, Reloj } from './ui/dibujos'
 
 const ANCHO = 340
 const ESPERA_MS = 350
@@ -73,6 +74,74 @@ export function ConVistazo({ caso, children, className, detalle }: { caso: strin
   )
 }
 
+type Etapa = { nombre: string; estado: string; quien: string | null; compromiso: string | null }
+
+/**
+ * La etapa de ahora, con la misma franja que la cabecera del caso: es lo primero que se quiere saber
+ * al pasar por una caja. A este ancho va como en el celular: la etapa arriba y los tramos abajo.
+ */
+function Ahora({ etapas }: { etapas: Etapa[] }) {
+  const i = etapas.findIndex((e) => e.estado === 'en_curso')
+  const actual = etapas[i]
+  const hechas = etapas.filter((e) => e.estado === 'hecha').length
+  return (
+    <div className="grid gap-2 rounded-[18px] border border-ln/70 bg-sf/70 p-1.5">
+      {actual ? (
+        <div style={{ '--t': 'var(--ac)' } as CSSProperties} className="etapa-actual grid gap-2.5 rounded-[14px] px-3.5 py-2.5 text-white">
+          <span className="grid gap-1">
+            <span className="font-mono text-[11px] leading-none tracking-[0.12em] uppercase">
+              Ahora · {i + 1}/{etapas.length}
+            </span>
+            <span className="display text-[22px] leading-tight font-bold tracking-tight">{actual.nombre}</span>
+          </span>
+          <span className="flex items-center gap-2 border-t border-white/30 pt-2.5 text-[14px] leading-snug">
+            {actual.quien ? (
+              <>
+                <Avatar nombre={actual.quien} className="size-8 ring-2 ring-white/70" />
+                <span>
+                  <strong className="font-semibold">{actual.quien}</strong> lo tiene
+                  {actual.compromiso && <span className="block text-[13px]">lista {momento(actual.compromiso)}</span>}
+                </span>
+              </>
+            ) : (
+              <>
+                <span aria-hidden className="size-8 shrink-0 rounded-full border-2 border-dashed border-white/80" />
+                Nadie lo tomó todavía
+              </>
+            )}
+          </span>
+        </div>
+      ) : (
+        <span className="px-2.5 pt-1.5 text-[14px] font-semibold">{hechas === etapas.length ? 'Todas las etapas hechas' : 'Todavía no empezó'}</span>
+      )}
+      <div className="flex items-center gap-1 px-1 pb-1" aria-hidden>
+        {etapas.map((e, n) => (
+          <span
+            key={`${e.nombre}-${n}`}
+            className={cn(
+              'h-2 flex-1 rounded-full',
+              e.estado === 'en_curso' ? 'h-2.5 bg-ac' : e.estado === 'hecha' ? 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ok)_72%,white),var(--ok))]' : 'bg-ctl/30',
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Un dato del vistazo: a la izquierda su dibujo (reloj, persona), al lado qué es y cuál. */
+function Dato({ dibujo, nombre, children }: { dibujo: ReactNode; nombre: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-3">
+      <span className="grid place-items-center">{dibujo}</span>
+      <div className="grid">
+        <dt className="rotulo">{nombre}</dt>
+        <dd className="m-0 leading-snug">{children}</dd>
+      </div>
+    </div>
+  )
+}
+
 function Tarjeta({ caso, x, y, detalle }: { caso: string; x: number; y: number; detalle?: ReactNode }) {
   const q = useQuery({
     queryKey: ['vistazo', caso],
@@ -94,10 +163,8 @@ function Tarjeta({ caso, x, y, detalle }: { caso: string; x: number; y: number; 
   }, [y])
   const v = q.data
   const t = v?.trabajos[0]
-  const actual = t?.etapas.find((e) => e.estado === 'en_curso')
   const hechas = t?.etapas.filter((e) => e.estado === 'hecha').length ?? 0
-  const [prefijo, numero] = (v?.codigo ?? '').split('-')
-  const etiqueta = 'rotulo text-[10px]!'
+  const marca = 'inline-flex min-h-7 items-center gap-1.5 rounded-full border border-ln/80 bg-sf/80 px-2.5 text-[13px]'
 
   return (
     <div
@@ -110,128 +177,95 @@ function Tarjeta({ caso, x, y, detalle }: { caso: string; x: number; y: number; 
         <p className="m-0 p-4 text-ink3">{q.error ? q.error.message : 'Cargando…'}</p>
       ) : (
         <>
-          {/* Cabecera con el color del tipo, como la del caso: código grande, tipo y pieza. */}
-          <div className="relative grid gap-2 overflow-hidden px-4 pt-4 pb-3.5">
+          {/* Qué es: el trabajo dibujado, el código y lo que lo identifica en la mesa. */}
+          <div className="relative grid gap-2.5 overflow-hidden px-3.5 pt-3.5 pb-3">
             <div aria-hidden className="fondo-caso">
-              <i className="fc-tipo" />
+              {/* Más chica que en la cabecera del caso: a este ancho la luz grande apaga el encabezado. */}
+              <i className="fc-tipo" style={{ width: 340, height: 220, left: -130, top: -120 }} />
               <i className="fc-avance" style={{ '--verde': `${Math.round(10 + (hechas / Math.max(t?.etapas.length ?? 1, 1)) * 30)}%` } as CSSProperties} />
               <i className="fc-grano" />
             </div>
-            <div className="flex items-start justify-between gap-3">
-              <span className="grid gap-1">
-                <span className="cod cod-holo text-[34px]">
-                  {prefijo}-{numero}
-                </span>
-                <span className="display text-[16px] leading-none font-bold tracking-tight text-acT">{t?.familia}</span>
+            <div className="flex items-center gap-3">
+              <DibujoTrabajo nombre={t?.familia} color={t?.color_familia} />
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="cod cod-holo text-[28px]">{v.codigo}</span>
+                <span className="text-[14px] leading-tight font-semibold text-acT">{t?.item || t?.familia}</span>
               </span>
-              {t && t.piezas.length > 0 && (
-                <span className="grid justify-items-center rounded-[12px] border border-ac/45 bg-acS/85 px-2.5 py-1.5 text-acT shadow-[0_1px_0_rgb(255_255_255/.8)_inset]">
-                  <span className="font-mono text-[9.5px] tracking-[0.1em] uppercase">Pieza</span>
-                  <strong className="display text-[22px] leading-none font-bold">{t.piezas.join(' ')}</strong>
+              {v.urgente && (
+                <span className="inline-flex items-center gap-1 self-start rounded-full bg-ba px-2 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-white uppercase">
+                  <Siren aria-hidden className="size-3" /> Urgente
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {v.urgente && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-ba px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white uppercase">
-                  <Siren aria-hidden className="size-3" /> Urgente
+              {t && t.piezas.length > 0 && (
+                <span className={marca}>
+                  <span className="rotulo">{t.piezas.length === 1 ? 'Pieza' : 'Piezas'}</span>
+                  <strong className="display text-[15px] font-bold">{t.piezas.join(' ')}</strong>
                 </span>
               )}
-              {t?.item && <span className="rounded-[8px] border border-ln/80 bg-sf/75 px-2 py-0.5 text-[13px]">{t.item}</span>}
-              {t?.material && t.material !== t.item && <span className="rounded-[8px] border border-ln/80 bg-sf/75 px-2 py-0.5 text-[13px]">{t.material}</span>}
               {t?.color && (
-                <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-ln/80 bg-sf/75 px-2 py-0.5 text-[13px]">
-                  <span aria-hidden className="size-3 rounded-full border border-ink/25" style={{ background: TONOS_VITA[t.color] ?? 'transparent' }} />
-                  {t.color}
+                <span className={marca}>
+                  <DienteColor hex={TONOS_VITA[t.color] ?? 'white'} className="h-5 w-4" />
+                  <strong className="font-semibold">{t.color}</strong>
+                </span>
+              )}
+              {t?.material && t.material !== t.item && <span className={marca}>{t.material}</span>}
+              {v.tiene_escaneo && (
+                <span className={marca}>
+                  <Box aria-hidden className="size-3.5" /> Escaneo 3D
+                </span>
+              )}
+              {v.llega_impresion && (
+                <span className={marca}>
+                  <Package aria-hidden className="size-3.5" /> Impresión física
                 </span>
               )}
             </div>
           </div>
 
-          {v.foto ? (
-            <img src={v.foto} alt={`Foto de ${v.codigo}`} className="h-32 w-full object-cover" />
-          ) : (
-            <div className="flex items-center gap-2 border-y border-ln/70 bg-sf2/80 px-4 py-2 text-[12.5px] text-ink3">
-              {v.tiene_escaneo ? <Box aria-hidden className="size-4" /> : v.llega_impresion ? <Package aria-hidden className="size-4" /> : <Camera aria-hidden className="size-4" />}
-              {v.tiene_escaneo ? 'Tiene escaneo 3D' : v.llega_impresion ? 'Llega con impresión física' : 'Sin fotos todavía'}
-            </div>
-          )}
+          <div className="grid gap-3 px-3.5 pt-1 pb-3.5">
+            {t && <Ahora etapas={t.etapas} />}
 
-          <div className="grid gap-3 px-4 pt-3 pb-4">
+            <dl className="m-0 grid gap-2.5">
+              <Dato nombre="Sale" dibujo={v.hora_despacho ? <Reloj hora={v.hora_despacho} className="size-10" /> : <CalendarClock aria-hidden className="size-6 text-ink3" />}>
+                <strong className="font-semibold">
+                  {fechaCorta(v.fecha_prometida)}
+                  {v.hora_despacho && ` · ${v.hora_despacho.slice(0, 5)}`}
+                </strong>
+              </Dato>
+              <Dato nombre="Pide" dibujo={<Avatar nombre={v.odontologo} className="size-9 ring-0" />}>
+                <strong className="font-semibold">{v.odontologo}</strong> <MarcaPrioridad nivel={v.prioridad_odontologo} />
+                <span className="block text-[13px] text-ink2">
+                  {v.clinica}
+                  {v.paciente && ` · paciente ${v.paciente}`}
+                </span>
+              </Dato>
+            </dl>
+
+            {v.cambios > 0 && <p className="m-0 rounded-[12px] bg-waS px-3 py-1.5 text-[13px] font-semibold text-wa">{v.cambios === 1 ? '1 cambio en la ficha' : `${v.cambios} cambios en la ficha`}</p>}
             {detalle && (
-              <div className="grid gap-1.5 border-b border-ln/70 pb-3">
-                <span className={etiqueta}>En esta caja</span>
+              <div className="grid gap-1.5">
+                <span className="rotulo">En esta caja</span>
                 <div className="flex flex-wrap gap-1.5">{detalle}</div>
               </div>
             )}
-            <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2.5">
-              <div className="col-span-2 grid gap-0.5">
-                <dt className={etiqueta}>Pide</dt>
-                <dd className="m-0 font-semibold">
-                  {v.odontologo} <MarcaPrioridad nivel={v.prioridad_odontologo} />
-                  <span className="block text-[13px] font-normal text-ink2">
-                    {v.clinica}
-                    {v.paciente && ` · paciente ${v.paciente}`}
-                  </span>
-                </dd>
-              </div>
-              {t && t.piezas.length === 1 && (
-                <div className="col-span-2 grid gap-0.5">
-                  <dt className={etiqueta}>Diente</dt>
-                  <dd className="m-0 text-[13.5px]">{describirPieza(t.piezas[0]).replace(/ \(cuadrante \d\)\.$/, '')}</dd>
-                </div>
-              )}
-              <div className="grid gap-0.5">
-                <dt className={etiqueta}>Sale</dt>
-                <dd className="m-0 font-semibold">
-                  {fechaCorta(v.fecha_prometida)}
-                  {v.hora_despacho && <span className="font-normal text-ink2"> · {v.hora_despacho.slice(0, 5)}</span>}
-                </dd>
-              </div>
-              {v.cambios > 0 && (
-                <div className="grid gap-0.5">
-                  <dt className={etiqueta}>Ficha</dt>
-                  <dd className="m-0 font-semibold text-wa">{v.cambios === 1 ? '1 cambio' : `${v.cambios} cambios`}</dd>
-                </div>
-              )}
-            </dl>
-            {v.observaciones && <p className="m-0 line-clamp-3 rounded-[14px] border border-ac/25 bg-acS/60 px-3 py-2 text-[13px] text-ink2 italic shadow-[0_1px_0_rgb(255_255_255/.8)_inset]">“{v.observaciones}”</p>}
-            {v.ultimo_mensaje && (
-              <p className="m-0 flex gap-1.5 text-[13px] text-ink2">
-                <MessageSquare aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                <span className="line-clamp-2">
-                  <strong className="font-semibold text-ink">{v.ultimo_mensaje.autor ?? 'Alguien'}</strong>, {momento(v.ultimo_mensaje.creado)}: {v.ultimo_mensaje.texto}
-                </span>
-              </p>
-            )}
-            {t && (
-              <div className="grid gap-2 rounded-[14px] border border-ln/80 bg-sf2/70 p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={etiqueta}>
-                    Ruta · {Math.min(hechas + 1, t.etapas.length)}/{t.etapas.length}
-                  </span>
-                  {actual && <span className="truncate rounded-full bg-ac px-2 py-0.5 text-[12px] font-semibold text-acI">{actual.nombre}</span>}
-                </div>
-                <div className="flex items-center gap-1" aria-label="Ruta del trabajo">
-                  {t.etapas.map((e) => (
-                    <span
-                      key={e.nombre}
-                      title={`${e.nombre}${e.quien ? ` · ${e.quien}` : ''}`}
-                      className={cn('flex-1 rounded-full', e.estado === 'en_curso' ? 'h-2.5 bg-ac' : 'h-1.5', e.estado === 'hecha' ? 'bg-ok' : e.estado !== 'en_curso' && 'bg-ln')}
-                    />
-                  ))}
-                </div>
-                {actual && (
-                  <span className="flex items-center gap-1.5 text-[13px] text-ink2">
-                    {actual.quien ? (
-                      <>
-                        <Avatar nombre={actual.quien} className="size-5 text-[9px] ring-0" /> <strong className="font-semibold text-ink">{actual.quien}</strong> la tiene
-                        {actual.compromiso && `, lista ${momento(actual.compromiso)}`}
-                      </>
-                    ) : (
-                      'Nadie la tomó todavía'
-                    )}
-                  </span>
+            {v.foto && <img src={v.foto} alt={`Foto de ${v.codigo}`} className="h-28 w-full rounded-[14px] object-cover" />}
+            {(v.observaciones || v.ultimo_mensaje) && (
+              <div className="grid gap-2 border-t border-ln/70 pt-3 text-[13px] leading-snug text-ink2">
+                {v.observaciones && (
+                  <p className="m-0 line-clamp-3">
+                    <span className="rotulo mr-1.5">Indicó</span>
+                    {v.observaciones}
+                  </p>
+                )}
+                {v.ultimo_mensaje && (
+                  <p className="m-0 flex gap-2">
+                    <Avatar nombre={v.ultimo_mensaje.autor ?? 'Alguien'} className="size-6 text-[11px] ring-0" />
+                    <span className="line-clamp-2">
+                      <strong className="font-semibold text-ink">{v.ultimo_mensaje.autor ?? 'Alguien'}</strong>, {momento(v.ultimo_mensaje.creado)}: {v.ultimo_mensaje.texto}
+                    </span>
+                  </p>
                 )}
               </div>
             )}

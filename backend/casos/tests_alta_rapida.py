@@ -114,7 +114,9 @@ def test_la_fecha_no_puede_haber_pasado(rapida):
     assert 'fecha_prometida' in rapida(esperado=400, fecha_prometida=str(timezone.localdate() - timedelta(days=1)))
 
 
-def test_solo_la_carga_quien_puede_crear_casos(cliente, entrar, laboratorio, crear_persona, cliente_y_profesional, corona):
+def test_solo_la_carga_quien_puede_crear_casos(
+    cliente, entrar, laboratorio, crear_persona, cliente_y_profesional, corona
+):
     entrar(crear_persona(laboratorio, 'pedro@lab-a.test', [Rol.PRODUCCION]))
     _, profesional = cliente_y_profesional
     datos = {'profesional': str(profesional.id), 'item': str(corona.id), 'piezas': ['36']}

@@ -74,6 +74,9 @@ class Caso(ModeloDeLaboratorio):
     ficha_por_completar = models.BooleanField(default=False)
     #: Lo cargó el odontólogo (D30) y Recepción todavía no lo confirmó: no avanza hasta entonces.
     por_confirmar = models.BooleanField(default=False)
+    #: Para cuándo lo necesita el odontólogo. No es un compromiso: la fecha prometida la pone el
+    #: laboratorio al confirmar, mirando su carga.
+    fecha_pedida = models.DateField(null=True, blank=True)
     #: La última versión que nadie confirmó todavía. Mientras haya una, el caso no avanza
     #: ("cambio sin confirmar" no es un estado: es una marca que frena en cualquier etapa).
     cambio_pendiente = models.ForeignKey(
@@ -123,6 +126,17 @@ class Caso(ModeloDeLaboratorio):
         return f'{letra}-{self.numero:04d}'
 
 
+class Arcada(models.TextChoices):
+    NINGUNA = '', 'No aplica'
+    SUPERIOR = 'superior', 'Superior'
+    INFERIOR = 'inferior', 'Inferior'
+    AMBAS = 'ambas', 'Las dos'
+
+
+#: Cómo se nombra la arcada donde hay poco lugar (tarjetas, el plan del día).
+ARCADA_CORTA = {'superior': 'arcada sup.', 'inferior': 'arcada inf.', 'ambas': 'las dos arcadas'}
+
+
 class Trabajo(ModeloBase):
     class Soporte(models.TextChoices):
         NINGUNO = '', 'No aplica'
@@ -135,6 +149,8 @@ class Trabajo(ModeloBase):
     #: Piezas en el formato del odontograma de Lupa v2.10 (docs/07): {"36": {"toothSelection":
     #: "tooth-base", "toothSubstrate": "crownprep", "restorationType": "crown", ...}}.
     piezas = models.JSONField(default=dict, blank=True)
+    #: Para lo que va en una arcada entera (completa, placa, híbrida): las piezas quedan vacías.
+    arcada = models.CharField(max_length=10, choices=Arcada.choices, blank=True, default='')
     material = models.CharField(max_length=60, blank=True)
     color = models.CharField(max_length=10, blank=True)
     soporte = models.CharField(max_length=10, choices=Soporte.choices, blank=True, default=Soporte.NINGUNO)
@@ -148,6 +164,13 @@ class Trabajo(ModeloBase):
 
     def __str__(self):
         return f'{self.caso_id} · {self.item}'
+
+    def donde(self, tope=3) -> str:
+        """Las piezas ("36", "11, 21, 22…") o, si va en una arcada entera, cuál."""
+        claves = list((self.piezas or {}).keys())
+        if not claves:
+            return ARCADA_CORTA.get(self.arcada, '')
+        return ', '.join(claves[:tope]) + ('…' if len(claves) > tope else '')
 
     @property
     def etapa_actual(self):
@@ -239,6 +262,9 @@ class CompromisoEtapa(models.Model):
     class Meta:
         ordering = ['creado']
 
+    def __str__(self):
+        return f'{self.etapa} para {self.para:%d/%m %H:%M}'
+
 
 class ColaboradorEtapa(models.Model):
     """Quien ayuda en una etapa que tiene otro (S14f): el Fresado lo hacen Juan y Mercedes. El
@@ -261,6 +287,7 @@ class ColaboradorEtapa(models.Model):
 #: Lo que se puede cambiar de un trabajo con un cambio de ficha.
 CAMPOS_DE_FICHA = [
     'piezas',
+    'arcada',
     'material',
     'color',
     'soporte',

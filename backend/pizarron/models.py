@@ -24,15 +24,20 @@ class NotaDelDia(ModeloDeLaboratorio):
     profesional = models.ForeignKey(
         'directorio.Profesional', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
     )
-    cliente = models.ForeignKey('directorio.Cliente', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    cliente = models.ForeignKey(
+        'directorio.Cliente', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
+    )
     caso = models.ForeignKey('casos.Caso', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     #: Para una persona o para un rol, nunca los dos.
     para_membresia = models.ForeignKey(
         'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
     )
-    para_rol = models.CharField(max_length=20, blank=True, null=True)
+    # NULL quiere decir sin rol: así lo guardan la API y el servicio, y pasarlo a '' pediría migrar datos.
+    para_rol = models.CharField(max_length=20, blank=True, null=True)  # noqa: DJ001
     creada_por = models.ForeignKey('cuentas.Membresia', on_delete=models.PROTECT, related_name='+')
-    hecha_por = models.ForeignKey('cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    hecha_por = models.ForeignKey(
+        'cuentas.Membresia', on_delete=models.PROTECT, null=True, blank=True, related_name='+'
+    )
     hecha_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:

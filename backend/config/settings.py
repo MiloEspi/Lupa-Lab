@@ -175,6 +175,9 @@ REST_FRAMEWORK = {
         'ingresar_cuenta': '20/hour',
         # Cada pedido manda un mail: es un techo contra usar el endpoint de spam.
         'recuperar': '5/hour',
+        # El ingreso del odontólogo (D30): pedir código y probarlo.
+        'portal_codigo': '20/hour',
+        'portal_entrar': '40/hour',
         'invitacion_publica': '60/hour',
     },
 }

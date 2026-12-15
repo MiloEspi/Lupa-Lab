@@ -53,9 +53,15 @@ La cantidad decide el componente. El catálogo y los odontólogos crecen: pensá
 2. **Entre 5 y 12**: chips agrupados por categoría con su rótulo. Nunca una tira sin orden.
 3. **Más, o si puede crecer**: `<BuscadorOpciones>`. Las opciones aparecen al escribir, y antes de
    escribir ya muestra las más usadas.
-4. **Con jerarquía** (rama, familia, tipo): las ramas dibujadas son lo principal. El buscador y los
-   atajos frecuentes van arriba y en chico, así no se corren cuando una rama se despliega. Con una
-   rama abierta, las demás se achican a una línea. Ver `components/SelectorTrabajo.tsx`.
+4. **Con jerarquía**: se ordena como lo dice quien pide, no como se cobra. Trabajos: grupo ("Dientes
+   fijos") → qué es ("Puente") → tipo ("Zirconio monolítico"); la familia del tarifario es solo un
+   rótulo dentro del tipo. Los grupos dibujados son lo principal. El buscador y los atajos van arriba
+   y en chico, así no se corren cuando un grupo se despliega; con uno abierto, los demás se achican a
+   una línea. Si "qué es" tiene un solo tipo, tocarlo ya lo elige. No repitas rótulos ("Placa ·
+   Placas"). Ver `components/SelectorTrabajo.tsx`.
+5. **Dónde va, según el trabajo**: una pieza, varias (puente, carillas), una arcada (completas,
+   placas, híbridas: Arriba / Abajo / Las dos, dibujadas) o nada (arreglos, modelos). Lo que el
+   trabajo no lleva no se pregunta: una placa no tiene paso de color.
 
 Siempre ofrecé primero lo probable: lo que más pide ese odontólogo, el día con lugar, repetir el
 último pedido. Si el sistema no sabe cuál es, muestra las posibles y elige la persona; no adivina.
@@ -66,7 +72,11 @@ Siempre ofrecé primero lo probable: lo que más pide ese odontólogo, el día c
 - El botón para seguir dice a dónde va ("Seguir con pieza"). Azul si el paso está completo; si no,
   secundario, con "Falta: color. Lo podés completar después" al lado. No lo apagues.
 - Lo que no se empezó se ve calmo (gris, "Falta"). El ámbar es solo para lo que quedó a medias.
-- Si elegir una opción completa el paso, se avanza solo. Si se está escribiendo, no.
+- Tocar la respuesta de la última pregunta del paso pasa solo al siguiente, con una pausa corta para ver
+  qué quedó elegido. Si hay que escribir, se pueden cargar varias cosas o quedó un aviso para leer, se
+  sigue con el botón. Ninguna opción del paso va debajo de esa última pregunta.
+- El pliegue y el corrimiento de la página son un solo movimiento (`lib/acompanarPaso.ts`): nada de
+  plegar y después acomodar el scroll.
 - Se puede cargar todo con el teclado: Enter elige y avanza, y el foco va al paso que se abre.
 - Al final se confirma en el resumen del costado. No hagas una pantalla aparte para revisar.
 - Lo opcional lo dice y no frena.
@@ -81,6 +91,8 @@ Siempre ofrecé primero lo probable: lo que más pide ese odontólogo, el día c
 - Teñir botones con el color de la familia: ese color solo pinta la cabecera del caso.
 - Letras o radios fuera de la escala (la de `IDENTIDAD.md`).
 - En tableros, conclusiones o recomendaciones en lugar de datos.
+- En una columna de una persona, la píldora es la etapa que tiene asignada. Dónde está hoy el caso ("Hoy en …") se agrega solo si es otra etapa, con la píldora punteada: un renglón que repite lo mismo en cada tarjeta es ruido.
+- Puntitos, chispas, luces que siguen al mouse o bordes que giran. Una pantalla se presenta como el tablero: `<Portada>` y sus números en `<Kpi>`.
 
 ## Antes de dar por terminada una pantalla
 

@@ -1,7 +1,7 @@
 /**
  * Planes del equipo (S14f): qué etapa tomó cada uno para hoy y el próximo día hábil, y para cuándo
  * la tiene lista. Lo ve todo el equipo, así cada uno se organiza con lo que viene (el de Maquillaje
- * ve a qué hora sale el Fresado). Si se cumplió (a tiempo, tarde, no llegó) lo ve solo Supervisión.
+ * ve a qué hora sale el Fresado). Si se cumplió (a tiempo, tarde, sin terminar) lo ve solo Supervisión.
  * Cada etapa usa la misma tarjeta que Mis cajas (TarjetaCaja), con la hora del plan a la izquierda.
  */
 import { Check } from 'lucide-react'
@@ -10,8 +10,8 @@ import { type Esquemas } from '../api/cliente'
 import { Avatar } from '../components/Avatar'
 import { TarjetaCaja } from '../components/TarjetaCaja'
 import { Card } from '../components/ui/card'
-import { Rotulo } from '../components/ui/flotante'
-import { CampoLuz, CodigoVivo } from '../components/ui/luz'
+import { Kpi } from '../components/ui/kpi'
+import { Portada } from '../components/Portada'
 import { horaDe, isoLocal, momento, NOMBRE_ROL } from '../lib/casos'
 import { estadoDePlan } from '../lib/para-tomar'
 import { usePlanes } from '../lib/planes'
@@ -38,9 +38,33 @@ function horaDelItem(i: Item, g: string) {
   return { texto: horaDe(new Date(i.para)), tono: 'tono-azul', punto: 'hueco' as const }
 }
 
+/**
+ * Dónde está hoy el caso, solo si no es en la etapa de la tarjeta: cuando coincide, la píldora llena ya
+ * lo dice y repetirlo en cada caja es ruido. Si todavía no llegó, la píldora va punteada y esto lo explica.
+ */
+function dondeVa(i: Item) {
+  if (i.hecha || i.estado === 'en_curso' || !i.esta_en) return null
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px]">
+      <span className="text-ink2">Hoy en</span>
+      <span className="font-semibold text-ink">{i.esta_en}</span>
+      {i.esta_con ? (
+        <span className="inline-flex items-center gap-1 text-ink2">
+          <Avatar nombre={i.esta_con} titulo={`La tiene ${i.esta_con}`} className="size-5" />
+          {i.esta_con.split(' ')[0]}
+        </span>
+      ) : (
+        <span className="text-ink2">· sin tomar</span>
+      )}
+    </span>
+  )
+}
+
 /** Un renglón de la agenda: la hora, el punto sobre la línea de tiempo y la tarjeta. */
 function EnLaAgenda({ i, g, conCumplimiento }: { i: Item; g: string; conCumplimiento: boolean }) {
   const h = horaDelItem(i, g)
+  const donde = dondeVa(i)
+  const estado = estadoDePlan(i, { conCumplimiento, pasado: g === 'Se pasó' })
   return (
     <li className={cn('grid grid-cols-[46px_14px_minmax(0,1fr)] items-start gap-x-2', h.tono)}>
       <time dateTime={i.hecha ?? i.para ?? undefined} className={cn('display pt-3.5 text-right text-[16px] leading-none font-bold tabular-nums', h.texto === '—' ? 'text-ink3' : 'text-[var(--tT)]')}>
@@ -68,7 +92,10 @@ function EnLaAgenda({ i, g, conCumplimiento }: { i: Item; g: string; conCumplimi
         pieza={i.pieza}
         etapa={i.etapa}
         urgente={i.urgente}
-        estado={estadoDePlan(i, { conCumplimiento, pasado: g === 'Se pasó' })}
+        porLlegar={!i.hecha && i.estado === 'pendiente'}
+        donde={donde}
+        // "Todavía no llegó" sobra cuando ya se ve en qué etapa está el caso.
+        estado={donde && estado?.tono === 'neutro' ? null : estado}
         apagada={!!i.hecha}
       />
     </li>
@@ -121,7 +148,7 @@ function PlanDe({ p, conCumplimiento, hoy, ahora }: { p: Persona; conCumplimient
         <div className="flex flex-wrap gap-1.5" aria-label="Cómo viene cumpliendo">
           <Cifra n={c.a_tiempo} texto="A tiempo" tono="ok" />
           <Cifra n={c.tarde} texto="Tarde" tono="wa" />
-          <Cifra n={c.no_llego} texto="No llegó" tono="ba" />
+          <Cifra n={c.no_llego} texto="Sin terminar" tono="ba" />
         </div>
       )}
       {p.items.length === 0 ? (
@@ -164,34 +191,19 @@ export function Planes() {
 
   return (
     <div className="grid gap-4.5">
-      <Card tono="tinte" className="relative grid gap-5 p-5 max-sm:gap-3 max-sm:p-4 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <CampoLuz />
-        <div className="grid gap-3">
-          <Rotulo>Plan del día · {d ? `hasta ${momento(d.hasta)}` : 'el equipo'}</Rotulo>
-          <h1 className="m-0 my-1 flex leading-none">
-            <CodigoVivo numero="Planes" className="text-[clamp(38px,7vw,88px)]" />
-          </h1>
-          <p className="m-0 max-w-[560px] text-[17px] text-ink2 max-sm:hidden">
-            Qué etapa tomó cada uno y para cuándo la tiene lista. Organizá tu día con lo que viene.
-            {d?.con_cumplimiento && ' Si se cumplió lo ves solo vos (Supervisión).'}
-          </p>
-        </div>
-        {d && (
-          <div className="flex flex-wrap gap-2.5 max-sm:grid max-sm:grid-cols-4 max-sm:gap-1.5">
-            {[
-              { n: d.personas.length, t: 'Personas' },
-              { n: pendientes.length, t: 'Etapas en plan' },
-              { n: pasadas, t: 'Se pasó la hora', tono: pasadas ? 'text-ba' : undefined },
-              { n: hechas, t: 'Hechas hoy', tono: hechas ? 'text-ok' : undefined },
-            ].map((x) => (
-              <div key={x.t} className="grid min-w-[96px] content-start gap-0.5 rounded-[18px] border border-ln/80 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--sf)_80%,transparent),color-mix(in_srgb,var(--sf)_40%,transparent))] px-4 max-sm:min-w-0 max-sm:rounded-[14px] max-sm:px-2.5 max-sm:py-2 py-3 shadow-[0_1px_0_rgb(255_255_255/.8)_inset] backdrop-blur">
-                <span className={cn('display text-[32px] leading-none font-bold tracking-tight', x.tono ?? 'text-ink')}>{x.n}</span>
-                <span className="rotulo text-[10.5px]! max-sm:tracking-normal!">{x.t}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      <Portada
+        titulo="Planes del equipo"
+        bajada="Qué etapa tomó cada uno y para cuándo la tiene lista."
+        pie={d && `Hasta ${momento(d.hasta)}${d.con_cumplimiento ? ' · Si se cumplió lo ves solo vos (Supervisión).' : ''}`}
+      />
+      {d && (
+        <section aria-label="Indicadores" className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
+          <Kpi label="Personas" valor={d.personas.length} hint="con etapas en el plan" />
+          <Kpi label="Etapas en plan" valor={pendientes.length} hint="sin hacer todavía" />
+          <Kpi label="Se pasó la hora" valor={pasadas} tono={pasadas ? 'ba' : undefined} hint={pasadas ? 'siguen sin terminar' : 'ninguna'} />
+          <Kpi label="Hechas hoy" valor={hechas} tono={hechas ? 'ok' : undefined} hint={hechas ? 'terminadas' : 'todavía ninguna'} />
+        </section>
+      )}
       {q.error && <Aviso>{q.error.message}</Aviso>}
       {!d && !q.error && <p className="m-0 text-ink3">Cargando los planes…</p>}
       {d && (

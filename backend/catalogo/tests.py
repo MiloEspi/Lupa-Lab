@@ -1,7 +1,6 @@
-import pytest
-
 import importlib
 
+import pytest
 from django.apps import apps
 
 from auditoria.models import Evento
@@ -42,7 +41,9 @@ def test_el_laboratorio_cambia_la_ruta_de_un_trabajo_sin_tocar_a_los_demas(clien
     r = cliente.patch(f'/api/catalogo/items/{item.id}', {'plantilla_etapas': nueva.json()['id']}, format='json')
     assert r.status_code == 200, r.content
     cambio = pasos[:2] + [{'nombre': 'Prensado', 'rol': 'produccion'}]
-    assert cliente.patch(f'/api/catalogo/rutas/{nueva.json()["id"]}', {'pasos': cambio}, format='json').status_code == 200
+    assert (
+        cliente.patch(f'/api/catalogo/rutas/{nueva.json()["id"]}', {'pasos': cambio}, format='json').status_code == 200
+    )
     otro.refresh_from_db()
     assert [p.nombre for p in otro.plantilla_etapas.pasos.all()] == [p['nombre'] for p in pasos]
 

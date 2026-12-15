@@ -802,6 +802,10 @@ function NuevoItem({ familia, datos }: { familia: Esquemas['Familia']; datos: Ca
             codigo,
             materiales: materiales.split(',').map((m) => m.trim()).filter(Boolean),
             datos_pedidos: modelo?.datos_pedidos ?? [],
+            // Y cómo se pide: un tipo más de corona sigue siendo una corona, en una pieza.
+            grupo: modelo?.grupo ?? '',
+            que_es: modelo?.que_es ?? '',
+            donde: modelo?.donde ?? '',
             // Un trabajo nuevo hereda la ruta y el checklist de su familia; se cambian después.
             plantilla_etapas: modelo?.plantilla_etapas ?? datos.plantillas_etapas[0].id,
             plantilla_checklist: modelo?.plantilla_checklist ?? null,

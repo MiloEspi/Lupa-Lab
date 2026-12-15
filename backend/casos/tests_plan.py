@@ -318,7 +318,9 @@ def test_volver_a_una_etapa_borra_quien_la_tenia(equipo, crear):
     etapa = _etapa(trabajo)
     etapa.asignada_a = equipo['pedro'].membresia
     etapa.save()
-    CompromisoEtapa.objects.create(etapa=etapa, membresia=etapa.asignada_a, para=timezone.now(), registrado_por=etapa.asignada_a)
+    CompromisoEtapa.objects.create(
+        etapa=etapa, membresia=etapa.asignada_a, para=timezone.now(), registrado_por=etapa.asignada_a
+    )
     servicios._volver(caso, trabajo.pk, FRESADO)
     etapa.refresh_from_db()
     assert etapa.asignada_a is None

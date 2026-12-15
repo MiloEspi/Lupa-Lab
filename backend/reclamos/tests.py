@@ -13,7 +13,6 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from auditoria.models import Evento
-from casos.models import Caso
 from catalogo.models import ItemCatalogo
 from conftest import PASSWORD, aprobar_revision
 from cuentas.models import Rol
@@ -121,7 +120,14 @@ def test_lo_registra_recepcion_o_supervision(equipo, entregado):
 def test_rehacer_abre_un_caso_nuevo_enlazado(equipo, entregado):
     caso = entregado()
     fecha = (timezone.localdate() + timedelta(days=3)).isoformat()
-    r = _reclamar(equipo['recepcion'], caso, motivo='Fractura', detalle='Se partió al cementar', rehacer=True, fecha_prometida=fecha)
+    r = _reclamar(
+        equipo['recepcion'],
+        caso,
+        motivo='Fractura',
+        detalle='Se partió al cementar',
+        rehacer=True,
+        fecha_prometida=fecha,
+    )
     assert r.status_code == 201, r.content
     rehecho = r.json()['caso_rehecho']
     assert rehecho is not None
@@ -176,7 +182,9 @@ def test_administracion_cambia_los_motivos(equipo, laboratorio):
     r = equipo['recepcion'].get('/api/laboratorio/reclamos')
     assert r.status_code == 200
     assert r.json()['motivos'] == ['Ajuste', 'Color', 'Fractura', 'Otro']
-    r = equipo['administracion'].put('/api/laboratorio/reclamos', {'motivos': ['Ajuste', ' ajuste ', 'Oclusión', '']}, format='json')
+    r = equipo['administracion'].put(
+        '/api/laboratorio/reclamos', {'motivos': ['Ajuste', ' ajuste ', 'Oclusión', '']}, format='json'
+    )
     assert r.status_code == 200, r.content
     assert r.json()['motivos'] == ['Ajuste', 'Oclusión']
     assert Evento.objects.filter(accion='motivos_de_reclamo_cambiados').exists()

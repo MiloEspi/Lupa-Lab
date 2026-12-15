@@ -51,6 +51,7 @@ Qué le gusta al usuario y qué componente va con cada tipo de dato: skill `inte
 | Pieza | Para qué |
 | --- | --- |
 | `.ficha` + `tono-*` | Un dato del caso: disco, rótulo, valor, pie. Si se puede cambiar es un `<button>` que abre su lámina (aparece el lápiz). |
+| `<Portada>` + `<Kpi>` | La cabecera de una pantalla (vidrio con las luces y el título) y sus números abajo; un `Kpi` con `onClick` además filtra. |
 | `.lamina-edicion` + `tono-*` | El editor que se abre debajo de una ficha. Título en `.lamina-titulo`. |
 | `.chip` (index.css) | Elegir entre opciones. Elegido = azul suave con una tilde en la esquina (`aria-pressed`); `data-sin-tilde` para los que se quitan con una cruz. |
 | `<Field>`, `<FieldTexto>` | Todo campo de texto: el nombre va adentro. `falta` lo marca punteado; `error` y `hint` van abajo. |

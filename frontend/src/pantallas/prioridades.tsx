@@ -14,9 +14,8 @@ import { AlarmClock, CalendarX, FilePenLine, Hourglass, Siren, TimerOff, type Lu
 import { useState } from 'react'
 import { api, pedir, type Esquemas } from '../api/cliente'
 import { TarjetaCaja, type Marca } from '../components/TarjetaCaja'
-import { Card } from '../components/ui/card'
-import { Rotulo } from '../components/ui/flotante'
-import { CampoLuz, CodigoVivo } from '../components/ui/luz'
+import { Kpi } from '../components/ui/kpi'
+import { Portada } from '../components/Portada'
 import { momento, NOMBRE_ROL } from '../lib/casos'
 import { cn } from '../lib/utils'
 import { Aviso } from '../ui/marco'
@@ -113,35 +112,20 @@ export function Prioridades() {
 
   return (
     <div className="grid gap-4">
-      <Card tono="tinte" className="relative grid gap-4 p-5 max-sm:gap-3 max-sm:p-4 sm:px-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <CampoLuz />
-        <div className="grid gap-2">
-          <Rotulo>Prioridades · qué hacer primero</Rotulo>
-          <h1 className="m-0 flex leading-none">
-            <CodigoVivo numero="Prioridades" className="text-[clamp(40px,5.5vw,72px)]" />
-          </h1>
-          <p className="m-0 text-[15.5px] text-ink2 max-sm:hidden">Una columna por motivo, de la más urgente a la que espera. Dentro de cada una va primero lo que le toca a tu rol.</p>
-        </div>
-        {datos && (
-          <div className="flex flex-wrap items-end gap-2.5 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1.5">
-            {[
-              { n: datos.totales.urgente, t: 'Urgentes', c: datos.totales.urgente ? 'text-ba' : 'text-ink3' },
-              { n: datos.totales.demorada, t: 'Demoradas', c: datos.totales.demorada ? 'text-ba' : 'text-ink3' },
-              { n: datos.casos.length, t: 'Piden atención', c: 'text-ink' },
-            ].map((x) => (
-              <div key={x.t} className="grid min-w-[96px] content-start gap-0.5 rounded-[18px] border border-ln/80 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--sf)_80%,transparent),color-mix(in_srgb,var(--sf)_40%,transparent))] px-4 max-sm:min-w-0 max-sm:rounded-[14px] max-sm:px-2.5 max-sm:py-2 py-2.5 shadow-[0_1px_0_rgb(255_255_255/.8)_inset] backdrop-blur">
-                <span className={cn('display text-[28px] leading-none font-bold tracking-tight', x.c)}>{x.n}</span>
-                <span className="rotulo text-[10px]! max-sm:tracking-normal!">{x.t}</span>
-              </div>
-            ))}
-            {mias < datos.casos.length && (
-            <button type="button" aria-pressed={soloMias} onClick={() => setSoloMias(!soloMias)} className="chip inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 max-sm:col-span-full max-sm:justify-center text-[14px] font-semibold">
-              Solo lo que me toca <span className="tabular-nums opacity-75">{mias}</span>
-            </button>
-            )}
-          </div>
+      <Portada titulo="Prioridades" bajada="Qué hacer primero: una columna por motivo, de la más urgente a la que espera.">
+        {datos && mias < datos.casos.length && (
+          <button type="button" aria-pressed={soloMias} onClick={() => setSoloMias(!soloMias)} className="chip inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold">
+            Solo lo que me toca <span className="tabular-nums opacity-75">{mias}</span>
+          </button>
         )}
-      </Card>
+      </Portada>
+      {datos && (
+        <section aria-label="Indicadores" className="grid grid-cols-3 gap-3 max-sm:gap-2">
+          <Kpi label="Urgentes" valor={datos.totales.urgente} tono={datos.totales.urgente ? 'ba' : undefined} />
+          <Kpi label="Demoradas" valor={datos.totales.demorada} tono={datos.totales.demorada ? 'ba' : undefined} />
+          <Kpi label="Piden atención" valor={datos.casos.length} />
+        </section>
+      )}
       {q.error && <Aviso>{q.error.message}</Aviso>}
       {!datos && !q.error && <p className="m-0 text-ink3">Cargando…</p>}
       {datos && datos.casos.length === 0 && <Aviso tono="ok">Nada pide atención: no hay urgentes, cambios sin leer ni demoras.</Aviso>}

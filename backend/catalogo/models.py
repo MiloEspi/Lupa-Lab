@@ -13,6 +13,8 @@ from django.db import models
 from comun.modelos import ModeloDeLaboratorio
 from cuentas.models import Rol
 
+from .pedido import Donde, Grupo, clasificar
+
 
 class CategoriaTrabajo(models.TextChoices):
     """Las ramas de la prótesis dental: agrupan las familias para encontrarlas rápido en el alta."""
@@ -103,6 +105,11 @@ class ItemCatalogo(ModeloDeLaboratorio):
         blank=True,
         related_name='items_catalogo',
     )
+    #: Cómo se pide (catalogo/pedido.py): en qué grupo del alta aparece, qué es en palabras del
+    #: odontólogo y si lleva una pieza, varias, la arcada o nada. Vacío: lo deduce del código.
+    grupo = models.CharField(max_length=12, choices=Grupo.choices, blank=True, default='')
+    que_es = models.CharField('qué es', max_length=60, blank=True, default='')
+    donde = models.CharField('dónde', max_length=10, choices=Donde.choices, blank=True, default='')
     #: Días hábiles que el laboratorio necesita como mínimo: la fecha sugerida sale de acá.
     dias_minimos = models.PositiveSmallIntegerField(default=3)
     activo = models.BooleanField(default=True)
@@ -113,3 +120,8 @@ class ItemCatalogo(ModeloDeLaboratorio):
 
     def __str__(self):
         return f'{self.codigo} · {self.nombre}'
+
+    def como_se_pide(self):
+        """(grupo, qué es, dónde), completando con lo que dice el código lo que el laboratorio no cargó."""
+        grupo, que_es, donde = clasificar(self.codigo, self.familia.nombre, self.familia.categoria, self.datos_pedidos)
+        return self.grupo or grupo, self.que_es or que_es, self.donde or donde

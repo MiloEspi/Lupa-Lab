@@ -133,7 +133,9 @@ class NotasView(LaboratorioScopedMixin, APIView):
         datos = NotaEntradaSerializer(data=request.data, context={'laboratorio': membresia.laboratorio})
         datos.is_valid(raise_exception=True)
         nota = servicios.crear(request, dict(datos.validated_data))
-        return Response(serializar(servicios._consulta().get(pk=nota.pk), membresia, many=False), status=status.HTTP_201_CREATED)
+        return Response(
+            serializar(servicios._consulta().get(pk=nota.pk), membresia, many=False), status=status.HTTP_201_CREATED
+        )
 
 
 class _ConNota(LaboratorioScopedMixin):
@@ -148,9 +150,7 @@ class NotaView(_ConNota, APIView):
         membresia = self.get_membresia(request)
         exigir(membresia, Accion.USAR_PIZARRON, 'El pizarrón lo usa el equipo.')
         nota = self._obtener(request, pk)
-        datos = NotaEntradaSerializer(
-            data=request.data, partial=True, context={'laboratorio': membresia.laboratorio}
-        )
+        datos = NotaEntradaSerializer(data=request.data, partial=True, context={'laboratorio': membresia.laboratorio})
         datos.is_valid(raise_exception=True)
         nota = servicios.editar(request, nota, dict(datos.validated_data))
         return Response(serializar(servicios._consulta().get(pk=nota.pk), membresia, many=False))
@@ -229,5 +229,7 @@ class ConfigDelPizarronView(LaboratorioScopedMixin, APIView):
         antes = {'tipos': list(laboratorio.tipos_de_nota)}
         laboratorio.tipos_de_nota = datos.validated_data['tipos']
         laboratorio.save(update_fields=['tipos_de_nota'])
-        registrar(request, 'tipos_de_nota_cambiados', laboratorio, antes=antes, despues={'tipos': laboratorio.tipos_de_nota})
+        registrar(
+            request, 'tipos_de_nota_cambiados', laboratorio, antes=antes, despues={'tipos': laboratorio.tipos_de_nota}
+        )
         return Response(self._datos(laboratorio))

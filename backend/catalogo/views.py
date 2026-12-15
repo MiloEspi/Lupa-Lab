@@ -45,9 +45,18 @@ class ItemSerializer(SerializerDeLaboratorio):
             'datos_pedidos',
             'plantilla_etapas',
             'plantilla_checklist',
+            'grupo',
+            'que_es',
+            'donde',
             'dias_minimos',
             'activo',
         ]
+
+    def to_representation(self, item):
+        # Lo que el laboratorio no ubicó a mano sale del código: el alta siempre recibe los tres.
+        datos = super().to_representation(item)
+        datos['grupo'], datos['que_es'], datos['donde'] = item.como_se_pide()
+        return datos
 
     def validate_codigo(self, valor):
         codigo = valor.strip().upper()
@@ -154,6 +163,9 @@ class ItemsView(_Catalogo, ListaDeLaboratorio):
         'materiales',
         'plantilla_etapas',
         'plantilla_checklist',
+        'grupo',
+        'que_es',
+        'donde',
         'activo',
     ]
 

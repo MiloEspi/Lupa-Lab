@@ -52,6 +52,10 @@ type Props = {
   estado?: Marca | null
   /** De qué etapa viene (en lo que te llega) o dónde está ahora (en lo lejano). */
   viene?: string | null
+  /** El caso todavía no llegó a esa etapa: la píldora va punteada. */
+  porLlegar?: boolean
+  /** Dónde está hoy el caso, solo cuando no es en la etapa de la píldora: va en su propio renglón. */
+  donde?: ReactNode
   /** Ocultar la etapa cuando ya se agrupó por etapa. */
   sinEtapa?: boolean
   compacta?: boolean
@@ -94,6 +98,18 @@ export function TarjetaCaja(p: Props) {
   ].filter(Boolean)
   const Elemento = p.como ?? 'li'
   const chico = p.compacta
+  const etapa = !p.sinEtapa && (
+    <span
+      className={cn(
+        'inline-flex max-w-full min-w-0 items-center rounded-full px-2.5 py-0.5 text-[13px] leading-[1.35] font-semibold',
+        p.porLlegar
+          ? 'border-[1.5px] border-dashed border-[var(--fam)] text-[var(--famT)]'
+          : 'bg-[linear-gradient(180deg,color-mix(in_srgb,var(--fam)_92%,white),var(--fam)_55%,color-mix(in_srgb,var(--fam)_88%,black))] text-white shadow-[0_1px_0_rgb(255_255_255/.3)_inset,0_-1px_0_rgb(0_0_0/.14)_inset,0_6px_12px_-8px_var(--fam)]',
+      )}
+    >
+      <span className="truncate">{p.etapa}</span>
+    </span>
+  )
   return (
     <Elemento
       style={coloresTipo(p.color)}
@@ -125,11 +141,7 @@ export function TarjetaCaja(p: Props) {
                 <span className="opacity-60">-</span>
                 {numero}
               </strong>
-              {!p.sinEtapa && (
-                <span className="inline-flex max-w-full min-w-0 items-center rounded-full bg-[linear-gradient(180deg,color-mix(in_srgb,var(--fam)_92%,white),var(--fam)_55%,color-mix(in_srgb,var(--fam)_88%,black))] px-2.5 py-0.5 text-[12.5px] leading-[1.35] font-semibold text-white shadow-[0_1px_0_rgb(255_255_255/.3)_inset,0_-1px_0_rgb(0_0_0/.14)_inset,0_6px_12px_-8px_var(--fam)]">
-                  <span className="truncate">{p.etapa}</span>
-                </span>
-              )}
+              {etapa}
               {p.urgente && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-ba px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-white uppercase">
                   <Siren aria-hidden className="size-3" /> Urgente
@@ -148,6 +160,7 @@ export function TarjetaCaja(p: Props) {
               )}
               {p.de && <span className={cn('truncate text-ink2', chico ? 'text-[13px]' : 'text-[14px]')}>{p.de}</span>}
             </span>
+            {p.donde}
             {/* 3. Una sola señal, la que más apura */}
             {senal && <span className="flex">{senal}</span>}
           </span>
@@ -167,7 +180,7 @@ export function TarjetaCaja(p: Props) {
 /** El estado de la tarjeta: color del tono, siempre con texto y con punto o ícono (nunca solo color). */
 function Estado({ m }: { m: Marca }) {
   return (
-    <span className={cn('ml-auto inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-semibold text-[var(--tT)]', TONO_MARCA[m.tono].replace(' border-dashed', ''))}>
+    <span className={cn('inline-flex shrink-0 sm:ml-auto items-center gap-1.5 text-[12.5px] font-semibold text-[var(--tT)]', TONO_MARCA[m.tono].replace(' border-dashed', ''))}>
       {m.tono === 'ok' ? (
         <Check aria-hidden className="size-3.5" strokeWidth={2.6} />
       ) : m.tono === 'wa' ? (

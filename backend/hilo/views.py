@@ -123,9 +123,7 @@ class MensajesView(LaboratorioScopedMixin, APIView):
         # Solo se etiqueta a gente del equipo de este laboratorio que sigue activa.
         pedidas = set(d['menciones'])
         etiquetadas = list(
-            self.scoped_queryset(request, Membresia).filter(
-                pk__in=pedidas, activa=True, tipo=Membresia.Tipo.EQUIPO
-            )
+            self.scoped_queryset(request, Membresia).filter(pk__in=pedidas, activa=True, tipo=Membresia.Tipo.EQUIPO)
         )
         if len(etiquetadas) != len(pedidas):
             raise ValidationError({'menciones': ['Alguien de los etiquetados ya no está en el equipo.']})

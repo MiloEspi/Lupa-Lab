@@ -35,9 +35,7 @@ def _horas(desde, ahora):
 
 
 def _piezas(trabajo, tope=3) -> str:
-    claves = list((trabajo.piezas or {}).keys())
-    texto = ', '.join(claves[:tope])
-    return texto + ('…' if len(claves) > tope else '')
+    return trabajo.donde(tope)
 
 
 _DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']

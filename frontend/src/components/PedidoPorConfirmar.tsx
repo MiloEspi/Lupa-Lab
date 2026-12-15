@@ -11,10 +11,12 @@ import { Card } from './ui/card'
 import { Reloj } from './ui/dibujos'
 import { Field } from './ui/field'
 
+const diaLargo = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'numeric' })
+
 export function PedidoPorConfirmar({ caso }: { caso: Caso }) {
   const cliente = useQueryClient()
   const { data: yo } = useYo()
-  const [fecha, setFecha] = useState(caso.fecha_prometida ?? '')
+  const [fecha, setFecha] = useState(caso.fecha_prometida ?? caso.fecha_pedida ?? '')
   const [hora, setHora] = useState<string | null>(null)
   const [motivo, setMotivo] = useState('')
   const despacho = useQuery({ queryKey: ['horarios-despacho'], queryFn: () => pedir(api.GET('/api/laboratorio/despacho')), enabled: caso.por_confirmar })
@@ -40,13 +42,14 @@ export function PedidoPorConfirmar({ caso }: { caso: Caso }) {
         </span>
         <div className="grid gap-0.5">
           <h2 className="m-0 text-[18px] font-semibold">Lo cargó el odontólogo: falta confirmarlo</h2>
-          <span className="text-[14px] text-ink2">No avanza hasta que Recepción lo tome. Al confirmar pasa a Revisión técnica.</span>
+          <span className="text-[15px] font-semibold">{caso.fecha_pedida ? `Lo necesita el ${diaLargo(caso.fecha_pedida)}` : 'No pidió un día en particular'}</span>
+          <span className="text-[14px] text-ink2">La fecha prometida la ponés vos. Al confirmar pasa a Revisión técnica.</span>
         </div>
       </div>
       {puede(yo, 'crear_caso') && (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Fecha de entrega" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+            <Field label="Fecha prometida" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
             {horarios.map((h) => (
               <button key={h} type="button" aria-pressed={hora === h} onClick={() => setHora(h)} className="chip flex min-h-11 items-center gap-2 rounded-[14px] px-3">
                 <Reloj hora={h} />

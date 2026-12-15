@@ -20,11 +20,14 @@ export function SelectorPiezas({
   onToggle,
   onCambiar,
   multiple,
+  onEnter,
 }: {
   seleccion: string[]
   onToggle: (n: string) => void
   onCambiar: (piezas: string[]) => void
   multiple: boolean
+  /** Enter en el campo escrito: seguir sin soltar el teclado. */
+  onEnter?: () => void
 }) {
   const [texto, setTexto] = useState('')
   const celular = useCelular()
@@ -156,6 +159,7 @@ export function SelectorPiezas({
             const n = leerPiezas(e.target.value)
             onCambiar(multiple ? n : n.slice(0, 1))
           }}
+          onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.() }}
           placeholder={multiple ? '21, 22, 23' : '36'}
           inputMode="numeric"
           className="campo min-h-11 min-w-0 flex-1 px-3.5 font-mono text-[15px]"

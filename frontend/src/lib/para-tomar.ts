@@ -95,14 +95,14 @@ type ItemDePlan = Esquemas['ItemDePlan']
 type MarcaDePlan = { texto: string; tono: 'ba' | 'wa' | 'ok' | 'in' | 'neutro' }
 
 /**
- * El único estado que se muestra de una etapa del plan, por prioridad: Terminada › No llegó/Tarde
+ * El único estado que se muestra de una etapa del plan, por prioridad: Terminada › Sin terminar/Tarde
  * (solo si su hora ya pasó: si no, habla de una hora anterior y confunde) › Vence antes › En marcha ›
  * Todavía no llegó. El cumplimiento lo ve solo Supervisión.
  */
 export function estadoDePlan(i: ItemDePlan, { conCumplimiento = false, pasado = false } = {}): MarcaDePlan | null {
   const cumple = conCumplimiento && (pasado || !!i.hecha) ? i.cumplimiento : null
   if (i.hecha) return cumple === 'tarde' ? { texto: 'Terminada tarde', tono: 'wa' } : { texto: 'Terminada', tono: 'ok' }
-  if (pasado) return cumple === 'no_llego' || !cumple ? { texto: 'No llegó', tono: 'ba' } : { texto: 'Tarde', tono: 'wa' }
+  if (pasado) return cumple === 'no_llego' || !cumple ? { texto: 'Sin terminar', tono: 'ba' } : { texto: 'Tarde', tono: 'wa' }
   if (i.no_llega) return { texto: 'Vence antes', tono: 'wa' }
   if (i.iniciada) return { texto: 'En marcha', tono: 'in' }
   if (i.estado === 'pendiente') return { texto: 'Todavía no llegó', tono: 'neutro' }

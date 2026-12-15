@@ -748,6 +748,7 @@ def _contar(contador, tope=8):
 #: Cómo se nombra cada dato de la ficha cuando cambia.
 _CAMPOS = {
     'piezas': 'Pieza',
+    'arcada': 'Arcada',
     'material': 'Material',
     'color': 'Color',
     'soporte': 'Muñón o implante',

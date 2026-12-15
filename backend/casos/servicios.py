@@ -561,7 +561,9 @@ def registrar_cambio(request, caso, trabajo, cambios, motivo):
     if caso.ficha_por_completar:
         # La versión 1 de un alta rápida todavía se está escribiendo: lo que pide el odontólogo
         # entra al completarla, no como un cambio que frena y cuenta en su perfil.
-        raise ValidationError({'detail': 'Primero completá la ficha del alta rápida: lo que pide el odontólogo va ahí.'})
+        raise ValidationError(
+            {'detail': 'Primero completá la ficha del alta rápida: lo que pide el odontólogo va ahí.'}
+        )
     if not motivo.strip():
         raise ValidationError({'motivo': ['Contá qué pidió el odontólogo y por dónde llegó.']})
     diferencias = [

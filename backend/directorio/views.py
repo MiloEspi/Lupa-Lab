@@ -141,7 +141,9 @@ class InternoSerializer(serializers.Serializer):
     prioridad_por = serializers.CharField(source='prioridad_por.usuario.nombre_visible', default=None, allow_null=True)
     prioridad_desde = serializers.DateTimeField(allow_null=True)
     nota_interna = serializers.CharField(allow_blank=True)
-    nota_interna_por = serializers.CharField(source='nota_interna_por.usuario.nombre_visible', default=None, allow_null=True)
+    nota_interna_por = serializers.CharField(
+        source='nota_interna_por.usuario.nombre_visible', default=None, allow_null=True
+    )
     nota_interna_en = serializers.DateTimeField(allow_null=True)
 
 
@@ -194,9 +196,14 @@ class PrioridadView(_Interno):
         profesional.prioridad_motivo = datos.validated_data['motivo']
         profesional.prioridad_por = request.membresia
         profesional.prioridad_desde = timezone.now()
-        profesional.save(update_fields=['prioridad', 'prioridad_motivo', 'prioridad_por', 'prioridad_desde', 'actualizado'])
+        profesional.save(
+            update_fields=['prioridad', 'prioridad_motivo', 'prioridad_por', 'prioridad_desde', 'actualizado']
+        )
         registrar(
-            request, 'prioridad_cambiada', profesional, antes=antes,
+            request,
+            'prioridad_cambiada',
+            profesional,
+            antes=antes,
             despues={'prioridad': profesional.prioridad, 'motivo': profesional.prioridad_motivo},
         )
         return self._respuesta(request, pk)

@@ -23,7 +23,9 @@ def clinica_de(profesional, cliente=None):
     clinicas = list(profesional.clientes.filter(activo=True))
     if cliente is not None:
         if cliente not in clinicas:
-            raise ValidationError({'cliente': [f'{profesional.nombre_completo} no trabaja con {cliente.razon_social}.']})
+            raise ValidationError(
+                {'cliente': [f'{profesional.nombre_completo} no trabaja con {cliente.razon_social}.']}
+            )
         return cliente
     if len(clinicas) == 1:
         return clinicas[0]

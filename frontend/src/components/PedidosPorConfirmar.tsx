@@ -31,7 +31,7 @@ export function PedidosPorConfirmar() {
         </Link>
       ))}
       <Link to="/portal" className="ml-auto flex min-h-11 items-center text-[14px] font-semibold text-acT">
-        Formulario del odontólogo (demo)
+        Portal del odontólogo (demo)
       </Link>
     </Card>
   )
